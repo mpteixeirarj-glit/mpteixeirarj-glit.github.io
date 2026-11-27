@@ -35,7 +35,7 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
   Nunca usar `getAuth()` puro para esse projeto — o SDK passaria a sessão para o armazenamento permanente.
 - Os service workers dos apps guardam `/firebase/*.js` em cache: mudou o módulo → subir a versão dos apps
   que o usam (e a do HUB).
-- Migrados: Auto (v1.4.0). Faltam: Energy, Financeiro. O HUB ainda NÃO bloqueia sem login; vira porta de
+- Migrados: Auto (v1.4.0), Energy (v2.14.0). Falta: Financeiro. O HUB ainda NÃO bloqueia sem login; vira porta de
   entrada obrigatória quando os três estiverem no projeto único.
 
 ## Plano (combinado com o dono em 27/11/2026)

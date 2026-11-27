@@ -84,7 +84,8 @@
       <div class="alt"><span id="alt-txt">Não tem conta?</span>
         <button class="link" type="button" id="alternar">Criar conta</button>
         <span id="sep-esq"> · </span><button class="link" type="button" id="esqueci">Esqueci minha senha</button></div>
-      <p class="aviso">Conta do Vigia Energy (e-mail/senha ou Google). Seus dados ficam salvos neste aparelho e sincronizados na nuvem.</p>
+      <button class="btn full" type="button" id="btn-offline" hidden style="margin-top:12px">CONTINUAR SEM INTERNET</button>
+      <p class="aviso">Conta da Família Vigia: o mesmo login do HUB vale aqui (e-mail/senha ou Google). Seus dados ficam salvos neste aparelho e sincronizados na nuvem.</p>
     </form>
   </section>
 
@@ -121,6 +122,16 @@
     $('senha').value = $('senha2').value = '';
     location.replace('app/');
   }
+  /* Login único trouxe um e-mail diferente do que o Energy usava neste aparelho: oferece levar
+     os dados (cópia; os da conta anterior continuam guardados). Sem isso o app abriria vazio. */
+  async function adotar(email){
+    var ult = VigiaAuth.ultimaConta();
+    if (!ult || !email || VigiaAuth.normEmail(ult) === VigiaAuth.normEmail(email)) return;
+    if (await VigiaAuth.temDados(email) || !(await VigiaAuth.temDados(ult))) return;
+    if (confirm('Os dados do Vigia Energy neste aparelho estão na conta ' + ult + '.\n\nUsar esses dados também com ' + email + '? (A cópia da conta ' + ult + ' continua guardada.)'))
+      await VigiaAuth.copiarDados(ult, email);
+  }
+  async function abrirComo(email, fbUid){ await adotar(email); return VigiaAuth.abrirSessao(email, fbUid); }
   function ocupado(sim){ ['btn-submit','btn-google','alternar','esqueci'].forEach(function(id){ $(id).disabled = sim; }); }
   async function nuvemOuNull(){ try { return await VigiaAuth.nuvem(); } catch (e) { return null; } }
 
@@ -139,13 +150,13 @@
         try { u = await n.criarConta(email, senha); migrou = true; }
         catch (e2) {
           if (e2.code === 'auth/email-already-in-use')
-            throw new Error('Este e-mail já tem conta na nuvem do Vigia Energy com outra senha. Use aquela senha ou "Esqueci minha senha".');
+            throw new Error('Este e-mail já tem conta na Família Vigia com outra senha (ou criada com Google). Use "Entrar com Google" ou "Esqueci minha senha".');
           throw new Error(n.mensagem(e2));
         }
       } else throw new Error(n.mensagem(e));
     }
     await VigiaAuth.lembrar(email, senha);
-    await VigiaAuth.abrirSessao(u.email || email, u.uid);
+    await abrirComo(u.email || email, u.uid);
     return migrou ? 'migrou' : 'ok';
   }
   async function criar(email, senha){
@@ -155,7 +166,7 @@
     try { var u = await n.criarConta(email, senha); }
     catch (e) { throw new Error(n.mensagem(e)); }
     await VigiaAuth.lembrar(email, senha);
-    await VigiaAuth.abrirSessao(u.email || email, u.uid);
+    await abrirComo(u.email || email, u.uid);
   }
 
   $('f-login').onsubmit = async function(ev){
@@ -185,7 +196,7 @@
       var n = await nuvemOuNull();
       if (!n) throw new Error('Login com Google precisa de internet.');
       var u = await n.entrarGoogle();          // null = foi para o redirect
-      if (u) { await VigiaAuth.abrirSessao(u.email, u.uid); seguir(); }
+      if (u) { await abrirComo(u.email, u.uid); seguir(); }
     } catch (e) { $('erro').textContent = e.message && /auth\//.test(e.code || '') ? (await VigiaAuth.nuvem()).mensagem(e) : e.message; }
     finally { ocupado(false); }
   };
@@ -208,13 +219,25 @@
   }
   mostrar();
 
-  // volta do login Google por redirect, ou sessão do Firebase já lembrada neste aparelho
+  // login único: já entrou no HUB (ou em outro Vigia) → abre direto. Sem internet → oferece
+  // continuar com os dados deste aparelho da última conta usada aqui.
   if (!VigiaAuth.sessao() && VigiaAuth.nuvemConfigurada()) {
     nuvemOuNull().then(async function(n){
-      if (!n) return;
+      var ult = VigiaAuth.ultimaConta();
+      if (!n) {
+        if (ult) {
+          $('btn-offline').hidden = false;
+          $('btn-offline').textContent = 'CONTINUAR SEM INTERNET (' + ult + ')';
+          $('btn-offline').onclick = async function(){
+            sessionStorage.setItem('ve_aviso', 'Sem internet: usando os dados deste aparelho. A nuvem sincroniza quando você entrar online.');
+            await VigiaAuth.abrirSessao(ult, null); seguir();
+          };
+        }
+        return;
+      }
       try {
         var u = await n.resultadoRedirect() || await n.usuarioAtual();
-        if (u && u.email && !VigiaAuth.sessao()) { await VigiaAuth.abrirSessao(u.email, u.uid); seguir(); }
+        if (u && u.email && !VigiaAuth.sessao()) { await abrirComo(u.email, u.uid); seguir(); }
       } catch (e) { $('erro').textContent = n.mensagem(e); }
     });
   }

@@ -1,7 +1,11 @@
 /* Vigia Energy — autenticação.
  *
- * Login principal: Firebase Auth do projeto Vigia (mesmas contas do Vigia Financeiro:
+ * Login principal: Firebase Auth do projeto ÚNICO da Família Vigia (login compartilhado com o HUB:
  * e-mail/senha ou Google), via nuvem.js carregado sob demanda.
+ *
+ * Sessão (v2.14, decisão do dono): vale enquanto o app está aberto (sessionStorage); ao fechar, pede
+ * login de novo. A última conta usada fica em `ve_ultima_conta` para abrir SEM internet com os dados
+ * deste aparelho (a nuvem só volta a sincronizar depois de um login online).
  *
  * Cópia local (PBKDF2) da senha: serve só para DESTRAVAR o app sem internet,
  * em aparelhos onde a pessoa já entrou online. Os dados de energia ficam por conta
@@ -11,7 +15,17 @@
  */
 (function (g) {
   'use strict';
-  var K_USERS = 've_auth_users', K_SESSION = 've_session';
+  var K_USERS = 've_auth_users', K_SESSION = 've_session', K_ULTIMA = 've_ultima_conta';
+  /* Até a v2.13 a sessão ficava em localStorage (logado para sempre). Passa para a sessão do app,
+     lembrando só qual era a conta. */
+  try {
+    var antiga = localStorage.getItem(K_SESSION);
+    if (antiga) {
+      var em = (JSON.parse(antiga) || {}).email;
+      if (em && !localStorage.getItem(K_ULTIMA)) localStorage.setItem(K_ULTIMA, em);
+      localStorage.removeItem(K_SESSION);
+    }
+  } catch (e) { /* segue */ }
   var BASE = (document.currentScript && document.currentScript.src) || location.href;
 
   function ler(k, padrao) {
@@ -89,12 +103,24 @@
     async abrirSessao(email, fbUid) {
       email = normEmail(email);
       var s = { email: email, uid: await uid(email), fbUid: fbUid || null, desde: new Date().toISOString() };
-      gravar(K_SESSION, s); return s;
+      sessionStorage.setItem(K_SESSION, JSON.stringify(s));
+      try { localStorage.setItem(K_ULTIMA, email); } catch (e) {}
+      return s;
     },
-    sessao: function () { return ler(K_SESSION, null); },
-    /** Sai do Energy (sessão local + Firebase do Energy). Não afeta o Vigia Financeiro. */
+    sessao: function () { try { return JSON.parse(sessionStorage.getItem(K_SESSION)) || null; } catch (e) { return null; } },
+    ultimaConta: function () { try { return localStorage.getItem(K_ULTIMA) || null; } catch (e) { return null; } },
+    /** Tem dados do Energy deste e-mail neste aparelho? */
+    async temDados(email) { try { return !!localStorage.getItem('ve_data_' + (await uid(normEmail(email)))); } catch (e) { return false; } },
+    /** Copia (não move) os dados de uma conta deste aparelho para outra. Usado quando o login
+        único traz um e-mail diferente do que o Energy usava aqui. */
+    async copiarDados(de, para) {
+      var a = await uid(normEmail(de)), b = await uid(normEmail(para));
+      var v = localStorage.getItem('ve_data_' + a);
+      if (v !== null && localStorage.getItem('ve_data_' + b) === null) localStorage.setItem('ve_data_' + b, v);
+    },
+    /** Sai do Energy e da Família Vigia (login único: sai também do HUB e dos outros Vigias do projeto). */
     sair: function () {
-      localStorage.removeItem(K_SESSION);
+      sessionStorage.removeItem(K_SESSION);
       if (!this.nuvemConfigurada()) return Promise.resolve();
       return comTempo(this.nuvem().then(function (n) { return n.sair(); }), 4000, 't').catch(function () {});
     }

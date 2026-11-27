@@ -25,5 +25,10 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
 ## Outras regras do projeto
 - Mesma origem dos outros Vigias (`mpteixeirarj-glit.github.io`): só chaves `ve_` no localStorage,
   só caches `ve-`; nunca `localStorage.clear()`.
-- Dados de cada conta em `ve_data_<uid>`; nuvem no projeto Firebase `vigia-energy` (ver README).
+- Dados de cada conta em `ve_data_<uid local>` (uid local = hash do E-MAIL, não o uid do Firebase).
+- Nuvem no projeto ÚNICO `familia-vigia` desde a v2.14.0 (`nuvem.js` → `/firebase/nuvem-base.js`, login
+  compartilhado com o HUB). `nuvem-antiga.js` (projeto `vigia-energy`) só é lido UMA vez por conta, na
+  migração (`trazerDaNuvemAntiga` em app/app.js, marca `ve_migrado_familia_<uid>`).
+- Sessão do Energy em sessionStorage (`ve_session`): acaba ao fechar o app. `ve_ultima_conta` guarda o
+  e-mail para "Continuar sem internet" e para oferecer levar os dados se o login trouxer outro e-mail.
 - Não alterar os repositórios do Vigia Financeiro (`vigia`) sem pedido explícito.

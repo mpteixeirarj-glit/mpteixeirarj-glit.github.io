@@ -1,6 +1,6 @@
 # Vigia Energy ⚡
 
-Versão atual: **2.13.0** (exibida no app: topo e ⚙️ → Configurações → Sobre).
+Versão atual: **2.14.0** (exibida no app: topo e ⚙️ → Configurações → Sobre).
 
 PWA offline-first para controle de consumo de energia elétrica residencial. HTML/CSS/JS puro, sem frameworks, sem backend.
 
@@ -47,7 +47,14 @@ Chave `ve_data_<uid>` (uma por conta):
 Migração v1→v2 automática ao abrir: leituras sem medidor vão para "Medidor principal"
 (ou `desconhecido` se já houver 2+ medidores); aparelhos com `watts` viram `potencias`.
 
-## Nuvem (Firebase) — projeto exclusivo do Energy
+## Nuvem (Firebase `familia-vigia`, projeto único dos três Vigias — desde a v2.14.0)
+
+> Login único com o HUB (`/firebase/nuvem-base.js`), sessão que acaba ao fechar o app.
+> Regras em `/firebase/firestore.rules`. Na primeira conexão de cada conta o app lê uma última vez a
+> nuvem antiga (`nuvem-antiga.js`, projeto `vigia-energy`) e junta com o aparelho. O formato dos
+> documentos (abaixo) não mudou; a parte de regras/config abaixo vale só para o projeto antigo.
+
+## Nuvem antiga (Firebase `vigia-energy`, até a v2.13)
 
 Configuração em `firebase-config.js`. Com `null`, o app roda em **modo local** (login e dados só no aparelho).
 

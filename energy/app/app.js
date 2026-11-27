@@ -1897,6 +1897,25 @@
       await empurrar(); // sobe o que só existe neste aparelho
     } catch (e) { setSync(navigator.onLine ? 'erro' : 'offline', e); }
   }
+  /* Migração (uma vez por conta neste aparelho): lê a cópia do projeto antigo "vigia-energy" — o
+   * login antigo continua salvo aqui — e junta com o aparelho antes de subir tudo para o projeto
+   * único. Só marca como feito se conseguiu (ou se não há login antigo do mesmo e-mail). */
+  var MIGRA_KEY = 've_migrado_familia_' + sessao.uid;
+  async function trazerDaNuvemAntiga() {
+    try { if (localStorage.getItem(MIGRA_KEY)) return; } catch (e) { return; }
+    try {
+      var velho = await comTempo(import(new URL('../nuvem-antiga.js', location.href).href), 12000);
+      var uv = await comTempo(velho.usuarioAtual(), 8000).catch(function () { return null; });
+      if (uv && VigiaAuth.normEmail(uv.email) === sessao.email) {
+        var docs = await comTempo(velho.baixar(uv.uid), 15000);
+        if (Object.keys(docs).length) {
+          var M = migrar(JSON.parse(JSON.stringify(mesclar(D, montar(docs)))));
+          if (JSON.stringify(M) !== JSON.stringify(D)) { D = M; salvarLocal(); SNAP = tirarSnap(D); render(); }
+        }
+      }
+      localStorage.setItem(MIGRA_KEY, new Date().toISOString());
+    } catch (e) { /* sem a nuvem antiga agora: segue com o aparelho e tenta de novo depois */ }
+  }
   async function iniciarNuvem() {
     if (N && FB) return puxar();
     setSync('off');
@@ -1906,6 +1925,7 @@
     if (VigiaAuth.normEmail(u.email) !== sessao.email) { setSync('outra'); return; }
     FB = u.uid;
     if (ST.fbUid !== FB) { ST = { h: {}, fbUid: FB }; salvarST(); }
+    await trazerDaNuvemAntiga();
     await puxar();
   }
   window.addEventListener('online', function () { iniciarNuvem(); });
