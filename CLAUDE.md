@@ -31,5 +31,15 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
 - Fase 1 (feita, v1.0.0): apresentação + HUB + app único.
 - Fase 2 (feita, v1.1.0): trazer os apps (com histórico git) para `/energy/`, `/financeiro/`, `/auto/`; endereços antigos
   redirecionam; trocar as `url` em `apps.js`. O bot do WhatsApp continua no repositório `vigia`.
-- Fase 3: Firebase único + login único no HUB; migração app a app (Auto → Energy → Financeiro + bot),
+- Fase 3: Firebase único + login único no HUB; migração app a app (Auto → Energy → Financeiro),
   subindo a cópia local de cada app; projetos antigos guardados como backup por 30–60 dias.
+
+### Bot do WhatsApp — adiado (decisão do dono, 27/11/2026)
+O bot não está em uso. A Fase 3 NÃO migra o bot, mas deixa tudo pronto para ele no Firebase novo:
+- mesmos caminhos que o app Financeiro já usa: `whatsapp_usuarios/{numero}`, `vinculos_pendentes/{codigo}`,
+  `assinaturas/{uid}`, `usuarios/{uid}/config/notificacoes`, `usuarios/{uid}/alertas/{id}`;
+- regras do Firestore já escritas para essas coleções (assinatura só leitura pelo cliente; vínculo pendente
+  só `create`; ver `financeiro/docs/REFERENCIA.md`, seção 2);
+- a tela de WhatsApp do Financeiro continua funcionando ("disponível no plano pago" enquanto não houver bot).
+Quando for religar: chave de serviço do projeto novo no Railway (repositório `vigia`, pasta `bot/`) e
+recriar o vínculo do número (o uid muda no projeto novo).
