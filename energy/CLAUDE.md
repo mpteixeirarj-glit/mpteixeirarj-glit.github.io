@@ -1,5 +1,9 @@
 # Vigia Energy — instruções para o Claude
 
+**Onde mora (desde a Fase 2, 27/11/2026):** pasta `energy/` do repositório `mpteixeirarj-glit.github.io`
+→ https://mpteixeirarj-glit.github.io/energy/. O repositório antigo (`Vigia-energy-`) só redireciona para cá.
+Leia também o `CLAUDE.md` da raiz (HUB central e regras do ecossistema).
+
 ## Regra permanente: toda mudança vai para o "Sobre"
 
 Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue, por menor que seja

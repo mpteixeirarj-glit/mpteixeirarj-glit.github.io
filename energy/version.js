@@ -1,8 +1,12 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.12.4';
+self.VE_VERSAO = '2.13.0';
 self.VE_NOVIDADES = [
+  { v: '2.13.0', itens: [
+    'Novo endereço: mpteixeirarj-glit.github.io/energy/ (o antigo redireciona sozinho; dados e login continuam)',
+    'Depois de entrar, vai direto ao app; a escolha entre os Vigias fica no HUB central'
+  ] },
   { v: '2.12.4', itens: [
     'Botão HUB leva ao novo HUB central do Vigia (mpteixeirarj-glit.github.io)'
   ] },

@@ -1,11 +1,11 @@
 /* Vigia — service worker do HUB e da página de apresentação (escopo: raiz do site).
  *
- * ATENÇÃO: o escopo "/" cobre também os outros Vigias (/vigia/, /Vigia-energy-/, /AUTO-VIGIA-/).
+ * ATENÇÃO: o escopo "/" cobre também os outros Vigias (/energy/, /financeiro/, /auto/).
  * Este SW SÓ responde pelos arquivos DELE (lista PROPRIOS abaixo) e deixa todo o resto passar
  * direto: cada Vigia tem o próprio service worker e o próprio cache.
  * Só apaga caches com prefixo "hub-" — os outros ("ve-", "vigia-v", "av-") não são dele.
  * A CADA mudança: suba VERSAO junto com HUB_VERSAO (version.js). */
-var VERSAO = 'hub-1.0.0';
+var VERSAO = 'hub-1.1.0';
 var ARQUIVOS = [
   '/', '/index.html', '/hub/', '/hub/index.html', '/common.css', '/version.js', '/apps.js', '/base.js', '/manifest.json',
   '/fonts/vigia-pixel.woff2', '/icons/icon-192.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png',

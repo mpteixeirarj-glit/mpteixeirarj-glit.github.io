@@ -60,7 +60,7 @@
         <rect x="6" y="3" width="1" height="1" fill="#ffffff"/>
       </g></svg>
     </span>
-    <h1>VIGIA</h1>
+    <h1>VIGIA <span style="color:var(--amarelo)">ENERGY</span></h1>
     <p>DE OLHO NO QUE É SEU</p>
   </div>
 
@@ -88,23 +88,8 @@
     </form>
   </section>
 
-  <!-- HUB -->
-  <section id="tela-hub" hidden>
-    <div class="hub-top">
-      <span class="pixel" id="quem"></span>
-      <button class="btn mini perigo" id="sair">SAIR</button>
-    </div>
-    <h2>ESCOLHA SEU VIGIA</h2>
-    <a class="vcard" href="energy/" style="--cor:var(--ciano)">
-      <span class="ico">⚡</span><span><div class="t">VIGIA ENERGY</div><div class="d">Medidor, aparelhos e vilões da conta de luz</div></span><span class="seta">›</span>
-    </a>
-    <a class="vcard" href="https://mpteixeirarj-glit.github.io/vigia/" style="--cor:var(--amarelo)">
-      <span class="ico ico-video"><video id="fin-logo" src="hub/fin-logo.mp4" poster="hub/fin-logo.png" autoplay muted playsinline preload="auto" aria-hidden="true"></video></span><span><div class="t">VIGIA FINANCEIRO</div><div class="d">Requer login próprio</div></span><span class="seta">›</span>
-    </a>
-    <a class="vcard" href="https://mpteixeirarj-glit.github.io/AUTO-VIGIA-/" style="--cor:#ff8a3d">
-      <span class="ico">🚗</span><span><div class="t">VIGIA AUTO</div><div class="d">Manutenção do veículo</div></span><span class="seta">›</span>
-    </a>
-  </section>
+  <!-- Desde a v2.13 a escolha dos Vigias fica no HUB central (/hub/); esta página é só o login do Energy. -->
+  <p class="alt"><a href="/hub/">‹ Voltar ao HUB do Vigia</a></p>
   <p class="pixel" id="versao" style="text-align:center;font-size:8px;color:var(--dim);margin-top:24px"></p>
 </main>
 <script src="version.js"></script>
@@ -117,10 +102,9 @@
 
   function mostrar(){
     var s = VigiaAuth.sessao();
-    $('tela-login').hidden = !!s;
-    $('tela-hub').hidden = !s;
-    if (s) $('quem').textContent = s.email;
-    if (!s) setTimeout(function(){ $('email').focus(); }, 50);
+    if (s) { location.replace('app/'); return; }   // já logado: direto ao app
+    $('tela-login').hidden = false;
+    setTimeout(function(){ $('email').focus(); }, 50);
   }
   function setModo(criar){
     modoCriar = criar;
@@ -135,14 +119,12 @@
   }
   function seguir(){
     $('senha').value = $('senha2').value = '';
-    if (new URLSearchParams(location.search).get('volta') === 'energy') { location.href = 'energy/'; return; }
-    mostrar();
+    location.replace('app/');
   }
   function ocupado(sim){ ['btn-submit','btn-google','alternar','esqueci'].forEach(function(id){ $(id).disabled = sim; }); }
   async function nuvemOuNull(){ try { return await VigiaAuth.nuvem(); } catch (e) { return null; } }
 
   $('alternar').onclick = function(){ setModo(!modoCriar); };
-  $('sair').onclick = async function(){ await VigiaAuth.sair(); setModo(false); mostrar(); };
 
   /* Entrar: Firebase primeiro. Sem internet → senha guardada neste aparelho.
    * Conta antiga só local (v1–v2.5) → cria a conta na nuvem com a mesma senha. */

@@ -1,5 +1,10 @@
 # Vigia Financeiro — instruções para o Claude
 
+**Onde mora (desde a v31.0):** pasta `financeiro/` do repositório `mpteixeirarj-glit.github.io`
+→ https://mpteixeirarj-glit.github.io/financeiro/. O repositório `vigia` agora só redireciona
+`/vigia/` para cá e **continua sendo o dono do bot do WhatsApp** (`bot/`, publicado pelo Railway
+a partir de lá). Mudança no bot → repositório `vigia`; mudança no app → aqui.
+
 Leia também `docs/REFERENCIA.md`, em especial a seção **2. Regras da casa** (armadilhas que já
 custaram bug nesta base: `dados/principal` gravado inteiro, assinatura só pelo bot, etc.).
 

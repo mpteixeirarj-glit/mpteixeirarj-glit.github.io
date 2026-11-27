@@ -6249,13 +6249,18 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='30.2';
+var VERSAO='31.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'31.0', data:'27/11/2026', itens:[
+    'Novo endereço: mpteixeirarj-glit.github.io/financeiro/ — o antigo (/vigia/) redireciona sozinho',
+    'Seus dados, o login e o vínculo com o WhatsApp continuam os mesmos',
+    'Instale o app "Vigia" (o HUB central) e acesse o Financeiro por ele'
+  ]},
   {v:'30.2', data:'27/11/2026', itens:[
     'Botão HUB leva ao novo HUB central do Vigia (mpteixeirarj-glit.github.io), não mais ao do Vigia Energy'
   ]},

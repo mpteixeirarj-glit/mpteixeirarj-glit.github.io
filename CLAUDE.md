@@ -22,9 +22,14 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
 - Pastas `/vigia/`, `/Vigia-energy-/` e `/AUTO-VIGIA-/` NÃO podem ser criadas aqui: são os
   repositórios de cada app e têm prioridade sobre pastas com o mesmo nome.
 
+## Onde fica cada app
+- `energy/` (login em `/energy/`, app em `/energy/app/`), `financeiro/`, `auto/`: cada pasta tem o próprio
+  `CLAUDE.md`, versão, histórico no "Sobre" e service worker. Siga as regras da pasta ao mexer nela.
+- O bot do WhatsApp do Financeiro NÃO está aqui: continua no repositório `vigia` (Railway publica de lá).
+
 ## Plano (combinado com o dono em 27/11/2026)
-- Fase 1 (feita, v1.0.0): apresentação + HUB + app único; cada Vigia ainda no próprio repositório e login.
-- Fase 2: trazer os apps (com histórico git) para `/energy/`, `/financeiro/`, `/auto/`; endereços antigos
+- Fase 1 (feita, v1.0.0): apresentação + HUB + app único.
+- Fase 2 (feita, v1.1.0): trazer os apps (com histórico git) para `/energy/`, `/financeiro/`, `/auto/`; endereços antigos
   redirecionam; trocar as `url` em `apps.js`. O bot do WhatsApp continua no repositório `vigia`.
 - Fase 3: Firebase único + login único no HUB; migração app a app (Auto → Energy → Financeiro + bot),
   subindo a cópia local de cada app; projetos antigos guardados como backup por 30–60 dias.

@@ -11,8 +11,8 @@ const DIAS_AVISO = 30;      // "próxima" quando faltam até 30 dias
 const KM_AVISO = 2000;      // ... ou até 2.000 km
 const DIAS_LEMBRETE_BACKUP = 30;
 const HUB_URL = 'https://mpteixeirarj-glit.github.io/hub/';
-const ENERGY_URL = 'https://mpteixeirarj-glit.github.io/Vigia-energy-/energy/';
-const FINANCEIRO_URL = 'https://mpteixeirarj-glit.github.io/vigia/';
+const ENERGY_URL = 'https://mpteixeirarj-glit.github.io/energy/app/';
+const FINANCEIRO_URL = 'https://mpteixeirarj-glit.github.io/financeiro/';
 
 const CATEGORIES = [
   'Troca de óleo do motor',

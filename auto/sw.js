@@ -1,11 +1,11 @@
-/* Auto-Vigia — service worker (escopo: /AUTO-VIGIA-/).
+/* Auto-Vigia — service worker (escopo: /auto/).
  * Navegação: network-first (pega a versão nova quando há rede, cai no cache offline).
  * Demais arquivos: cache-first, pré-carregados na instalação.
  * A CADA atualização: suba VERSAO aqui E AV_VERSAO em version.js (devem ser iguais).
  *
  * IMPORTANTE: o Vigia Energy e o Vigia Financeiro vivem na MESMA origem
  * (mpteixeirarj-glit.github.io). Só mexemos em caches com prefixo "av-". */
-var VERSAO = 'av-1.2.1';
+var VERSAO = 'av-1.3.0';
 var ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'version.js', 'manifest.json', 'nuvem.js',
   'vendor/jspdf.umd.min.js', 'fonts/vigia-pixel.woff2',

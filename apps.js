@@ -1,11 +1,10 @@
 /* Os três Vigias — lista ÚNICA usada pelo HUB e pela página de apresentação.
- * Fase 1: cada app continua no repositório dele (endereços abaixo) e com o login dele.
- * Fase 2 (planejada): os apps passam para /energy/, /financeiro/ e /auto/ deste
- * repositório — basta trocar "url" aqui. */
+ * Desde a v1.1.0 os apps moram neste repositório: /energy/ (login) → /energy/app/,
+ * /financeiro/ e /auto/. Os endereços antigos redirecionam para cá. */
 self.VIGIA_APPS = [
   {
     id: 'energy', nome: 'ENERGY', cor: '#00e5ff',
-    url: '/Vigia-energy-/energy/',
+    url: '/energy/app/',
     icone: '/img/energy.png',
     resumo: 'Conta de luz sob controle: medidor, aparelhos e vilões',
     recursos: [
@@ -18,7 +17,7 @@ self.VIGIA_APPS = [
   },
   {
     id: 'financeiro', nome: 'FINANCEIRO', cor: '#ffd700',
-    url: '/vigia/',
+    url: '/financeiro/',
     icone: '/img/financeiro.png', video: '/img/financeiro.mp4', poster: '/img/financeiro-fim.png',
     resumo: 'Seu copiloto financeiro: o que entra, o que sai e o que vence',
     recursos: [
@@ -32,7 +31,7 @@ self.VIGIA_APPS = [
   },
   {
     id: 'auto', nome: 'AUTO', cor: '#ff8a3d',
-    url: '/AUTO-VIGIA-/',
+    url: '/auto/',
     icone: '/img/auto.png',
     resumo: 'Manutenção do carro em dia, sem planilha',
     recursos: [

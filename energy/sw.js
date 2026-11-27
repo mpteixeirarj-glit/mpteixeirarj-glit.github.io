@@ -1,12 +1,12 @@
-/* Vigia Energy — service worker único (escopo: raiz do repositório, cobre /energy/).
+/* Vigia Energy — service worker único (escopo: /energy/, cobre o login e o app em /energy/app/).
  * Navegação: network-first (pega versão nova quando há rede, cai no cache offline).
  * Assets: cache-first. Só respostas same-origin `basic` são guardadas.
  * A CADA atualização: suba VERSAO aqui E VE_VERSAO em version.js (devem ser iguais). */
-var VERSAO = 've-2.12.4';
+var VERSAO = 've-2.13.0';
 var ARQUIVOS = [
   './', 'index.html', 'common.css', 'firebase-config.js', 'auth.js', 'nuvem.js', 'version.js', 'manifest.json',
-  'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'fonts/vigia-pixel.woff2', 'hub/fin-logo.png',
-  'energy/', 'energy/index.html', 'energy/app.js'
+  'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'fonts/vigia-pixel.woff2',
+  'app/', 'app/index.html', 'app/app.js'
 ];
 
 self.addEventListener('install', function (e) {
@@ -19,12 +19,12 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-/* Os outros Vigias (vigia/, AUTO-VIGIA-/) vivem na MESMA origem e, ao ativar,
+/* Os outros Vigias (financeiro/, auto/, hub/) vivem na MESMA origem e, ao ativar,
  * apagam todo cache que não é deles. Por isso, a cada navegação online,
  * conferimos se o nosso cache ainda existe e o recriamos se sumiu. */
 function garantirPrecache() {
   return caches.open(VERSAO).then(function (c) {
-    return c.match('energy/app.js').then(function (r) { return r || c.addAll(ARQUIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); });
+    return c.match('app/app.js').then(function (r) { return r || c.addAll(ARQUIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); });
   }).catch(function () {});
 }
 
