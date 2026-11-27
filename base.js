@@ -1,0 +1,34 @@
+/* Vigia — partes comuns ao HUB e à página de apresentação:
+ * relógio do topo, versão, registro do service worker e botão "Instalar". */
+(function () {
+  function p2(n) { return String(n).padStart(2, '0'); }
+  var DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  function relogio() {
+    var el = document.getElementById('relogio'); if (!el) return;
+    var a = new Date();
+    el.textContent = DIAS[a.getDay()] + ', ' + p2(a.getDate()) + '/' + p2(a.getMonth() + 1) + '/' + a.getFullYear() +
+      '   ' + p2(a.getHours()) + ':' + p2(a.getMinutes()) + ':' + p2(a.getSeconds());
+  }
+  relogio(); setInterval(relogio, 1000);
+  document.querySelectorAll('[data-versao]').forEach(function (el) { el.textContent = 'v' + self.HUB_VERSAO; });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });
+  }
+
+  /* Instalar: Android/Chrome usam o pedido do navegador; no iPhone só existe o caminho manual. */
+  var pedido = null;
+  var instalado = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function mostrar() {
+    document.querySelectorAll('[data-instalar]').forEach(function (b) { b.hidden = instalado || !(pedido || ios); });
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; mostrar(); });
+  window.addEventListener('appinstalled', function () { instalado = true; pedido = null; mostrar(); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-instalar]'); if (!b) return;
+    if (pedido) { pedido.prompt(); pedido.userChoice.finally(function () { pedido = null; mostrar(); }); }
+    else if (ios) alert('No iPhone: toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início".');
+  });
+  mostrar();
+})();

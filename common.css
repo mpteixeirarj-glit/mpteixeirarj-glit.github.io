@@ -1,0 +1,70 @@
+/* Vigia — estilo do HUB e da página de apresentação (mesmo sistema visual dos apps) */
+@font-face{font-family:'Vigia Pixel';src:url('/fonts/vigia-pixel.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+:root{
+  --bg:#0b0d14;--card:#12151f;--borda:#1e2535;
+  --ciano:#00e5ff;--amarelo:#ffd700;--vermelho:#ff4444;--verde:#39ff7a;--laranja:#ff8a3d;
+  --txt:#e0e0e0;--dim:#7a8194;
+  --pixel:'Vigia Pixel',monospace;
+  --mono:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt)}
+body{font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;min-height:100vh;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+/* a fonte pixel só tem maiúsculas acentuadas: tudo nela vai em caixa alta */
+h1,h2,h3,.pixel{font-family:var(--pixel);font-weight:400;letter-spacing:.5px;text-transform:uppercase}
+h2{font-size:12px;color:var(--ciano);line-height:1.6;margin-bottom:14px}
+h3{font-size:10px;color:var(--amarelo);line-height:1.6}
+a{color:var(--ciano)}
+.dim{color:var(--dim)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+main{max-width:640px;margin:0 auto;padding:18px 16px 40px}
+.card{background:var(--card);border:2px solid var(--borda);padding:14px;margin-bottom:14px}
+
+/* Topo: igual ao do Vigia Energy / Vigia Auto */
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--borda);
+  padding:10px 16px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+.hl1{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto}
+.hl1 h1{font-size:12px;color:var(--ciano);white-space:nowrap}
+.hl1 h1 b{color:var(--amarelo);font-weight:400}
+.hl1 .esp{margin-left:auto}
+.hl2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:6px auto 0;max-width:640px}
+.hl2>*{flex:none}
+.hl2 .ver{font-family:var(--pixel);font-size:8px;color:var(--dim)}
+.relogio{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:pre;font-variant-numeric:tabular-nums;
+  flex:1 1 auto!important;min-width:0;overflow:hidden;text-align:right}
+@media (max-width:400px){.relogio{white-space:nowrap;font-size:11px}}
+.hbtn{background:none;border:2px solid var(--borda);color:var(--dim);height:34px;min-width:34px;padding:0 10px;
+  display:grid;place-items:center;text-decoration:none;font-family:var(--pixel);font-size:8px;cursor:pointer}
+.hbtn:hover,.hbtn:focus-visible{border-color:var(--ciano);color:var(--ciano);outline:none}
+
+/* Olho pixel piscando */
+.olho{display:inline-block;width:48px;height:28px;flex:none;image-rendering:pixelated}
+.olho svg{width:100%;height:100%;display:block}
+.olho .palpebra{transform-box:fill-box;transform-origin:50% 50%;animation:blink 4.5s infinite steps(1,end)}
+@keyframes blink{0%,92%{transform:scaleY(1)}93%,96%{transform:scaleY(.1)}97%,100%{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.olho .palpebra{animation:none}}
+
+/* Botões */
+.btn{display:inline-block;font-family:var(--pixel);font-size:10px;line-height:1.4;text-transform:uppercase;
+  background:var(--bg);color:var(--ciano);border:2px solid var(--ciano);padding:13px 14px;cursor:pointer;
+  text-decoration:none;text-align:center;user-select:none}
+.btn:hover,.btn:focus-visible{background:var(--ciano);color:var(--bg);outline:none}
+.btn:active{transform:translate(2px,2px)}
+.btn.cheio{background:var(--ciano);color:var(--bg)}
+.btn.amarelo{color:var(--amarelo);border-color:var(--amarelo)}
+.btn.amarelo:hover,.btn.amarelo:focus-visible{background:var(--amarelo);color:var(--bg)}
+.btn.full{display:block;width:100%}
+
+/* Cards dos apps */
+.vcard{display:flex;align-items:center;gap:14px;padding:16px 14px;margin-bottom:14px;background:var(--card);
+  border:2px solid var(--borda);color:var(--txt);text-decoration:none;box-shadow:4px 4px 0 #05060a;position:relative}
+.vcard:hover,.vcard:focus-visible{border-color:var(--cor);outline:none}
+.vcard:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #05060a}
+.vcard .ico{width:60px;height:60px;flex:none;border:2px solid var(--cor);background:var(--bg);overflow:hidden}
+.vcard .ico img,.vcard .ico video{width:100%;height:100%;object-fit:cover;display:block}
+.vcard .t{font-family:var(--pixel);font-size:11px;color:var(--cor);line-height:1.6}
+.vcard .t small{color:var(--txt);font-size:11px}
+.vcard .d{font-size:13px;color:var(--dim);margin-top:4px;line-height:1.4}
+.vcard .seta{margin-left:auto;font-family:var(--pixel);color:var(--cor);flex:none}
+.vcard .ult{position:absolute;top:-9px;right:10px;font-family:var(--pixel);font-size:7px;background:var(--cor);color:var(--bg);padding:3px 6px}
+[hidden]{display:none!important}

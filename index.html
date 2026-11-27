@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vigia">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preload" href="/fonts/vigia-pixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/common.css">
+<title>Vigia — de olho no que é seu</title>
+<meta name="description" content="Vigia Energy, Vigia Financeiro e Vigia Auto: três apps para cuidar da conta de luz, do dinheiro e do carro. Funcionam offline, instalados como um app só.">
+<style>
+  .hero{text-align:center;padding:26px 0 10px}
+  .hero .olho{width:112px;height:66px}
+  .hero h1{font-size:30px;color:var(--ciano);margin-top:16px;text-shadow:3px 3px 0 #003b44}
+  .hero .lema{font-family:var(--pixel);font-size:9px;color:var(--amarelo);margin-top:12px;line-height:1.8}
+  .hero p.lead{font-size:16px;margin:18px auto 22px;max-width:460px;line-height:1.6}
+  .cta{display:grid;gap:10px;max-width:360px;margin:0 auto}
+  section{margin-top:38px}
+  .passos{display:grid;gap:12px}
+  .passo{display:flex;gap:12px;align-items:flex-start}
+  .passo .n{font-family:var(--pixel);font-size:12px;color:var(--bg);background:var(--ciano);width:30px;height:30px;
+    display:grid;place-items:center;flex:none}
+  .passo p{font-size:14px;line-height:1.55}
+  .app{border:2px solid var(--borda);border-top:4px solid var(--cor);background:var(--card);padding:16px 14px;margin-bottom:16px}
+  .app-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .app-top .ico{width:56px;height:56px;border:2px solid var(--cor);flex:none;overflow:hidden;background:var(--bg)}
+  .app-top .ico img{width:100%;height:100%;object-fit:cover;display:block}
+  .app-top h3{font-size:11px;color:var(--cor)}
+  .app-top h3 small{color:var(--txt);font-size:11px}
+  .app-top p{font-size:13px;color:var(--dim);margin-top:4px}
+  .app ul{list-style:none;margin:6px 0 14px}
+  .app li{font-size:14px;line-height:1.5;padding:5px 0 5px 18px;position:relative}
+  .app li::before{content:'';position:absolute;left:2px;top:12px;width:7px;height:7px;background:var(--cor)}
+  .app .btn{border-color:var(--cor);color:var(--cor)}
+  .app .btn:hover,.app .btn:focus-visible{background:var(--cor);color:var(--bg)}
+  .garantias{display:grid;gap:10px}
+  .gar{border-left:4px solid var(--verde);padding:4px 0 4px 12px;font-size:14px;line-height:1.55}
+  .gar b{color:var(--verde)}
+  footer{text-align:center;margin-top:40px;font-family:var(--pixel);font-size:8px;color:var(--dim);line-height:2}
+</style>
+</head>
+<body>
+<header>
+  <div class="hl1">
+    <span class="olho" aria-hidden="true"><svg viewBox="0 0 16 10" shape-rendering="crispEdges"><g class="palpebra"><g fill="#00e5ff"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/><rect x="1" y="3" width="2" height="1"/><rect x="13" y="3" width="2" height="1"/><rect x="0" y="4" width="1" height="2"/><rect x="15" y="4" width="1" height="2"/><rect x="1" y="6" width="2" height="1"/><rect x="13" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="5" y="8" width="6" height="1"/></g><rect x="6" y="3" width="4" height="4" fill="#ffd700"/><rect x="7" y="4" width="2" height="2" fill="#0b0d14"/><rect x="6" y="3" width="1" height="1" fill="#fff"/></g></svg></span>
+    <h1>VIGIA</h1>
+    <a class="hbtn esp" href="/hub/" title="Abrir o HUB">HUB</a>
+  </div>
+  <div class="hl2"><span class="ver" data-versao></span><span class="relogio" id="relogio"></span></div>
+</header>
+<main>
+  <div class="hero">
+    <span class="olho" aria-hidden="true"><svg viewBox="0 0 16 10" shape-rendering="crispEdges"><g class="palpebra"><g fill="#00e5ff"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/><rect x="1" y="3" width="2" height="1"/><rect x="13" y="3" width="2" height="1"/><rect x="0" y="4" width="1" height="2"/><rect x="15" y="4" width="1" height="2"/><rect x="1" y="6" width="2" height="1"/><rect x="13" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="5" y="8" width="6" height="1"/></g><rect x="6" y="3" width="4" height="4" fill="#ffd700"/><rect x="7" y="4" width="2" height="2" fill="#0b0d14"/><rect x="6" y="3" width="1" height="1" fill="#fff"/></g></svg></span>
+    <h1>VIGIA</h1>
+    <div class="lema">DE OLHO NO QUE É SEU</div>
+    <p class="lead">Três apps para cuidar da <b style="color:var(--ciano)">conta de luz</b>, do
+      <b style="color:var(--amarelo)">dinheiro</b> e do <b style="color:var(--laranja)">carro</b>.
+      Instale uma vez, abra o HUB e escolha o que quer usar.</p>
+    <div class="cta">
+      <a class="btn cheio" href="/hub/">Abrir o HUB</a>
+      <button class="btn amarelo" type="button" data-instalar hidden>⬇ Instalar o app Vigia</button>
+    </div>
+  </div>
+
+  <section>
+    <h2>COMO FUNCIONA</h2>
+    <div class="passos">
+      <div class="passo"><span class="n">1</span><p><b>Instale o app Vigia</b> uma vez só. No celular ele vira um ícone na tela inicial.</p></div>
+      <div class="passo"><span class="n">2</span><p>Ao tocar no ícone, abre o <b>HUB</b>: a tela de escolha com os três Vigias.</p></div>
+      <div class="passo"><span class="n">3</span><p>Escolha o Vigia. O botão <b>HUB</b> no topo de cada um volta para a escolha.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>OS TRÊS VIGIAS</h2>
+    <div id="apps"></div>
+  </section>
+
+  <section>
+    <h2>SEUS DADOS</h2>
+    <div class="garantias">
+      <div class="gar"><b>Funciona sem internet.</b> O que você lança fica salvo no aparelho e vai para a nuvem quando a conexão volta.</div>
+      <div class="gar"><b>Cada Vigia guarda os próprios dados.</b> Um não lê nem apaga o que é do outro.</div>
+      <div class="gar"><b>Nuvem na sua conta.</b> Trocou de celular ou limpou o navegador? Entre de novo e os dados voltam.</div>
+    </div>
+  </section>
+
+  <footer>VIGIA <span data-versao></span><br>FEITO PARA USO PESSOAL</footer>
+</main>
+<script src="/version.js"></script>
+<script src="/apps.js"></script>
+<script src="/base.js"></script>
+<script>
+(function () {
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  document.getElementById('apps').innerHTML = self.VIGIA_APPS.map(function (a) {
+    return '<article class="app" style="--cor:' + a.cor + '"><div class="app-top"><span class="ico"><img src="' + a.icone +
+      '" alt="" width="56" height="56" loading="lazy"></span><div><h3><small>VIGIA</small> ' + esc(a.nome) + '</h3><p>' + esc(a.resumo) +
+      '</p></div></div><ul>' + a.recursos.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') +
+      '</ul><a class="btn full" href="' + a.url + '">Abrir o Vigia ' + esc(a.nome.charAt(0) + a.nome.slice(1).toLowerCase()) + '</a></article>';
+  }).join('');
+})();
+</script>
+</body>
+</html>
