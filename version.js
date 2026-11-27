@@ -2,8 +2,13 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.2.1';
+self.HUB_VERSAO = '1.3.0';
 self.HUB_NOVIDADES = [
+  { v: '1.3.0', data: '27/11/2026', itens: [
+    'O HUB virou a porta de entrada: entre uma vez e use o Energy, o Financeiro e o Auto',
+    'O Vigia Financeiro também passou para o login único',
+    'Sem internet, os Vigias continuam acessíveis com os dados do aparelho'
+  ] },
   { v: '1.2.1', data: '27/11/2026', itens: [
     'O login único agora vale também para o Vigia Energy'
   ] },

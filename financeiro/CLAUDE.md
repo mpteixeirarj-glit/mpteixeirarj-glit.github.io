@@ -28,9 +28,16 @@ O histórico até a v28.2 foi reconstruído do `git log` em 27/11/2026 (até a v
 existia só no cache: vigia-v2 … vigia-v27).
 
 ## Outras regras do ecossistema
-- Mesma origem dos outros Vigias (`mpteixeirarj-glit.github.io`: Vigia Energy em `/Vigia-energy-/`,
-  Vigia Auto em `/AUTO-VIGIA-/`). Chaves do localStorage deste app: prefixo `vigia_`.
+- Mesma origem dos outros Vigias (`mpteixeirarj-glit.github.io`: Energy em `/energy/`, Auto em `/auto/`,
+  HUB em `/hub/`). Chaves do localStorage deste app: prefixo `vigia_`.
   Nunca usar `localStorage.clear()`.
 - O `sw.js` só apaga caches com prefixo `vigia-v` (corrigido na v29.1): os do Energy (`ve-*`)
   e do Auto (`av-*`) ficam no mesmo Cache Storage e não podem ser apagados por este app.
-- Projeto Firebase deste app: `vigia-56137` (o Energy e o Auto têm projetos próprios).
+- Projeto Firebase: o ÚNICO da Família Vigia, `familia-vigia`, desde a v32.0 (login compartilhado com o
+  HUB via `/firebase/nuvem-base.js`; regras em `/firebase/firestore.rules` — o `firestore.rules` desta pasta
+  é do projeto antigo `vigia-56137`). Caminhos no banco iguais aos de antes.
+- Dados locais em `vigia_v3_<uid DO FIREBASE>`: o uid mudou no projeto novo. A migração
+  (`oferecerMigracao`, tela `ovMigra`) acontece quando a conta nova está vazia na nuvem e o aparelho já
+  usou o Financeiro (`vigia_uid_antigo`, anotado ANTES do login). `nuvem-antiga.js` lê o projeto antigo
+  com login em memória, sem gravar nada lá.
+- Login único ⇒ "Sair" e a expiração de 15 min saem de TODOS os Vigias.

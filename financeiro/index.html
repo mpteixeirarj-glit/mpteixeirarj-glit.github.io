@@ -1093,38 +1093,19 @@ body::before{display:none;}
 .tl-d .hj{font-family:var(--pixel);font-size:.4rem;color:var(--bg);background:var(--yellow);padding:3px 5px;letter-spacing:0;}
 </style>
 <script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+/* Login e banco ÚNICOS da Família Vigia (projeto "familia-vigia"), desde a v32.0 — o mesmo login do
+   HUB, do Energy e do Auto (/firebase/nuvem-base.js). A sessão continua acabando ao fechar o app:
+   o módulo base usa browserSessionPersistence em todas as páginas. O projeto antigo ("vigia-56137")
+   só é lido na migração (nuvem-antiga.js). Caminhos no banco: os mesmos de antes. */
 import {
-  getAuth, onAuthStateChanged, signOut, GoogleAuthProvider,
-  signInWithPopup, signInWithRedirect, getRedirectResult,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  setPersistence, browserSessionPersistence
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+  auth, db, aoMudarLogin, entrarGoogle, entrarEmail, criarConta as criarContaBase, sair as sairBase
+} from '/firebase/nuvem-base.js';
 import {
-  getFirestore, doc, setDoc, getDoc, onSnapshot, deleteDoc,
+  doc, setDoc, getDoc, onSnapshot, deleteDoc,
   collection, query, where, limit, getDocs
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
-var firebaseConfig = {
-  apiKey: "AIzaSyCFCQaU8a96kos470rGh-0yLIQgAv4AiIM",
-  authDomain: "vigia-56137.firebaseapp.com",
-  projectId: "vigia-56137",
-  storageBucket: "vigia-56137.firebasestorage.app",
-  messagingSenderId: "112371837401",
-  appId: "1:112371837401:web:0dc5905e9217de6a4651c8"
-};
-
-var app = initializeApp(firebaseConfig);
-var auth = getAuth(app);
-var db = getFirestore(app);
-var googleProvider = new GoogleAuthProvider();
 var unsubSnapshot = null;
-
-/* Sessão do navegador, não do aparelho. O padrão do Firebase mantém o login
-   entre reaberturas do app; com dado financeiro na tela isso é escolha errada.
-   Fechou o app, pede login de novo. */
-setPersistence(auth, browserSessionPersistence)
-  .catch(function(e){ console.warn('[Vigia] Falha ao definir persistência de sessão.', e); });
 
 function docPrincipal(uid){ return doc(db,'usuarios',uid,'dados','principal'); }
 
@@ -1140,35 +1121,32 @@ function mensagemErroAuth(e){
     'auth/popup-closed-by-user':'Login cancelado.',
     'auth/network-request-failed':'Falha de conexão. Verifique sua internet.',
     'auth/missing-email':'Informe o e-mail.',
-    'auth/missing-password':'Informe a senha.'
+    'auth/missing-password':'Informe a senha.',
+    'auth/popup-blocked':'O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo.',
+    'auth/unauthorized-domain':'Domínio não autorizado no Firebase (Authentication → Configurações → Domínios autorizados).'
   };
   return mapa[c] || ('Não foi possível entrar (' + (c || 'erro desconhecido') + ').');
 }
 
 window.Vigia = {
+  /* Só janela (popup): o redirect entre github.io e firebaseapp.com falha em silêncio nos
+     navegadores atuais (isolamento de armazenamento). */
   async loginGoogle(){
-    try{
-      await signInWithPopup(auth, googleProvider);
-    }catch(e){
-      if(e && (e.code==='auth/popup-blocked' || e.code==='auth/cancelled-popup-request' || e.code==='auth/operation-not-supported-in-this-environment')){
-        try{ await signInWithRedirect(auth, googleProvider); }
-        catch(e2){ window.onLoginErro(mensagemErroAuth(e2)); }
-      } else if(e && e.code!=='auth/popup-closed-by-user'){
-        window.onLoginErro(mensagemErroAuth(e));
-      }
-    }
+    try{ await entrarGoogle(); }
+    catch(e){ if(e && e.code!=='auth/popup-closed-by-user' && e.code!=='auth/cancelled-popup-request') window.onLoginErro(mensagemErroAuth(e)); }
   },
   async loginEmail(email,senha){
-    try{ await signInWithEmailAndPassword(auth, email, senha); }
+    try{ await entrarEmail(email, senha); }
     catch(e){ window.onLoginErro(mensagemErroAuth(e)); }
   },
   async criarConta(email,senha){
-    try{ await createUserWithEmailAndPassword(auth, email, senha); }
+    try{ await criarContaBase(email, senha); }
     catch(e){ window.onLoginErro(mensagemErroAuth(e)); }
   },
+  /* Login único: sair aqui sai também do HUB e dos outros Vigias. */
   async sair(){
     if(unsubSnapshot){ unsubSnapshot(); unsubSnapshot=null; }
-    try{ await signOut(auth); }catch(e){}
+    try{ await sairBase(); }catch(e){}
   },
   /* Retorna: objeto de dados (existe), null (uid sem doc ainda) ou undefined (falha de leitura/offline) */
   async carregarNuvem(uid){
@@ -1240,11 +1218,7 @@ window.Vigia = {
   }
 };
 
-getRedirectResult(auth).catch(function(e){
-  if(window.onLoginErro) window.onLoginErro(mensagemErroAuth(e));
-});
-
-onAuthStateChanged(auth, function(user){
+aoMudarLogin(function(user){
   window.onVigiaAuthChange(user);
 });
 </script>
@@ -2640,6 +2614,26 @@ onAuthStateChanged(auth, function(user){
 <!-- ═══ CONFIRMAR (substitui confirm() do navegador) ═══
      Sem style="display:none" inline: o .ov já nasce escondido pelo CSS e o
      inline venceria a classe .on, deixando o modal preso invisível. -->
+<!-- MIGRAÇÃO PARA A FAMÍLIA VIGIA (v32): conta nova vazia → trazer os dados antigos.
+     Fica ANTES do ovConfirm no HTML: as perguntas abrem por cima dela. -->
+<div class="ov ov-sis" id="ovMigra">
+  <div class="md">
+    <div class="md-t"><span>Trazer seus dados</span></div>
+    <div class="cfg-d">O Financeiro agora usa a conta da <b>Família Vigia</b> (a mesma do HUB). A conta
+      <b id="migConta">—</b> ainda está vazia na nuvem nova. De onde trazemos seus dados?</div>
+    <div class="wa-status" id="migLocal" hidden></div>
+    <button class="bok" id="migUsarLocal" hidden>Trazer os dados deste aparelho</button>
+    <button class="ba" id="migNuvemGoogle" style="width:100%;margin-top:10px;padding:12px 0;">☁ Buscar na nuvem antiga (entrar com Google)</button>
+    <details style="margin-top:10px"><summary class="cfg-d" style="cursor:pointer;margin:0">Entrava no Financeiro com e-mail e senha?</summary>
+      <div class="fd" style="margin-top:10px"><label>E-mail da conta antiga</label><input type="email" id="migEmail" autocomplete="username"></div>
+      <div class="fd"><label>Senha da conta antiga</label><input type="password" id="migSenha" autocomplete="current-password"></div>
+      <button class="ba" id="migNuvemEmail" style="width:100%;padding:12px 0;">☁ Buscar na nuvem antiga</button>
+    </details>
+    <div class="cfg-d" id="migErro" style="color:var(--red);margin:10px 0 0" role="alert"></div>
+    <button class="ba del" id="migZero" style="width:100%;margin-top:16px;padding:12px 0;">Começar do zero</button>
+  </div>
+</div>
+
 <div class="ov ov-sis" id="ovConfirm">
   <div class="md" onclick="event.stopPropagation()">
     <div class="md-t" id="confirmTit" style="color:var(--text);font-size:.9rem;font-weight:600;
@@ -6249,13 +6243,19 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='31.0';
+var VERSAO='32.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'32.0', data:'27/11/2026', itens:[
+    'Login único da Família Vigia: entrou no HUB, o Financeiro já abre logado (e Sair vale para todos os Vigias)',
+    'Nuvem nova, compartilhada pelos três Vigias, nos mesmos moldes de antes',
+    'Na primeira entrada, a tela "Trazer seus dados" traz o que você já tinha (deste aparelho ou da nuvem antiga)',
+    'A sessão continua acabando ao fechar o app e após 15 minutos sem uso (agora sai de todos os Vigias)'
+  ]},
   {v:'31.0', data:'27/11/2026', itens:[
     'Novo endereço: mpteixeirarj-glit.github.io/financeiro/ — o antigo (/vigia/) redireciona sozinho',
     'Seus dados, o login e o vínculo com o WhatsApp continuam os mesmos',
@@ -6675,15 +6675,114 @@ async function iniciarComNuvem(user){
     }
     limparPendente(user.uid);
   }
-  if(remoto===null){ abrirOnboarding(user); return; }
+  if(remoto===null){
+    /* Conta nova ainda vazia na nuvem: antes do cadastro inicial, oferece trazer os dados que o
+       Financeiro já tinha (deste aparelho ou da nuvem antiga). Quem nunca usou aqui vai direto
+       ao cadastro. */
+    var trazido=(UID_ANTIGO||candidatoLocal(user.uid))?await oferecerMigracao(user):null;
+    if(!trazido){ abrirOnboarding(user); return; }
+    salvarLocal(JSON.parse(JSON.stringify(trazido)));   // sob o uid novo; a cópia antiga continua guardada
+    finalizarEntrada(user);
+    salvar(getD());                                      // sobe para a nuvem nova
+    mostrarToast('Seus dados do Financeiro vieram para a Família Vigia ✓');
+    return;
+  }
   if(remoto) salvarLocal(remoto);
   finalizarEntrada(user);
+}
+
+/* ══════ MIGRAÇÃO PARA A FAMÍLIA VIGIA (v32) ══════ */
+/* Cópia local de OUTRA conta deste aparelho: prefere a do projeto antigo; senão, a mais recente. */
+function candidatoLocal(novoUid){
+  var melhor=null;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(!k||k.indexOf('vigia_v3_')!==0) continue;
+      var uid=k.slice(9);
+      if(uid===novoUid||uid==='semlogin') continue;
+      var d=null; try{ d=JSON.parse(localStorage.getItem(k)); }catch(e){}
+      if(!d||typeof d!=='object') continue;
+      var c={uid:uid,d:d,quando:d._salvoEm||0,preferido:uid===UID_ANTIGO};
+      if(!melhor||(c.preferido&&!melhor.preferido)||(c.preferido===melhor.preferido&&c.quando>melhor.quando)) melhor=c;
+    }
+  }catch(e){}
+  return melhor;
+}
+function resumoDados(d){
+  var n=function(a){ return (a||[]).length; }, p=[];
+  if(d.nome) p.push(d.nome);
+  p.push(n(d.cartoes)+' cartão(ões)'); p.push(n(d.receitasFixas)+' receita(s) fixa(s)');
+  p.push(n(d.despesasFixas)+' despesa(s) fixa(s)'); p.push(n(d.parcelamentos)+' parcelamento(s)');
+  p.push(Object.keys(d.meses||{}).length+' mês(es) com lançamentos');
+  return p.join(' · ');
+}
+/* Tela "Trazer seus dados". Resolve com o objeto de dados escolhido, ou null = começar do zero. */
+function oferecerMigracao(user){
+  return new Promise(function(resolve){
+    fecharSplashSeAberta();
+    var $=function(id){ return document.getElementById(id); };
+    var ov=$('ovMigra'), cand=candidatoLocal(user.uid);
+    var erro=function(m){ $('migErro').textContent=m||''; };
+    erro('');
+    $('migConta').textContent=user.email||'sua conta';
+    if(cand){
+      $('migLocal').hidden=false; $('migUsarLocal').hidden=false;
+      $('migLocal').innerHTML='📱 <b>Neste aparelho:</b> '+esc(resumoDados(cand.d))+
+        (cand.quando?'<br>Última alteração: '+esc(dataHoraCurta(cand.quando)):'');
+    } else { $('migLocal').hidden=true; $('migUsarLocal').hidden=true; }
+    var feito=false;
+    function fim(d){ if(feito) return; feito=true; ov.classList.remove('on'); resolve(d); }
+    $('migUsarLocal').onclick=function(){ fim(cand.d); };
+    async function daNuvem(modo){
+      erro('');
+      if(modo==='email' && (!$('migEmail').value.trim()||!$('migSenha').value)){ erro('Preencha o e-mail e a senha da conta antiga.'); return; }
+      try{
+        var m=await import('./nuvem-antiga.js');
+        var r=await m.buscar(modo,$('migEmail').value.trim(),$('migSenha').value);
+        if(!r.dados){ erro('A conta '+(r.email||'')+' não tem dados do Financeiro na nuvem antiga.'); return; }
+        if(cand && (cand.quando||0)>(r.dados._salvoEm||0)){
+          var ok=await vConfirm('A cópia deste aparelho ('+(cand.quando?dataHoraCurta(cand.quando):'sem data')+
+            ') é mais nova que a da nuvem antiga ('+(r.dados._salvoEm?dataHoraCurta(r.dados._salvoEm):'sem data')+
+            '). Usar mesmo a da nuvem antiga?','Qual cópia usar?','var(--ciano)','Usar a da nuvem','Voltar');
+          if(!ok) return;
+        }
+        fim(r.dados);
+      }catch(e){
+        var c=(e&&e.code)||'';
+        erro(/popup-closed|cancelled-popup/.test(c)?'Login cancelado.':
+          /invalid-credential|wrong-password|user-not-found/.test(c)?'E-mail ou senha da conta antiga incorretos.':
+          'Não foi possível buscar agora ('+(c||(e&&e.message)||'erro')+'). Verifique a internet e tente de novo.');
+      }
+    }
+    $('migNuvemGoogle').onclick=function(){ daNuvem('google'); };
+    $('migNuvemEmail').onclick=function(){ daNuvem('email'); };
+    $('migZero').onclick=async function(){
+      var ok=await vConfirm('Começar do zero abre o cadastro inicial com a conta nova. Os dados antigos não são apagados: continuam neste aparelho e na nuvem antiga.','Começar do zero?','var(--red)','Começar do zero','Voltar');
+      if(ok) fim(null);
+    };
+    ov.classList.add('on');
+  });
 }
 function fecharSplashSeAberta(){
   ['bootSplash','splash'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
 }
 
 var ULTIMO_UID_KEY='vigia_ultimo_uid';
+/* v32 — Família Vigia. Os dados deste aparelho ficam em vigia_v3_<uid DO FIREBASE>, e no projeto
+   novo a mesma pessoa ganha outro uid: sem cuidado, o app abriria o cadastro inicial e os dados
+   pareceriam perdidos. Na primeira abertura desta versão, ANTES de qualquer login (que
+   sobrescreve vigia_ultimo_uid), anota qual era a conta do projeto antigo. */
+var UID_ANTIGO=(function(){
+  try{
+    if(localStorage.getItem('vigia_projeto')!=='familia-vigia'){
+      var u=localStorage.getItem(ULTIMO_UID_KEY);
+      if(u && !localStorage.getItem('vigia_uid_antigo')) localStorage.setItem('vigia_uid_antigo',u);
+      localStorage.setItem('vigia_projeto','familia-vigia');
+    }
+    return localStorage.getItem('vigia_uid_antigo');
+  }catch(e){ return null; }
+})();
 var authResolvido=false;
 function onVigiaAuthChange(user){
   authResolvido=true;

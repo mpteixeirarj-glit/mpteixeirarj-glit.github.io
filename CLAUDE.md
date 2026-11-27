@@ -35,8 +35,10 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
   Nunca usar `getAuth()` puro para esse projeto — o SDK passaria a sessão para o armazenamento permanente.
 - Os service workers dos apps guardam `/firebase/*.js` em cache: mudou o módulo → subir a versão dos apps
   que o usam (e a do HUB).
-- Migrados: Auto (v1.4.0), Energy (v2.14.0). Falta: Financeiro. O HUB ainda NÃO bloqueia sem login; vira porta de
-  entrada obrigatória quando os três estiverem no projeto único.
+- Migrados: Auto (v1.4.0), Energy (v2.14.0), Financeiro (v32.0). Desde o HUB v1.3.0 o login é a porta de
+  entrada (com internet, os cards só aparecem depois de entrar; sem internet ficam livres).
+- Projetos antigos (`auto-vigia`, `vigia-energy`, `vigia-56137`): só leitura na migração (`nuvem-antiga.js`
+  de cada app). Manter por 30–60 dias como backup; depois, apagar esses arquivos e desligar os projetos.
 
 ## Plano (combinado com o dono em 27/11/2026)
 - Fase 1 (feita, v1.0.0): apresentação + HUB + app único.

@@ -38,6 +38,9 @@
   .quem small{display:block;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .btn.mini{font-size:8px;padding:8px 10px} .btn.perigo{color:var(--vermelho);border-color:var(--vermelho)}
   .btn.perigo:hover{background:var(--vermelho);color:var(--bg)}
+  /* v1.3: com internet, o HUB só mostra os Vigias depois do login (sem internet o quadro de login
+     nem aparece e os cards ficam livres: cada app tem o próprio modo offline). */
+  body.sem-login #escolha{display:none}
   details.nov{margin-top:6px}
   details.nov summary{cursor:pointer;color:var(--ciano);font-size:14px;list-style:none;padding:8px 0}
   details.nov summary::before{content:'▶ ';font-size:10px}
@@ -59,12 +62,11 @@
 <main>
   <div class="saud" id="saud">OLÁ!</div>
   <p class="sub">Escolha qual Vigia você quer usar agora.</p>
-  <!-- Login único (projeto familia-vigia). Nesta etapa não bloqueia: os cards seguem abertos
-       enquanto Energy e Financeiro não passam para o projeto único. -->
+  <!-- Login único (projeto familia-vigia): porta de entrada dos três Vigias. -->
   <section class="card conta" id="conta" hidden>
     <div id="conta-fora">
-      <h3>ENTRE UMA VEZ, USE OS VIGIAS</h3>
-      <p>Login único da Família Vigia. Já vale para o <b>Vigia Energy</b> e o <b>Vigia Auto</b>; o Financeiro passa a usá-lo na próxima versão.</p>
+      <h3>ENTRE UMA VEZ, USE OS TRÊS</h3>
+      <p>Login único da Família Vigia: vale para o Energy, o Financeiro e o Auto.</p>
       <button class="btn amarelo full" type="button" id="b-google">ENTRAR COM GOOGLE</button>
       <details id="d-email"><summary>Entrar com e-mail e senha</summary>
         <form id="f-email" autocomplete="on">
@@ -82,8 +84,10 @@
     </div>
   </section>
 
+  <div id="escolha">
   <h2>ESCOLHA SEU VIGIA</h2>
   <div id="apps"></div>
+  </div>
 
   <div class="acoes">
     <button class="btn cheio full" type="button" data-instalar hidden>⬇ Instalar o app Vigia</button>
@@ -91,7 +95,7 @@
   </div>
 
   <p class="nota">O login vale enquanto o app Vigia estiver aberto: ao fechar, pede para entrar de novo.
-    O Financeiro ainda usa o login próprio até passar para o login único.</p>
+    O Financeiro também sai sozinho após 15 minutos sem uso (e aí sai de todos).</p>
 
   <details class="nov"><summary>Novidades e versões</summary><div id="novidades"></div></details>
 </main>
@@ -143,6 +147,7 @@ if (n) {
   const info = (m) => { $('c-info').textContent = m || ''; if (m) $('c-erro').textContent = ''; };
   const ocupado = (sim) => ['b-google', 'b-email', 'b-criar', 'b-esqueci'].forEach((id) => { $(id).disabled = sim; });
   function pintar(u) {
+    document.body.classList.toggle('sem-login', !u);
     $('conta-fora').hidden = !!u; $('conta-dentro').hidden = !u;
     if (!u) return;
     const nome = u.displayName || (u.email || '').split('@')[0] || 'Você';

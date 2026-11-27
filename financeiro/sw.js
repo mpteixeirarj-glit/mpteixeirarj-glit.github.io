@@ -1,5 +1,5 @@
 /* Mesmo número da constante VERSAO em index.html — ver a nota lá. */
-const CACHE = 'vigia-v31.0';
+const CACHE = 'vigia-v32.0';
 
 /* O app não pode depender da rede para desenhar o próprio logo. Estes são os
    arquivos sem os quais a primeira tela já aparece quebrada — foi o que
@@ -19,6 +19,7 @@ const FILES = [
      trocaria de tipografia. */
   './fontes/space-grotesk.woff2',
   './fontes/jetbrains-mono.woff2','./fontes/vigia-pixel.woff2',
+  '../firebase/config.js','../firebase/nuvem-base.js',
 ];
 
 self.addEventListener('install', e => {
