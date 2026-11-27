@@ -27,6 +27,17 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
   `CLAUDE.md`, versão, histórico no "Sobre" e service worker. Siga as regras da pasta ao mexer nela.
 - O bot do WhatsApp do Financeiro NÃO está aqui: continua no repositório `vigia` (Railway publica de lá).
 
+## Login e nuvem únicos (Fase 3)
+- Projeto Firebase `familia-vigia`: `firebase/config.js` (config + `NOME_APP`), `firebase/nuvem-base.js`
+  (login/banco compartilhados), `firebase/firestore.rules` (regras — publicar no Console a cada mudança),
+  `firebase/LEIA-ME.md` (caminhos de cada app e passo a passo do Console).
+- Sessão: `browserSessionPersistence` em TODAS as páginas (decisão do dono: fechou o app, pede login).
+  Nunca usar `getAuth()` puro para esse projeto — o SDK passaria a sessão para o armazenamento permanente.
+- Os service workers dos apps guardam `/firebase/*.js` em cache: mudou o módulo → subir a versão dos apps
+  que o usam (e a do HUB).
+- Migrados: Auto (v1.4.0). Faltam: Energy, Financeiro. O HUB ainda NÃO bloqueia sem login; vira porta de
+  entrada obrigatória quando os três estiverem no projeto único.
+
 ## Plano (combinado com o dono em 27/11/2026)
 - Fase 1 (feita, v1.0.0): apresentação + HUB + app único.
 - Fase 2 (feita, v1.1.0): trazer os apps (com histórico git) para `/energy/`, `/financeiro/`, `/auto/`; endereços antigos

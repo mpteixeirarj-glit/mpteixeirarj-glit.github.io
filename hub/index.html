@@ -19,6 +19,25 @@
   .sub{font-size:13px;color:var(--dim);margin-bottom:18px}
   .acoes{display:grid;gap:10px;margin-top:6px}
   .nota{font-size:12px;color:var(--dim);border-left:2px solid var(--amarelo);padding-left:8px;margin:18px 0}
+  .conta{border-color:var(--amarelo)}
+  .conta h3{margin-bottom:8px}
+  .conta p{font-size:13px;color:var(--dim);margin-bottom:12px;line-height:1.5}
+  .conta label{display:block;font-size:12px;color:var(--dim);margin:8px 0 4px}
+  .conta input{width:100%;background:var(--bg);color:var(--txt);border:2px solid var(--borda);border-radius:0;padding:10px;font-size:16px;outline:none}
+  .conta input:focus{border-color:var(--ciano)}
+  .conta .linha{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .conta .link{background:none;border:0;color:var(--ciano);text-decoration:underline;cursor:pointer;font-size:13px}
+  .conta .erro{color:var(--vermelho);font-size:13px;min-height:18px;margin-top:8px}
+  .conta .info{color:var(--verde);font-size:13px;margin-top:4px}
+  .conta details{margin-top:12px} .conta summary{cursor:pointer;color:var(--ciano);font-size:14px}
+  .quem{display:flex;align-items:center;gap:12px}
+  .quem .av{width:44px;height:44px;flex:none;border:2px solid var(--ciano);background:var(--bg);display:grid;place-items:center;
+    font-family:var(--pixel);font-size:14px;color:var(--ciano);overflow:hidden}
+  .quem .av img{width:100%;height:100%;object-fit:cover}
+  .quem .txt{min-width:0;flex:1} .quem b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .quem small{display:block;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn.mini{font-size:8px;padding:8px 10px} .btn.perigo{color:var(--vermelho);border-color:var(--vermelho)}
+  .btn.perigo:hover{background:var(--vermelho);color:var(--bg)}
   details.nov{margin-top:6px}
   details.nov summary{cursor:pointer;color:var(--ciano);font-size:14px;list-style:none;padding:8px 0}
   details.nov summary::before{content:'▶ ';font-size:10px}
@@ -40,6 +59,29 @@
 <main>
   <div class="saud" id="saud">OLÁ!</div>
   <p class="sub">Escolha qual Vigia você quer usar agora.</p>
+  <!-- Login único (projeto familia-vigia). Nesta etapa não bloqueia: os cards seguem abertos
+       enquanto Energy e Financeiro não passam para o projeto único. -->
+  <section class="card conta" id="conta" hidden>
+    <div id="conta-fora">
+      <h3>ENTRE UMA VEZ, USE OS VIGIAS</h3>
+      <p>Login único da Família Vigia. Já vale para o <b>Vigia Auto</b>; o Energy e o Financeiro passam a usá-lo nas próximas versões.</p>
+      <button class="btn amarelo full" type="button" id="b-google">ENTRAR COM GOOGLE</button>
+      <details id="d-email"><summary>Entrar com e-mail e senha</summary>
+        <form id="f-email" autocomplete="on">
+          <label for="e-email">E-mail</label><input id="e-email" type="email" autocomplete="username" required>
+          <label for="e-senha">Senha</label><input id="e-senha" type="password" autocomplete="current-password" minlength="6" required>
+          <button class="btn full" type="submit" id="b-email" style="margin-top:12px">ENTRAR</button>
+          <div class="linha"><button class="link" type="button" id="b-criar">Criar conta</button><button class="link" type="button" id="b-esqueci">Esqueci a senha</button></div>
+        </form>
+      </details>
+      <div class="erro" id="c-erro" role="alert"></div><div class="info" id="c-info" role="status"></div>
+    </div>
+    <div id="conta-dentro" hidden>
+      <div class="quem"><span class="av" id="c-av"></span><span class="txt"><b id="c-nome"></b><small id="c-email"></small></span>
+        <button class="btn mini perigo" type="button" id="b-sair">SAIR</button></div>
+    </div>
+  </section>
+
   <h2>ESCOLHA SEU VIGIA</h2>
   <div id="apps"></div>
 
@@ -48,8 +90,8 @@
     <a class="btn full" href="/">Conheça cada Vigia</a>
   </div>
 
-  <p class="nota">Por enquanto cada Vigia ainda pede o próprio login. O login único — entrar uma vez e
-    usar os três — é a próxima etapa.</p>
+  <p class="nota">O login vale enquanto o app Vigia estiver aberto: ao fechar, pede para entrar de novo.
+    O Energy e o Financeiro ainda usam o login próprio até passarem para o login único.</p>
 
   <details class="nov"><summary>Novidades e versões</summary><div id="novidades"></div></details>
 </main>
@@ -88,6 +130,44 @@
       n.itens.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
   }).join('');
 })();
+</script>
+<script type="module">
+/* Login único. Sem internet (ou se o Firebase não carregar) o quadro some e o HUB segue funcionando. */
+const $ = (id) => document.getElementById(id);
+let n;
+try { n = await Promise.race([import('/firebase/nuvem-base.js'), new Promise((_, r) => setTimeout(() => r(new Error('tempo')), 12000))]); }
+catch (e) { n = null; }
+if (n) {
+  $('conta').hidden = false;
+  const erro = (m) => { $('c-erro').textContent = m || ''; if (m) $('c-info').textContent = ''; };
+  const info = (m) => { $('c-info').textContent = m || ''; if (m) $('c-erro').textContent = ''; };
+  const ocupado = (sim) => ['b-google', 'b-email', 'b-criar', 'b-esqueci'].forEach((id) => { $(id).disabled = sim; });
+  function pintar(u) {
+    $('conta-fora').hidden = !!u; $('conta-dentro').hidden = !u;
+    if (!u) return;
+    const nome = u.displayName || (u.email || '').split('@')[0] || 'Você';
+    $('c-nome').textContent = nome; $('c-email').textContent = u.email || '';
+    const av = $('c-av'); av.textContent = '';
+    if (u.photoURL) { const i = document.createElement('img'); i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = u.photoURL;
+      i.onerror = () => { av.textContent = nome.charAt(0).toUpperCase(); }; av.appendChild(i); }
+    else av.textContent = nome.charAt(0).toUpperCase();
+  }
+  n.aoMudarLogin(pintar);
+  async function tentar(fn) { erro(''); ocupado(true); try { await fn(); } catch (e) { erro(n.mensagem(e)); } finally { ocupado(false); } }
+  $('b-google').onclick = () => tentar(() => n.entrarGoogle());
+  $('f-email').onsubmit = (ev) => { ev.preventDefault(); tentar(() => n.entrarEmail($('e-email').value.trim(), $('e-senha').value)); };
+  $('b-criar').onclick = () => {
+    const email = $('e-email').value.trim(), senha = $('e-senha').value;
+    if (!email || senha.length < 6) return erro('Para criar a conta, preencha o e-mail e uma senha com 6 caracteres ou mais.');
+    tentar(() => n.criarConta(email, senha));
+  };
+  $('b-esqueci').onclick = () => {
+    const email = $('e-email').value.trim();
+    if (!email) return erro('Preencha o e-mail acima para receber o link.');
+    tentar(async () => { await n.esqueciSenha(email); info('Se houver conta com esse e-mail, o link para trocar a senha chega em instantes.'); });
+  };
+  $('b-sair').onclick = () => tentar(() => n.sair());
+}
 </script>
 </body>
 </html>

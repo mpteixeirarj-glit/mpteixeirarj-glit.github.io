@@ -1294,9 +1294,14 @@ async function puxar() {
     await empurrar();   // sobe o que só existe neste aparelho
   } catch (e) { setSync(navigator.onLine ? 'erro' : 'offline', e); }
 }
+const PROJETO = 'familia-vigia';   // v1.4.0: projeto único dos três Vigias
+function mesmoEmail(a, b) { return !!(a && b) && String(a).toLowerCase() === String(b).toLowerCase(); }
 /* Conta Google trocada neste aparelho: não mistura o veículo de uma conta com o da outra. */
 async function conferirTrocaDeConta(u) {
   if (!SYNC.fbUid || SYNC.fbUid === u.uid) return true;
+  /* Mudança para o projeto único: a MESMA pessoa ganha outro uid. Não é troca de conta —
+     sem isto o app ofereceria "Substituir" e apagaria o veículo deste aparelho. */
+  if ((SYNC.projeto || 'auto-vigia') !== PROJETO && mesmoEmail(SYNC.email, u.email)) return true;
   const L = await estadoLocal();
   if (!L.vehicle && !L.maintenances.length) return true;
   const ok = await confirmar('Os dados deste aparelho são da conta ' + (SYNC.email || 'anterior') + '.\n\nEntrar como ' + (u.email || 'outra conta') +
@@ -1307,11 +1312,28 @@ async function conferirTrocaDeConta(u) {
   SYNC = { apagados: {} }; gravarSync();
   return true;
 }
+/* Migração (uma vez): lê a cópia do projeto antigo "auto-vigia" — o login antigo continua salvo
+   neste aparelho — e junta com a do aparelho antes de subir tudo para o projeto único. Assim nada
+   que só estava na nuvem antiga fica para trás. Só marca como feito se conseguiu (ou se não há
+   login antigo); sem internet, tenta de novo na próxima conexão. */
+async function trazerDaNuvemAntiga(u) {
+  if (SYNC.migradoAntiga) return;
+  try {
+    const velho = await comTempo(import('./nuvem-antiga.js'), 12000);
+    const uv = await comTempo(velho.usuarioAtual(), 8000).catch(() => null);
+    if (uv && mesmoEmail(uv.email, u.email)) {
+      const txt = await comTempo(velho.baixar(uv.uid), 15000);
+      if (txt) { await aplicarLocal(mesclarAV(await estadoLocal(), JSON.parse(txt))); SYNC.hash = null; }
+    }
+    SYNC.migradoAntiga = new Date().toISOString(); gravarSync();
+  } catch (e) { /* sem a nuvem antiga agora: segue com o que está no aparelho e tenta de novo depois */ }
+}
 async function conectar(u) {
   if (!(await conferirTrocaDeConta(u))) { const n = await carregarNuvem(); await n.sair(); NUVEM.user = null; NUVEM.fb = null; setSync('entrar'); return; }
   NUVEM.user = u; NUVEM.fb = u.uid;
   if (SYNC.fbUid !== u.uid) { SYNC.hash = null; }
-  SYNC.fbUid = u.uid; SYNC.email = u.email; SYNC.logado = true; gravarSync();
+  SYNC.fbUid = u.uid; SYNC.email = u.email; SYNC.logado = true; SYNC.projeto = PROJETO; gravarSync();
+  await trazerDaNuvemAntiga(u);
   await puxar();
   if (telaAtual === 'conta' || telaAtual === 'inicio' || telaAtual === 'backup') showScreen(telaAtual);
 }

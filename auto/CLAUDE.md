@@ -25,5 +25,9 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
 ## Outras regras do projeto
 - Mesma origem dos outros Vigias (`mpteixeirarj-glit.github.io`): só chaves `av_` no localStorage,
   só caches `av-`; nunca `localStorage.clear()`.
-- Dados no IndexedDB `AutoVigiaDB`; nuvem opcional no projeto Firebase `auto-vigia` (ver README).
+- Dados no IndexedDB `AutoVigiaDB`; nuvem opcional no projeto ÚNICO `familia-vigia` desde a v1.4.0
+  (`nuvem.js` usa `../firebase/nuvem-base.js`: login compartilhado com o HUB). `nuvem-antiga.js` (projeto
+  `auto-vigia`) só é lido UMA vez, na migração (`trazerDaNuvemAntiga`); não grava mais lá.
+- Mesmo e-mail com outro uid após a mudança de projeto NÃO é troca de conta (`conferirTrocaDeConta`):
+  nunca apagar os dados do aparelho nesse caso.
 - Visual igual ao Vigia Energy (olho piscando + "VIGIA AUTO" no topo).

@@ -1,8 +1,13 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.3.0';
+self.AV_VERSAO = '1.4.0';
 self.AV_NOVIDADES = [
+  { v: '1.4.0', data: '27/11/2026', itens: [
+    'Login único da Família Vigia: entrar aqui ou no HUB vale para os dois',
+    'Nuvem nova, compartilhada pelos três Vigias; seus dados vêm junto (do aparelho e da nuvem antiga)',
+    'O login vale enquanto o app está aberto: ao fechar, pede para entrar de novo'
+  ] },
   { v: '1.3.0', data: '27/11/2026', itens: [
     'Novo endereço: mpteixeirarj-glit.github.io/auto/ — o antigo (/AUTO-VIGIA-/) redireciona sozinho',
     'Seus veículos, manutenções e login continuam os mesmos (ficam guardados no aparelho e na nuvem)'

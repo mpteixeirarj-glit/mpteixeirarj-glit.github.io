@@ -1,6 +1,6 @@
 # Vigia Auto 🚗 (antigo Auto-Vigia)
 
-Versão atual: **1.3.0** (exibida no app: topo e Mais → Sobre e versões).
+Versão atual: **1.4.0** (exibida no app: topo e Mais → Sobre e versões).
 
 PWA offline-first de controle de manutenção veicular. HTML/CSS/JS puro, sem frameworks.
 Login opcional com Google e sincronização na nuvem (Firebase, projeto `auto-vigia`) desde a v1.1.
@@ -37,7 +37,14 @@ icon-*.png        Ícones do app
 - **Lembretes**: só o registro mais recente de cada *categoria + item* gera lembrete.
   Aviso com 30 dias ou 2.000 km de antecedência.
 
-## Nuvem (Firebase `auto-vigia`)
+## Nuvem (Firebase `familia-vigia`, projeto único dos três Vigias — desde a v1.4.0)
+
+> Login único com o HUB (`../firebase/nuvem-base.js`), sessão que acaba ao fechar o app.
+> Regras em `../firebase/firestore.rules`. Na primeira conexão o app lê uma última vez a nuvem antiga
+> (`nuvem-antiga.js`, projeto `auto-vigia`) e junta com o aparelho. O texto abaixo descreve o formato,
+> que não mudou; a seção de regras vale só para o projeto antigo.
+
+## Nuvem antiga (Firebase `auto-vigia`, até a v1.3.0)
 
 - Login **opcional** com Google (popup). Sem login ou sem rede, tudo funciona só no aparelho.
 - Documento `usuarios/{uid}/autovigia/dados` com `{ vehicle, maintenances, apagados }` em JSON.
