@@ -2473,6 +2473,7 @@ aoMudarLogin(function(user){
     <div class="cfg-sec">
       <div class="cfg-t">Aplicativo</div>
       <div class="wa-status" style="margin-bottom:10px">Vigia <b id="cfgVersao">—</b></div>
+      <button class="ba" style="width:100%;margin-bottom:8px;" onclick="exportarPdfMes()">📄 PDF do mês (o que está na tela)</button>
       <button class="ba" style="width:100%;margin-bottom:8px;" onclick="abrirNovidades()">📋 Novidades e versões</button>
       <button class="ba" style="width:100%;" onclick="instalarApp()">⬇ Instalar app</button>
     </div>
@@ -3492,6 +3493,54 @@ function valorConfirmado(conf,item){
   var c=conf[item.id];
   return (c&&c.confirmado) ? (c.valor!=null?c.valor:item.valor) : 0;
 }
+/* ══════ RELATÓRIO DO MÊS (PDF) ══════
+   Usado pelo PDF do HUB (mês corrente) e pelo botão "PDF do mês" daqui (mês que está na tela).
+   Mesmos cálculos da tela (calcMes, eventosMes). Valores sempre visíveis no arquivo — por isso o app
+   avisa antes de gerar. */
+function vigiaRelatorio(m,a){
+  if(m===undefined){ m=new Date().getMonth(); a=new Date().getFullYear(); }
+  var R=function(v){ v=Number(v)||0; return (v<0?'-':'')+'R$ '+Math.abs(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'); };
+  var c=calcMes(m,a), ev=eventosMes(m,a), d=c.d, mm=c.mm, secoes=[];
+  secoes.push({titulo:'Resumo do mês', itens:[
+    ['Receitas', R(c.receitas), true], ['Despesas', R(c.despesas), true], ['Saldo do mês', R(c.saldo), true]]});
+  var rec=[['Receitas fixas confirmadas',c.recFixConf],['Receitas avulsas',c.recExt],['Parcelas a receber',c.recParc],['Vendas',c.vd.bruto]];
+  var desp=[['Contas fixas confirmadas',c.despFixConf],['Parcelamentos',c.totalParcelamentos],['Gastos avulsos',c.consumo],
+    ['Compras avulsas no cartão',c.cartAvulso],['Reserva / investimento',c.reserva],['Cofrinhos',c.cofres],['Custos de venda',c.vd.saida],['Compras de estoque',c.comprasEstoque]];
+  secoes.push({titulo:'De onde veio e para onde foi', itens:
+    rec.filter(function(x){return x[1];}).map(function(x){return ['+ '+x[0],R(x[1])];})
+    .concat(desp.filter(function(x){return x[1];}).map(function(x){return ['− '+x[0],R(x[1])];}))});
+  var dias=Object.keys(ev).map(Number).sort(function(x,y){return x-y;}), linhas=[], pend=0;
+  dias.forEach(function(dd){ ev[dd].forEach(function(x){
+    if(x.pend) pend++;
+    linhas.push([String(dd).padStart(2,'0')+'/'+String(m+1).padStart(2,'0'), LBL[x.t]||'', x.n+(x.s?' · '+x.s:''), x.semSaldo?'fora do saldo':(x.pend?'a confirmar':'ok'), R(x.v)]);
+  }); });
+  secoes.push({titulo:'Vencimentos do mês'+(pend?' ('+pend+' a confirmar)':''), tabela:{cols:['Dia','Tipo','Descrição','Situação','Valor'],
+    larg:[16,30,74,28,34], alin:['','','','','d'], linhas:linhas, vazio:'Nenhum vencimento neste mês.'}});
+  var cart=(d.cartoes||[]).map(function(ct){
+    var av=mm.consumo.filter(function(x){return x.cartao===ct.id;}).reduce(function(s,x){return s+x.valor;},0);
+    var pc=d.parcelamentos.filter(function(p){return p.cartao===ct.id && parcelaNoMes(p,m,a).ativa;}).reduce(function(s,p){return s+p.valor;},0);
+    return [ct.nome, R(pc), R(av), R(pc+av), ct.teto?R(ct.teto):'—'];
+  });
+  secoes.push({titulo:'Cartões', tabela:{cols:['Cartão','Parcelas','Avulsas','Fatura do mês','Teto'], larg:[46,34,34,36,32], alin:['','d','d','d','d'],
+    linhas:cart, vazio:'Nenhum cartão cadastrado.'}});
+  secoes.push({titulo:'Sobre os valores', texto:'Conta fixa e receita fixa só entram no saldo depois de confirmadas (como no app). Itens "a confirmar" aparecem na lista, mas fora do saldo.'});
+  return {app:'Vigia Financeiro', cor:'#ffd700', periodo:MESF[m]+' de '+a,
+    aviso:'Documento com dados financeiros pessoais. Guarde com o mesmo cuidado de um extrato do banco.', secoes:secoes};
+}
+window.vigiaRelatorio=vigiaRelatorio;
+
+/* Botão "PDF do mês" (Configurações → Aplicativo): o mês que está na tela. */
+async function exportarPdfMes(){
+  var ok=await vConfirm('O PDF de '+MESF[curM]+' de '+curA+' vai mostrar todos os valores (mesmo com o olho fechado) num arquivo fora da proteção do login. Guarde como um extrato do banco.','Gerar PDF do mês?','var(--ciano)','Gerar PDF','Cancelar');
+  if(!ok) return;
+  try{
+    if(!window.VigiaPDF) await new Promise(function(res,rej){ var s=document.createElement('script'); s.src='/pdf/relatorio.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+    await window.VigiaPDF.carregar();
+    window.VigiaPDF.gerar([vigiaRelatorio(curM,curA)],{titulo:'Relatório do mês',nomeArquivo:'vigia-financeiro-'+curA+'-'+String(curM+1).padStart(2,'0')+'.pdf'});
+    mostrarToast('PDF gerado ✓');
+  }catch(e){ vAlert('Não foi possível gerar o PDF agora ('+((e&&e.message)||e)+').'); }
+}
+
 function calcMes(m,a){
   var d=getD(), mm=getMes(d,m,a), conf=mm.confirmacoes;
 
@@ -6253,13 +6302,17 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='32.2';
+var VERSAO='33.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'33.0', data:'28/11/2026', itens:[
+    'PDF do mês: em Configurações → Aplicativo, gera o relatório do mês que está na tela (saldo, de onde veio e para onde foi, vencimentos e cartões)',
+    'O Financeiro pode entrar no Relatório do mês do HUB, se você marcar'
+  ]},
   {v:'32.2', data:'28/11/2026', itens:[
     'Vindo do HUB, o Financeiro abre sem a abertura animada (o HUB já mostrou a tela de carregamento)'
   ]},
@@ -6647,6 +6700,7 @@ function onLoginErro(msg){
 window.onLoginErro=onLoginErro;
 
 function iniciarApp(){
+  window.vigiaFinPronto=true;   // o HUB espera isto para pedir o relatório do mês
   getD();
   prepararInputsMoeda();
   prepararCalculadora();

@@ -1,8 +1,11 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.10.0';
+self.AV_VERSAO = '1.10.1';
 self.AV_NOVIDADES = [
+  { v: '1.10.1', data: '28/11/2026', itens: [
+    'O Vigia Auto entra no Relatório do mês em PDF do HUB (todos os carros: km, manutenções e gasto do mês, lembretes)'
+  ] },
   { v: '1.10.0', data: '28/11/2026', itens: [
     'Vindo do HUB, o topo já começa conectando à nuvem (não pisca mais o "ENTRAR")',
     'Transição suave ao trocar entre o HUB e os outros Vigias'

@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script>/* transição entre páginas interrompida por redirecionamento: aviso interno do navegador, sem efeito */addEventListener("unhandledrejection",function(e){if(/Transition was (aborted|skipped)|ViewTransition/.test(String(e.reason&&(e.reason.message||e.reason))))e.preventDefault()})</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d14">
 <link rel="manifest" href="/manifest.json">
@@ -56,6 +57,15 @@
   .load .pct{font-family:var(--pixel);font-size:10px;color:var(--amarelo)}
   .load .passo{font-family:var(--pixel);font-size:8px;color:var(--txt);text-align:center;line-height:1.8;min-height:30px;text-transform:uppercase}
   .load .curio{font-size:13px;color:var(--dim);text-align:center;min-height:20px}
+  .exp{border-color:var(--borda);margin-top:6px}
+  .exp h3{margin-bottom:4px}
+  .exp .mes{font-size:13px;color:var(--dim);margin-bottom:10px}
+  .exp .chk{display:flex;align-items:center;gap:10px;font-size:15px;padding:8px 0;cursor:pointer}
+  .exp .chk input{width:20px;height:20px;accent-color:var(--ciano)}
+  .exp .chk i{width:10px;height:10px;display:inline-block}
+  .exp .aviso-fin{font-size:12px;color:var(--amarelo);border-left:2px solid var(--amarelo);padding-left:8px;margin:6px 0 10px;line-height:1.5}
+  .exp .nota-exp{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .exp .status{font-size:13px;margin-top:8px;min-height:18px;line-height:1.5}
   details.nov{margin-top:6px}
   details.nov summary{cursor:pointer;color:var(--ciano);font-size:14px;list-style:none;padding:8px 0}
   details.nov summary::before{content:'▶ ';font-size:10px}
@@ -105,6 +115,21 @@
   <div id="escolha">
   <h2>ESCOLHA SEU VIGIA</h2>
   <div id="apps"></div>
+
+  <!-- PDF do mês corrente: um arquivo com os apps marcados (cada app monta a própria parte) -->
+  <section class="card exp" id="exportar">
+    <h3>📄 RELATÓRIO DO MÊS</h3>
+    <div class="mes" id="exp-mes"></div>
+    <label class="chk"><input type="checkbox" id="exp-energy" checked><i style="background:var(--ciano)"></i>Vigia Energy</label>
+    <label class="chk"><input type="checkbox" id="exp-auto" checked><i style="background:var(--laranja)"></i>Vigia Auto</label>
+    <label class="chk"><input type="checkbox" id="exp-fin"><i style="background:var(--amarelo)"></i>Vigia Financeiro</label>
+    <p class="aviso-fin" id="exp-aviso" hidden>⚠ O PDF vai mostrar seus dados financeiros (saldo, contas, cartões) num arquivo
+      fora da proteção do login. Guarde como um extrato do banco.</p>
+    <button class="btn amarelo full" type="button" id="exp-gerar">GERAR PDF</button>
+    <div class="status" id="exp-status" role="status"></div>
+    <p class="nota-exp">Aqui sai só o mês atual. Para outros meses, exporte dentro de cada app
+      (Energy: Config → Exportar PDF · Financeiro: Config → PDF do mês · Auto: Histórico → Exportar PDF).</p>
+  </section>
   </div>
 
   <div class="acoes">
@@ -148,6 +173,61 @@
     var c = e.target.closest('[data-app]'); if (!c) return;
     try { localStorage.setItem('hub_ultimo', c.dataset.app); } catch (x) {}
   });
+  /* ── Relatório do mês ── */
+  var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var hojeR = new Date();
+  document.getElementById('exp-mes').textContent = MESES[hojeR.getMonth()] + ' de ' + hojeR.getFullYear() + ' (mês atual)';
+  document.getElementById('exp-fin').addEventListener('change', function () { document.getElementById('exp-aviso').hidden = !this.checked; });
+  /* Abre o app escondido (mesma sessão do HUB), espera ele ficar pronto e pede o relatório: os números
+     saem da lógica do próprio app. */
+  function relatorioDe(url, nome, pronto) {
+    return new Promise(function (res, rej) {
+      var f = document.createElement('iframe'), iv, fim;
+      f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.style.cssText = 'position:fixed;left:-9999px;top:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none';
+      var limpar = function () { clearInterval(iv); clearTimeout(fim); f.remove(); };
+      fim = setTimeout(function () { limpar(); rej(new Error(nome + ' não respondeu. Abra o ' + nome + ' uma vez e tente de novo.')); }, 30000);
+      iv = setInterval(function () {
+        try {
+          var w = f.contentWindow;
+          if (!w || typeof w.vigiaRelatorio !== 'function' || (pronto && !pronto(w))) return;
+          clearInterval(iv);
+          Promise.resolve(w.vigiaRelatorio()).then(function (r) { limpar(); res(r); }, function (e) { limpar(); rej(e); });
+        } catch (e) { /* ainda carregando */ }
+      }, 250);
+      f.src = url;
+      document.body.appendChild(f);
+    });
+  }
+  function carregarJs(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  document.getElementById('exp-gerar').addEventListener('click', async function () {
+    var st = document.getElementById('exp-status'), btn = this;
+    var pedidos = [];
+    if (document.getElementById('exp-energy').checked) pedidos.push(['/energy/app/?relatorio=1', 'Vigia Energy']);
+    if (document.getElementById('exp-fin').checked) pedidos.push(['/financeiro/?relatorio=1', 'Vigia Financeiro', function (w) { return w.vigiaFinPronto === true; }]);
+    if (document.getElementById('exp-auto').checked) pedidos.push(['/auto/?relatorio=1', 'Vigia Auto']);
+    if (!pedidos.length) { st.style.color = 'var(--vermelho)'; st.textContent = 'Marque pelo menos um Vigia.'; return; }
+    btn.disabled = true; st.style.color = 'var(--dim)';
+    try { sessionStorage.setItem('hub_carregou', '1'); } catch (e) {}
+    var rels = [], falhas = [];
+    try {
+      if (!window.VigiaPDF) await carregarJs('/pdf/relatorio.js');
+      await window.VigiaPDF.carregar();
+      for (var i = 0; i < pedidos.length; i++) {
+        st.textContent = 'Montando ' + pedidos[i][1] + '… (' + (i + 1) + ' de ' + pedidos.length + ')';
+        try { rels.push(await relatorioDe(pedidos[i][0], pedidos[i][1], pedidos[i][2])); } catch (e) { falhas.push(e.message || String(e)); }
+      }
+      if (!rels.length) throw new Error(falhas.join(' '));
+      var ym = hojeR.getFullYear() + '-' + String(hojeR.getMonth() + 1).padStart(2, '0');
+      window.VigiaPDF.gerar(rels, { titulo: rels.length > 1 ? 'Relatório do mês' : 'Relatório do mês · ' + rels[0].app,
+        nomeArquivo: (rels.length > 1 ? 'vigia-relatorio-' : 'vigia-' + rels[0].app.split(' ')[1].toLowerCase() + '-') + ym + '.pdf' });
+      st.style.color = falhas.length ? 'var(--amarelo)' : 'var(--verde)';
+      st.textContent = 'PDF gerado ✓' + (falhas.length ? ' — ficou de fora: ' + falhas.join(' ') : '');
+    } catch (e) {
+      st.style.color = 'var(--vermelho)'; st.textContent = 'Não foi possível gerar o PDF: ' + (e.message || e);
+    } finally { btn.disabled = false; }
+  });
+
   /* Voltando de um Vigia (botão HUB ou "voltar"), o logo do Financeiro toca de novo. */
   window.addEventListener('pageshow', function () {
     document.querySelectorAll('.vcard video').forEach(function (v) {

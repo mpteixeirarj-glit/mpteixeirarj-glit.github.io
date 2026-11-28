@@ -907,6 +907,29 @@ function renderLista(container, list, total, variosCarros = false) {
   container.appendChild(card);
 }
 
+/* Relatório do MÊS CORRENTE para o PDF do HUB (/pdf/relatorio.js): todos os carros. */
+window.vigiaRelatorio = async function () {
+  for (let i = 0; !db && i < 100; i++) await new Promise(r => setTimeout(r, 100));
+  const hoje = new Date(), ini = isoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), fim = hojeISO();
+  const MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const [veics, todas] = await Promise.all([getVehicles(), getMaintenances()]);
+  const secoes = [];
+  if (!veics.length) secoes.push({ titulo: 'Sem carro cadastrado', texto: 'Cadastre um carro no Vigia Auto para ver o relatório.' });
+  veics.forEach(v => {
+    const ms = todas.filter(m => veicDaManut(m) === gidVeic(v)), doMes = ms.filter(m => m.data >= ini && m.data <= fim);
+    const gasto = doMes.reduce((s, m) => s + (m.custo || 0), 0);
+    const lem = lembretes(ms, v.quilometragemAtual || 0).filter(x => x.s.status === 'overdue' || x.s.status === 'near');
+    secoes.push({ titulo: nomeVeiculo(v), itens: [['Km atual', fmtKm(v.quilometragemAtual)], ['Manutenções no mês', String(doMes.length)],
+      ['Gasto no mês', fmtMoeda(gasto), true], ['Lembretes vencidos', String(lem.filter(x => x.s.status === 'overdue').length)]] });
+    secoes.push({ titulo: 'Manutenções do mês · ' + nomeVeiculo(v), tabela: { cols: ['Data', 'Serviço', 'Km', 'Custo'], larg: [26, 90, 32, 34], alin: ['', '', 'd', 'd'],
+      linhas: doMes.map(m => [formatDate(m.data), nomeManut(m) + (Array.isArray(m.alertaFabricante) && m.alertaFabricante.length ? ' (⚠ diferente do recomendado)' : ''), fmtKm(m.quilometragem), m.custo ? fmtMoeda(m.custo) : '—']),
+      vazio: 'Nenhuma manutenção neste mês.' } });
+    secoes.push({ titulo: 'Lembretes · ' + nomeVeiculo(v), tabela: { cols: ['Situação', 'Serviço', 'Previsto'], larg: [26, 96, 60],
+      linhas: lem.map(x => [ROTULO_STATUS[x.s.status], nomeManut(x.m), fmtPrevista(x.m)]), vazio: 'Nada vencido nem perto de vencer.' } });
+  });
+  return { app: 'Vigia Auto', cor: '#ff8a3d', periodo: MES[hoje.getMonth()] + ' de ' + hoje.getFullYear(), secoes };
+};
+
 /* ── Mover manutenção para outro carro (v1.8.0) ── */
 /* Lista de carros no modal do app. Resolve o carro escolhido ou null. */
 function escolherCarro(msg, carros) {

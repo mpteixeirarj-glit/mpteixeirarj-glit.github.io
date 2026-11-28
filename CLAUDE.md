@@ -40,6 +40,13 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
 - Projetos antigos (`auto-vigia`, `vigia-energy`, `vigia-56137`): só leitura na migração (`nuvem-antiga.js`
   de cada app). Manter por 30–60 dias como backup; depois, apagar esses arquivos e desligar os projetos.
 
+## Relatório do mês em PDF (HUB 1.6.0)
+- `pdf/relatorio.js` (VigiaPDF) desenha capa + uma parte por app; jsPDF em `vendor/`.
+- Cada app expõe `window.vigiaRelatorio()` com a PRÓPRIA lógica (números iguais aos da tela). O HUB abre o
+  app num iframe escondido (`?relatorio=1`), espera ficar pronto (Financeiro: `vigiaFinPronto`) e pede.
+  Mudou o formato de dados de um app → ajuste o `vigiaRelatorio` dele, não o HUB.
+- HUB = só o mês atual; outros meses, dentro de cada app. Financeiro só entra se marcado (aviso de privacidade).
+
 ## Plano (combinado com o dono em 27/11/2026)
 - Fase 1 (feita, v1.0.0): apresentação + HUB + app único.
 - Fase 2 (feita, v1.1.0): trazer os apps (com histórico git) para `/energy/`, `/financeiro/`, `/auto/`; endereços antigos

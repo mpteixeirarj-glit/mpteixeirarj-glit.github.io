@@ -1178,6 +1178,32 @@
     toque = null;
   }, { passive: true });
 
+  /* Relatório do MÊS CORRENTE para o PDF do HUB (/pdf/relatorio.js). Mesmos cálculos da tela:
+   * consumo rateado entre leituras, custo pela tarifa configurada, ranking dos aparelhos. */
+  window.vigiaRelatorio = function () {
+    var hoje = new Date(), iniK = diaKey(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), fimK = diaKey(hoje);
+    var r = consumoPeriodo(iniK, fimK, ''), itens = [];
+    if (r.valido) {
+      itens.push(['Consumo medido no mês (até hoje)', kwh(r.kwh), true], ['Média diária', kwh(r.media) + '/dia'],
+        ['Custo estimado até hoje', brl(custo(r.kwh)), true], ['Conta de 30 dias neste ritmo (estimativa)', brl(calcularCusto(r.media * 30))]);
+    } else itens.push(['Consumo do mês', 'leituras insuficientes neste mês']);
+    itens.push(['Bandeira tarifária', obterNomeBandeira().replace(/^Bandeira /, '')], ['Distribuidora', D.tarifaCfg.distribuidora || '—']);
+    var R = calcular({ ini: iniK });
+    var L = ord(D.leituras.filter(function (l) { return diaKey(l.ts) >= iniK; }));
+    return {
+      app: 'Vigia Energy', cor: '#00e5ff', periodo: MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear(),
+      secoes: [
+        { titulo: 'Resumo do mês', itens: itens },
+        { titulo: 'Aparelhos que mais gastaram', tabela: { cols: ['Aparelho', 'kWh', 'Custo', '% dos usos'], larg: [88, 28, 38, 28], alin: ['', 'd', 'd', 'd'],
+          linhas: R.ranking.slice(0, 10).map(function (x) { return [x.nome, nf(x.kwh, 2), brl(custo(x.kwh)), nf(R.usosTotalKwh ? x.kwh / R.usosTotalKwh * 100 : 0, 0) + '%']; }),
+          vazio: 'Nenhum uso de aparelho registrado neste mês.' } },
+        { titulo: 'Leituras do mês', tabela: { cols: ['Data', 'Medidor', 'Leitura'], larg: [48, 86, 48], alin: ['', '', 'd'],
+          linhas: L.map(function (l) { return [dt(l.ts), nomeMed(l.medidorId), nf(l.kwh, 1) + ' kWh']; }), vazio: 'Nenhuma leitura neste mês.' } },
+        { titulo: 'Sobre os valores', texto: 'Estimativas pela tarifa configurada no Vigia Energy (' + (D.tarifaCfg.distribuidora || '') + '), com o consumo rateado entre as leituras. Não substituem a conta da distribuidora.' }
+      ]
+    };
+  };
+
   function exportarPdf() {
     atualizaTarifa(); pesquisar(); renderCalendario();
     $('print-cab').textContent = 'Gerado em ' + dt(new Date().toISOString()) + ' · ' + $('p-filtro').textContent + ' · ' + D.tarifaCfg.distribuidora + ' · bandeira ' + (D.tarifaCfg.bandeiras[D.tarifaCfg.bandeira] || {}).label + ' · tarifa média ' + nf(TAR.efetiva, 4) + ' R$/kWh · v' + VERSAO + ' · ' + sessao.email;
