@@ -46,6 +46,16 @@
   @keyframes girar{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.sync.girando{animation:none}}
   .nuvem-info{max-width:640px;margin:6px auto 0;font-size:12px;line-height:1.5;color:var(--dim);border-left:2px solid currentColor;padding-left:8px}
+  /* Tela de LOAD (logo depois de entrar): cada passo da barra é trabalho de verdade */
+  .load{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;transition:opacity .25s}
+  .load.sai{opacity:0}
+  .load h2{font-size:28px;color:var(--ciano);margin:0;letter-spacing:4px;text-shadow:3px 3px 0 #003b44}
+  .load .barra{width:min(320px,90%);height:26px;border:3px solid var(--ciano);padding:3px;display:flex;gap:3px;background:var(--bg)}
+  .load .barra i{flex:1;background:transparent}
+  .load .barra i.on{background:var(--ciano)}
+  .load .pct{font-family:var(--pixel);font-size:10px;color:var(--amarelo)}
+  .load .passo{font-family:var(--pixel);font-size:8px;color:var(--txt);text-align:center;line-height:1.8;min-height:30px;text-transform:uppercase}
+  .load .curio{font-size:13px;color:var(--dim);text-align:center;min-height:20px}
   details.nov{margin-top:6px}
   details.nov summary{cursor:pointer;color:var(--ciano);font-size:14px;list-style:none;padding:8px 0}
   details.nov summary::before{content:'▶ ';font-size:10px}
@@ -107,6 +117,14 @@
 
   <details class="nov"><summary>Novidades e versões</summary><div id="novidades"></div></details>
 </main>
+<div class="load" id="load" hidden role="status" aria-live="polite">
+  <span class="olho" style="width:96px;height:56px" aria-hidden="true"><svg viewBox="0 0 16 10" shape-rendering="crispEdges"><g class="palpebra"><g fill="#00e5ff"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/><rect x="1" y="3" width="2" height="1"/><rect x="13" y="3" width="2" height="1"/><rect x="0" y="4" width="1" height="2"/><rect x="15" y="4" width="1" height="2"/><rect x="1" y="6" width="2" height="1"/><rect x="13" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="5" y="8" width="6" height="1"/></g><rect x="6" y="3" width="4" height="4" fill="#ffd700"/><rect x="7" y="4" width="2" height="2" fill="#0b0d14"/><rect x="6" y="3" width="1" height="1" fill="#fff"/></g></svg></span>
+  <h2 class="pixel">LOAD</h2>
+  <div class="barra" id="load-barra"></div>
+  <div class="pct" id="load-pct">0%</div>
+  <div class="passo" id="load-passo"></div>
+  <div class="curio" id="load-curio"></div>
+</div>
 <script src="/version.js"></script>
 <script src="/apps.js"></script>
 <script src="/base.js"></script>
@@ -173,6 +191,7 @@ if (n) {
   const ocupado = (sim) => ['b-google', 'b-email', 'b-criar', 'b-esqueci'].forEach((id) => { $(id).disabled = sim; });
   function pintar(u) {
     window.HUBNUVEM.usuario = u || null; pintarNuvem();
+    if (u && entrando) { entrando = false; telaLoad(); }
     document.body.classList.toggle('sem-login', !u);
     $('conta-fora').hidden = !!u; $('conta-dentro').hidden = !u;
     if (!u) return;
@@ -184,13 +203,55 @@ if (n) {
     else av.textContent = nome.charAt(0).toUpperCase();
   }
   n.aoMudarLogin(pintar);
-  async function tentar(fn) { erro(''); ocupado(true); try { await fn(); } catch (e) { erro(n.mensagem(e)); } finally { ocupado(false); } }
-  $('b-google').onclick = () => tentar(() => n.entrarGoogle());
-  $('f-email').onsubmit = (ev) => { ev.preventDefault(); tentar(() => n.entrarEmail($('e-email').value.trim(), $('e-senha').value)); };
+  async function tentar(fn) { erro(''); ocupado(true); try { await fn(); } catch (e) { entrando = false; erro(n.mensagem(e)); } finally { ocupado(false); } }
+
+  /* ── Tela de LOAD logo depois de entrar ──
+     Cada passo é real: abrir a sessão do Energy (o app abre direto), pré-carregar o Financeiro e o Auto,
+     avisar o Financeiro para pular a abertura animada e conferir a nuvem. Mínimo de 1,6 s para não piscar. */
+  let entrando = false;
+  const CURIOS = ['Acordando o olho do Vigia…', 'Calibrando o medidor do Vigia Energy…', 'Contando os quilowatts da geladeira…',
+    'Caçando os vilões da conta de luz…', 'Separando os boletos do mês…', 'Conferindo o teto dos cartões…', 'Alimentando os cofrinhos…',
+    'Verificando o nível do óleo…', 'Calibrando os pneus do Vigia Auto…', 'Lustrando o painel…', 'Abrindo a garagem…', 'Sincronizando com a nuvem…'];
+  const comPrazo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+  const carregarScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  async function telaLoad() {
+    const L = $('load'), barra = $('load-barra'), N = 12;
+    barra.innerHTML = '<i></i>'.repeat(N); L.hidden = false; L.classList.remove('sai');
+    let ic = 0; const giro = setInterval(() => { $('load-curio').textContent = CURIOS[ic++ % CURIOS.length]; }, 450);
+    const avancar = (frac, txt) => { const k = Math.round(frac * N); [...barra.children].forEach((x, i) => x.classList.toggle('on', i < k));
+      $('load-pct').textContent = Math.round(frac * 100) + '%'; if (txt) $('load-passo').textContent = txt; };
+    const passos = [
+      ['Conferindo sua conta', async () => {}],
+      ['Preparando o Vigia Energy', async () => {
+        if (!window.VigiaAuth) { await carregarScript('/energy/firebase-config.js'); await carregarScript('/energy/auth.js'); }
+        await window.VigiaAuth.entrarPeloHub();
+      }],
+      ['Aquecendo o Vigia Financeiro', async () => {
+        try { sessionStorage.setItem('hub_carregou', '1'); } catch (e) {}
+        await fetch('/financeiro/index.html', { credentials: 'same-origin' });
+      }],
+      ['Abrindo a garagem do Vigia Auto', async () => { await fetch('/auto/app.js', { credentials: 'same-origin' }); }],
+      ['Conferindo a nuvem', async () => {}]
+    ];
+    const t0 = Date.now();
+    avancar(0, passos[0][0]);
+    for (let i = 0; i < passos.length; i++) {
+      $('load-passo').textContent = passos[i][0];
+      try { await comPrazo(passos[i][1](), 4000); } catch (e) { /* um passo que falha não trava a entrada */ }
+      const falta = 1600 * (i + 1) / passos.length - (Date.now() - t0);
+      if (falta > 0) await new Promise(r => setTimeout(r, falta));
+      avancar((i + 1) / passos.length);
+    }
+    $('load-passo').textContent = 'PRONTO!';
+    await new Promise(r => setTimeout(r, 350));
+    clearInterval(giro); L.classList.add('sai'); setTimeout(() => { L.hidden = true; }, 260);
+  }
+  $('b-google').onclick = () => { entrando = true; tentar(() => n.entrarGoogle()); };
+  $('f-email').onsubmit = (ev) => { ev.preventDefault(); entrando = true; tentar(() => n.entrarEmail($('e-email').value.trim(), $('e-senha').value)); };
   $('b-criar').onclick = () => {
     const email = $('e-email').value.trim(), senha = $('e-senha').value;
     if (!email || senha.length < 6) return erro('Para criar a conta, preencha o e-mail e uma senha com 6 caracteres ou mais.');
-    tentar(() => n.criarConta(email, senha));
+    entrando = true; tentar(() => n.criarConta(email, senha));
   };
   $('b-esqueci').onclick = () => {
     const email = $('e-email').value.trim();

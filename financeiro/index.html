@@ -5196,7 +5196,14 @@ async function delInvest(id){
    sem duplicar nenhuma lógica de auth. */
 var INTRO_KEY='vigia_onboarding_visto';
 
+/* Vindo do HUB (que acabou de mostrar a tela de LOAD, ou de onde a pessoa tocou no card), a abertura
+   animada de 2,5 s seria uma segunda espera: pula direto. */
+function vemDoHub(){
+  try{ if(sessionStorage.getItem('hub_carregou')==='1') return true; }catch(e){}
+  return /\/hub\/?$/.test((document.referrer||'').split('?')[0]);
+}
 function mostrarSplash(){
+  if(vemDoHub()){ document.getElementById('bootSplash').style.display='none'; verificarPrimeiroAcesso(); return; }
   document.getElementById('bootIco').style.animation='splashGrow .8s ease-out forwards';
   setTimeout(function(){
     document.getElementById('bootNome').style.animation='fadeIn .5s ease forwards';
@@ -6246,13 +6253,16 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='32.1';
+var VERSAO='32.2';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'32.2', data:'28/11/2026', itens:[
+    'Vindo do HUB, o Financeiro abre sem a abertura animada (o HUB já mostrou a tela de carregamento)'
+  ]},
   {v:'32.1', data:'28/11/2026', itens:[
     'Transição suave ao trocar entre o HUB e os outros Vigias'
   ]},
