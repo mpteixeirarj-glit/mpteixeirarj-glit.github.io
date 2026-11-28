@@ -1104,6 +1104,23 @@ body::before{display:none;}
 .pdf-op input{width:18px;height:18px;accent-color:var(--ciano);flex:none;}
 .pdf-sub{margin:2px 0 6px 28px;}
 .pdf-aviso{color:var(--yellow);margin-top:12px;}
+
+/* v34.1 — introdução no visual pixel (igual aos outros Vigias) */
+#intro{background:var(--bg);}
+.ob-dots{gap:8px;padding:56px 0 18px;}
+.ob-dot{width:10px;height:10px;background:var(--border);}
+.ob-dot.active{width:26px;background:var(--ciano);}
+.ob-quadro{width:150px;height:150px;border:3px solid var(--ciano);background:var(--surf);display:flex;align-items:center;justify-content:center;
+  margin-bottom:30px;box-shadow:6px 6px 0 #05060a;}
+.ob-quadro .ob-olho{width:110px;height:64px;}
+.ob-emoji{font-size:4.2rem;margin:0;line-height:1;}
+.ob-titulo{font-family:var(--pixel)!important;font-weight:400;text-transform:uppercase;font-size:.78rem;line-height:1.7;color:var(--ciano);
+  letter-spacing:.03em;margin-bottom:16px;max-width:320px;}
+.ob-texto{font-size:.92rem;color:var(--text);opacity:.85;line-height:1.6;max-width:310px;}
+.ob-skip{font-family:var(--pixel);font-size:.5rem;text-transform:uppercase;color:var(--muted);border:2px solid var(--border);padding:12px 14px;}
+.ob-next{font-family:var(--pixel);font-size:.55rem;text-transform:uppercase;background:var(--ciano);color:var(--bg);border:2px solid var(--ciano);
+  padding:13px 18px;box-shadow:4px 4px 0 #05060a;}
+.ob-next:active,.ob-skip:active{transform:translate(2px,2px);box-shadow:none;}
 </style>
 <script type="module">
 /* Login e banco ÚNICOS da Família Vigia (projeto "familia-vigia"), desde a v32.0 — o mesmo login do
@@ -1359,34 +1376,41 @@ aoMudarLogin(function(user){
     ← Voltar</button>
 </div>
 
+<!-- Introdução do primeiro acesso (v34.1: refeita no visual pixel; sem o WhatsApp, que está pausado) -->
 <div id="intro">
   <div class="ob-dots">
     <div class="ob-dot active"></div>
+    <div class="ob-dot"></div>
     <div class="ob-dot"></div>
     <div class="ob-dot"></div>
   </div>
   <div class="ob-viewport">
     <div class="ob-slides" id="obSlides">
       <div class="ob-slide">
-        <img src="olho-aberto-lg.png" alt="">
+        <div class="ob-quadro"><span class="olho ob-olho" aria-hidden="true"><svg viewBox="0 0 16 10" shape-rendering="crispEdges"><g class="palpebra"><g fill="#00e5ff"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/><rect x="1" y="3" width="2" height="1"/><rect x="13" y="3" width="2" height="1"/><rect x="0" y="4" width="1" height="2"/><rect x="15" y="4" width="1" height="2"/><rect x="1" y="6" width="2" height="1"/><rect x="13" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="5" y="8" width="6" height="1"/></g><rect x="6" y="3" width="4" height="4" fill="#ffd700"/><rect x="7" y="4" width="2" height="2" fill="#0b0d14"/><rect x="6" y="3" width="1" height="1" fill="#fff"/></g></svg></span></div>
         <div class="ob-titulo">Seu dinheiro sob controle</div>
-        <div class="ob-texto">Receitas, despesas, cartões e parcelamentos em um só lugar. Simples e visual.</div>
+        <div class="ob-texto">Receitas, despesas, cartões e parcelamentos num lugar só, com o saldo do mês sempre à vista.</div>
       </div>
       <div class="ob-slide">
-        <div class="ob-emoji">📅</div>
+        <div class="ob-quadro"><span class="ob-emoji">📅</span></div>
         <div class="ob-titulo">Nunca perca um vencimento</div>
-        <div class="ob-texto">Calendário financeiro com todos os seus compromissos. Receba lembretes antes de vencer.</div>
+        <div class="ob-texto">A agenda mostra o que vence em cada dia e destaca o que está atrasado. Conta e salário só entram no saldo quando você confirma.</div>
       </div>
       <div class="ob-slide">
-        <div class="ob-emoji">💬</div>
-        <div class="ob-titulo">Lance pelo WhatsApp</div>
-        <div class="ob-texto">Gastou R$ 25 no mercado? Manda uma mensagem. O Vigia registra e classifica na hora.</div>
+        <div class="ob-quadro"><span class="ob-emoji">☁️</span></div>
+        <div class="ob-titulo">Salvo na nuvem, até sem internet</div>
+        <div class="ob-texto">O que você lança fica no aparelho e sobe para a nuvem quando há conexão. Um login só vale para o Energy, o Financeiro e o Auto.</div>
+      </div>
+      <div class="ob-slide">
+        <div class="ob-quadro"><span class="ob-emoji">📄</span></div>
+        <div class="ob-titulo">Relatórios e privacidade</div>
+        <div class="ob-texto">Exporte o mês (ou vários) em PDF. O olho no topo esconde os valores quando tem alguém olhando, e o app sai sozinho depois de 15 minutos parado.</div>
       </div>
     </div>
   </div>
   <div class="ob-actions">
     <button class="ob-skip" onclick="finalizarIntro()">Pular</button>
-    <button class="ob-next" id="obNext" onclick="proximoSlide()">Próximo →</button>
+    <button class="ob-next" id="obNext" onclick="proximoSlide()">Próximo ›</button>
   </div>
 </div>
 
@@ -5371,14 +5395,14 @@ function verificarPrimeiroAcesso(){
   if(!visto) document.getElementById('intro').style.display='flex';
 }
 
-var slideAtual=0, TOTAL_SLIDES=3;
+var slideAtual=0, TOTAL_SLIDES=4;
 function irParaSlide(n){
   slideAtual=Math.max(0,Math.min(TOTAL_SLIDES-1,n));
   document.getElementById('obSlides').style.transform='translateX(-'+(slideAtual*100)+'%)';
   var dots=document.querySelectorAll('.ob-dot');
   for(var i=0;i<dots.length;i++) dots[i].classList.toggle('active',i===slideAtual);
   document.getElementById('obNext').textContent=
-    slideAtual===TOTAL_SLIDES-1?'Começar ✓':'Próximo →';
+    slideAtual===TOTAL_SLIDES-1?'Começar':'Próximo ›';
 }
 function proximoSlide(){
   if(slideAtual>=TOTAL_SLIDES-1){ finalizarIntro(); return; }
@@ -6401,13 +6425,17 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='34.0';
+var VERSAO='34.1';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'34.1', data:'28/11/2026', itens:[
+    'Introdução do primeiro acesso refeita no visual pixel, com 4 telas: saldo, agenda, nuvem e Família Vigia, PDF e privacidade',
+    'A introdução não promete mais o lançamento pelo WhatsApp (o bot está pausado)'
+  ]},
   {v:'34.0', data:'28/11/2026', itens:[
     'Exportar PDF: botão no Histórico (e em Configurações) abre uma tela para escolher o período (mês atual, um mês anterior ou vários meses) e quais dados entram',
     'Vários meses: o PDF começa com a comparação mês a mês e o total do período',
