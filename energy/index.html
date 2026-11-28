@@ -105,6 +105,17 @@
   function mostrar(){
     var s = VigiaAuth.sessao();
     if (s) { location.replace('app/'); return; }   // já logado: direto ao app
+    /* Porta de entrada única (v2.16): sem login e com internet → login do HUB, que traz de volta ao app.
+       O formulário daqui fica só como reserva sem internet (senha guardada no aparelho). */
+    // só manda ao HUB se a nuvem responde: sem ela não há como entrar lá (o HUB libera os cards e
+    // voltaríamos para cá num vai-e-volta). Sem nuvem, fica a entrada de reserva desta tela.
+    if (!VigiaAuth.usuarioDoHub() && navigator.onLine !== false && !mostrar.semNuvem) {
+      nuvemOuNull().then(function (n) {
+        if (n) location.replace('/hub/?volta=' + encodeURIComponent('/energy/app/'));
+        else { mostrar.semNuvem = true; mostrar(); }
+      });
+      return;
+    }
     if (VigiaAuth.usuarioDoHub() && !mostrar.tentou) {   // login único do HUB: entra sem mostrar o formulário
       mostrar.tentou = true;
       VigiaAuth.entrarPeloHub().then(function (x) { if (x) location.replace('app/'); else mostrar(); }, function () { mostrar(); });

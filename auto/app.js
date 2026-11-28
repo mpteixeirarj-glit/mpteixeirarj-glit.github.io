@@ -729,7 +729,7 @@ async function renderInicio(main) {
       el('p', { text: 'Cadastre seu veículo para começar a registrar as manutenções e receber lembretes por data e quilometragem.' }),
       el('button', { type: 'button', className: 'btn cheio full', text: 'Cadastrar veículo', onclick: () => showScreen('veiculo') }),
       el('button', { type: 'button', className: 'btn full', text: 'Restaurar um backup', onclick: () => showScreen('backup') }),
-      NUVEM.fb ? null : el('button', { type: 'button', className: 'btn amarelo full', text: '☁ Entrar com Google (recuperar da nuvem)', onclick: entrarNuvem })
+      NUVEM.fb ? null : el('button', { type: 'button', className: 'btn amarelo full', text: '☁ Entrar (recuperar da nuvem)', onclick: entrarNuvem })
     ]));
     return;
   }
@@ -758,7 +758,7 @@ async function renderInicio(main) {
         ? 'Você ainda não fez backup. Os dados ficam só neste aparelho: se o navegador for limpo, eles se perdem.'
         : `Último backup há ${plural(diasBackup, 'dia', 'dias')}. Faça um novo e guarde fora do celular.` }),
       el('button', { type: 'button', className: 'btn amarelo full', text: 'Fazer backup agora', onclick: () => showScreen('backup') }),
-      el('button', { type: 'button', className: 'btn full', text: '☁ Ou entre com Google: backup automático na nuvem', onclick: entrarNuvem })
+      el('button', { type: 'button', className: 'btn full', text: '☁ Ou entre: backup automático na nuvem', onclick: entrarNuvem })
     ]));
   }
 
@@ -1737,7 +1737,7 @@ async function aplicarLocal(M) {
 }
 
 const SYNC_UI = {
-  entrar: ['🔑 ENTRAR', 'var(--amarelo)', 'Entrar com Google para guardar os dados na nuvem'],
+  entrar: ['🔑 ENTRAR', 'var(--amarelo)', 'Entrar (login único do Vigia) para guardar os dados na nuvem'],
   off: ['☁', 'var(--dim)', 'Nuvem: conectando…'],
   sync: ['⟳', 'var(--ciano)', 'Sincronizando…'],
   ok: ['☁', 'var(--ciano)', 'Sincronizado'],
@@ -1852,14 +1852,10 @@ async function iniciarNuvem() {
     if (u) await conectar(u); else { SYNC.logado = false; gravarSync(); setSync('entrar'); }
   } catch (e) { setSync(SYNC.logado ? 'offline' : 'entrar'); }   // sem rede: segue local (logado → mostra offline, não "entrar")
 }
+/* Porta de entrada única (v1.11): entrar é sempre pelo HUB, que traz de volta para cá. */
 async function entrarNuvem() {
   if (!navigator.onLine) return toast('Sem internet: entre quando estiver online.', 'erro');
-  let n;
-  try { n = await carregarNuvem(); } catch (e) { return toast('Não foi possível falar com a nuvem. Tente de novo.', 'erro'); }
-  try {
-    const u = await n.entrarGoogle();
-    if (u) { await conectar(u); if (NUVEM.fb) toast('Conectado como ' + (u.displayName || u.email) + '.'); }
-  } catch (e) { toast(n.mensagem(e), 'erro'); }
+  location.href = '/hub/?volta=' + encodeURIComponent('/auto/');
 }
 async function sairNuvem() {
   if (!(await confirmar('Sair da conta Google?\n\nOs dados continuam neste aparelho e na nuvem. Para sincronizar de novo, basta entrar.', { sim: 'Sair' }))) return;
@@ -1905,7 +1901,7 @@ async function renderConta(main) {
   } else {
     card.appendChild(el('p', { text: 'Entre com Google para guardar seus dados na nuvem: eles voltam se você limpar o navegador ou trocar de celular.' }));
     card.appendChild(el('p', { className: 'dim', style: 'margin-top:6px', text: 'Sem entrar, o app continua funcionando normalmente, só neste aparelho.' }));
-    card.appendChild(el('button', { type: 'button', className: 'btn cheio full', text: 'Entrar com Google', onclick: entrarNuvem }));
+    card.appendChild(el('button', { type: 'button', className: 'btn cheio full', text: 'Entrar (login do Vigia)', onclick: entrarNuvem }));
     card.appendChild(el('p', { className: 'dim', style: 'margin-top:8px;font-size:12px', text: 'Se a janela do Google não abrir no app instalado, abra o Vigia Auto pelo navegador e entre por lá.' }));
   }
   main.appendChild(card);

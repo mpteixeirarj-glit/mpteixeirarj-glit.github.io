@@ -1,8 +1,12 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.15.1';
+self.VE_VERSAO = '2.16.0';
 self.VE_NOVIDADES = [
+  { v: '2.16.0', itens: [
+    'Porta de entrada única: sem login, o Energy leva para o login do HUB e volta sozinho depois de entrar',
+    'Sair leva ao HUB; sem internet, a tela de entrada daqui continua como reserva'
+  ] },
   { v: '2.15.1', itens: [
     'O Energy entra no Relatório do mês em PDF do HUB (consumo, custo, aparelhos que mais gastaram e leituras)'
   ] },

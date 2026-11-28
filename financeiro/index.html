@@ -6425,13 +6425,18 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='34.1';
+var VERSAO='35.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'35.0', data:'28/11/2026', itens:[
+    'Porta de entrada única: sem login, o Financeiro leva para o login do HUB e volta sozinho depois de entrar',
+    'Sair, ou a saída automática após 15 minutos, também leva ao login do HUB',
+    'Sem internet, continua dando para abrir com os dados deste aparelho'
+  ]},
   {v:'34.1', data:'28/11/2026', itens:[
     'Introdução do primeiro acesso refeita no visual pixel, com 4 telas: saldo, agenda, nuvem e Família Vigia, PDF e privacidade',
     'A introdução não promete mais o lançamento pelo WhatsApp (o bot está pausado)'
@@ -6821,6 +6826,7 @@ function acaoLoginEmail(){
 async function confirmarSair(){
   var ok=await vConfirm('Seus dados ficam salvos na nuvem e voltam quando você entrar de novo.','Sair da conta?','var(--red)','Sair');
   if(!ok) return;
+  saindoDeProposito=true;
   uidAtual=null;
   window.Vigia.pararAssinatura();
   window.Vigia.sair();
@@ -6989,6 +6995,8 @@ var UID_ANTIGO=(function(){
   }catch(e){ return null; }
 })();
 var authResolvido=false;
+var saindoDeProposito=false;   // "Sair" → HUB sem voltar para cá; expiração/sem login → volta depois de entrar
+function irParaHub(){ location.replace(saindoDeProposito?'/hub/':'/hub/?volta='+encodeURIComponent('/financeiro/')); }
 function onVigiaAuthChange(user){
   authResolvido=true;
   document.getElementById('loginCarregando').style.display='none';
@@ -7000,9 +7008,10 @@ function onVigiaAuthChange(user){
     document.getElementById('splash').style.display='';
     iniciarComNuvem(user);
   } else {
+    /* Porta de entrada única (v35): sem login e com internet, o login é o do HUB, que traz de volta
+       para cá depois de entrar. A tela de login daqui só fica como reserva sem internet. */
+    if(navigator.onLine!==false){ pararSessao(); irParaHub(); return; }
     mostrarLogin();
-    /* Visitante que nunca entrou neste aparelho vê a landing antes do login. */
-    if(!jaUsouNesteAparelho()) abrirLanding();
   }
 }
 /* Volta o app para a tela de login e apaga o que estava em memória. Usada

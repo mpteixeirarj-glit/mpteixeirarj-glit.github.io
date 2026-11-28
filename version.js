@@ -2,8 +2,11 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.7.0';
+self.HUB_VERSAO = '1.8.0';
 self.HUB_NOVIDADES = [
+  { v: '1.8.0', data: '28/11/2026', itens: [
+    'Porta de entrada única: abrir qualquer Vigia sem login traz para cá, e depois de entrar o app abre sozinho'
+  ] },
   { v: '1.7.0', data: '28/11/2026', itens: [
     'Voltar ao HUB não pisca mais: ele já abre mostrando sua conta (ou o login), sem a etapa de verificação',
     'Botão "Instalar o app Vigia" entre os apps e o Relatório do mês, com o passo a passo quando o navegador não oferece a instalação'

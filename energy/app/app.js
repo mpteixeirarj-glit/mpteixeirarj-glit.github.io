@@ -1212,7 +1212,7 @@
   $('c-pdf').onclick = exportarPdf;
   async function sair() {
     try { await comTempo(empurrar(), 5000); } catch (e) {}
-    await VigiaAuth.sair(); location.href = '../index.html';
+    await VigiaAuth.sair(); location.href = '/hub/';   // porta de entrada única
   }
   $('c-sair').onclick = sair;
 

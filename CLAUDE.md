@@ -40,6 +40,12 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
 - Projetos antigos (`auto-vigia`, `vigia-energy`, `vigia-56137`): só leitura na migração (`nuvem-antiga.js`
   de cada app). Manter por 30–60 dias como backup; depois, apagar esses arquivos e desligar os projetos.
 
+## Porta de entrada única (HUB 1.8.0)
+- Sem login e com internet, os apps mandam para `/hub/?volta=<app>`; depois de um login feito AGORA (tela de
+  LOAD), o HUB abre o app de volta. Nunca redirecionar automaticamente quem já chegou logado (evita loop).
+- Sem internet, cada app mantém a própria entrada de reserva (Financeiro: continuar offline; Energy: senha
+  guardada / continuar sem internet; Auto: funciona sem login).
+
 ## Relatório do mês em PDF (HUB 1.6.0)
 - `pdf/relatorio.js` (VigiaPDF) desenha capa + uma parte por app; jsPDF em `vendor/`.
 - Cada app expõe `window.vigiaRelatorio()` com a PRÓPRIA lógica (números iguais aos da tela). O HUB abre o
