@@ -15,6 +15,8 @@
  */
 (function (g) {
   'use strict';
+  /* Transição entre páginas interrompida por um redirecionamento: aviso interno do navegador, sem efeito. */
+  g.addEventListener('unhandledrejection', function (e) { if (/Transition was (aborted|skipped)|ViewTransition/.test(String(e.reason && (e.reason.message || e.reason)))) e.preventDefault(); });
   var K_USERS = 've_auth_users', K_SESSION = 've_session', K_ULTIMA = 've_ultima_conta';
   /* Até a v2.13 a sessão ficava em localStorage (logado para sempre). Passa para a sessão do app,
      lembrando só qual era a conta. */
@@ -108,6 +110,23 @@
       return s;
     },
     sessao: function () { try { return JSON.parse(sessionStorage.getItem(K_SESSION)) || null; } catch (e) { return null; } },
+    /** Usuário do login único já aberto nesta janela (HUB ou outro Vigia), lido da sessão do Firebase
+        guardada pelo SDK (sessionStorage) — sem esperar o Firebase carregar. null se não houver. */
+    usuarioDoHub: function () {
+      try {
+        var c = g.VE_FIREBASE_CONFIG; if (!c || !c.apiKey) return null;
+        var u = JSON.parse(sessionStorage.getItem('firebase:authUser:' + c.apiKey + ':familia-vigia') || 'null');
+        return u && u.email && u.uid ? { email: u.email, uid: u.uid } : null;
+      } catch (e) { return null; }
+    },
+    /** Abre a sessão do Energy direto pelo login do HUB. null quando é preciso passar pela tela de
+        entrada (sem login, ou e-mail diferente do usado aqui com dados a levar — a tela pergunta). */
+    async entrarPeloHub() {
+      var u = this.usuarioDoHub(); if (!u) return null;
+      var ult = this.ultimaConta();
+      if (ult && normEmail(ult) !== normEmail(u.email) && !(await this.temDados(u.email)) && (await this.temDados(ult))) return null;
+      return this.abrirSessao(u.email, u.uid);
+    },
     ultimaConta: function () { try { return localStorage.getItem(K_ULTIMA) || null; } catch (e) { return null; } },
     /** Tem dados do Energy deste e-mail neste aparelho? */
     async temDados(email) { try { return !!localStorage.getItem('ve_data_' + (await uid(normEmail(email)))); } catch (e) { return false; } },

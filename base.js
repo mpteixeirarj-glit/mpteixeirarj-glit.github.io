@@ -1,6 +1,7 @@
 /* Vigia — partes comuns ao HUB e à página de apresentação:
  * relógio do topo, versão, registro do service worker e botão "Instalar". */
 (function () {
+  window.addEventListener('unhandledrejection', function (e) { if (/Transition was (aborted|skipped)|ViewTransition/.test(String(e.reason && (e.reason.message || e.reason)))) e.preventDefault(); });
   function p2(n) { return String(n).padStart(2, '0'); }
   var DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   function relogio() {

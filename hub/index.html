@@ -41,6 +41,11 @@
   /* v1.3: com internet, o HUB só mostra os Vigias depois do login (sem internet o quadro de login
      nem aparece e os cards ficam livres: cada app tem o próprio modo offline). */
   body.sem-login #escolha{display:none}
+  .sync{background:none;border:0;font-size:15px;line-height:1;padding:2px 4px;cursor:pointer;min-width:24px;color:var(--dim)}
+  .sync.girando{animation:girar 1s steps(8) infinite}
+  @keyframes girar{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.sync.girando{animation:none}}
+  .nuvem-info{max-width:640px;margin:6px auto 0;font-size:12px;line-height:1.5;color:var(--dim);border-left:2px solid currentColor;padding-left:8px}
   details.nov{margin-top:6px}
   details.nov summary{cursor:pointer;color:var(--ciano);font-size:14px;list-style:none;padding:8px 0}
   details.nov summary::before{content:'▶ ';font-size:10px}
@@ -57,7 +62,10 @@
     <h1>VIGIA <b>HUB</b></h1>
     <a class="hbtn esp" href="/" title="O que é cada Vigia">SOBRE</a>
   </div>
-  <div class="hl2"><span class="ver" data-versao></span><span class="relogio" id="relogio"></span></div>
+  <div class="hl2"><span class="ver" data-versao></span>
+    <button type="button" class="sync girando" id="nuvem" aria-label="Nuvem: verificando" title="Nuvem: verificando">⟳</button>
+    <span class="relogio" id="relogio"></span></div>
+  <div class="nuvem-info" id="nuvem-info" hidden></div>
 </header>
 <main>
   <div class="saud" id="saud">OLÁ!</div>
@@ -134,6 +142,22 @@
       n.itens.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
   }).join('');
 })();
+/* Ícone da nuvem: online/offline vem do navegador; logado vem do login único (módulo abaixo). */
+window.HUBNUVEM = { modulo: 'carregando', usuario: null };
+function pintarNuvem() {
+  var H = window.HUBNUVEM, b = document.getElementById('nuvem'), est, ic, cor, txt;
+  if (!navigator.onLine) { est = 'offline'; ic = '📵'; cor = 'var(--amarelo)'; txt = 'Sem internet. Os Vigias abrem com os dados deste aparelho e sincronizam quando a conexão voltar.'; }
+  else if (H.modulo === 'carregando') { est = 'sync'; ic = '⟳'; cor = 'var(--ciano)'; txt = 'Verificando a conexão com a nuvem…'; }
+  else if (H.modulo === 'falhou') { est = 'erro'; ic = '⚠'; cor = 'var(--vermelho)'; txt = 'Não foi possível falar com a nuvem agora. Os Vigias seguem funcionando com os dados do aparelho.'; }
+  else if (H.usuario) { est = 'ok'; ic = '☁'; cor = 'var(--ciano)'; txt = 'Online e conectado à nuvem como ' + (H.usuario.email || H.usuario.displayName || 'você') + '.'; }
+  else { est = 'fora'; ic = '☁'; cor = 'var(--dim)'; txt = 'Online, mas sem login: entre para usar os Vigias com a nuvem.'; }
+  b.textContent = ic; b.style.color = cor; b.title = txt; b.setAttribute('aria-label', txt);
+  b.classList.toggle('girando', est === 'sync');
+  var i = document.getElementById('nuvem-info'); i.textContent = txt; i.style.color = cor;
+}
+document.getElementById('nuvem').onclick = function () { var i = document.getElementById('nuvem-info'); i.hidden = !i.hidden; };
+window.addEventListener('online', pintarNuvem); window.addEventListener('offline', pintarNuvem);
+pintarNuvem();
 </script>
 <script type="module">
 /* Login único. Sem internet (ou se o Firebase não carregar) o quadro some e o HUB segue funcionando. */
@@ -141,12 +165,14 @@ const $ = (id) => document.getElementById(id);
 let n;
 try { n = await Promise.race([import('/firebase/nuvem-base.js'), new Promise((_, r) => setTimeout(() => r(new Error('tempo')), 12000))]); }
 catch (e) { n = null; }
+window.HUBNUVEM.modulo = n ? 'ok' : 'falhou'; pintarNuvem();
 if (n) {
   $('conta').hidden = false;
   const erro = (m) => { $('c-erro').textContent = m || ''; if (m) $('c-info').textContent = ''; };
   const info = (m) => { $('c-info').textContent = m || ''; if (m) $('c-erro').textContent = ''; };
   const ocupado = (sim) => ['b-google', 'b-email', 'b-criar', 'b-esqueci'].forEach((id) => { $(id).disabled = sim; });
   function pintar(u) {
+    window.HUBNUVEM.usuario = u || null; pintarNuvem();
     document.body.classList.toggle('sem-login', !u);
     $('conta-fora').hidden = !!u; $('conta-dentro').hidden = !u;
     if (!u) return;

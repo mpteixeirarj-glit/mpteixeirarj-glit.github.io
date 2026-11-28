@@ -17,8 +17,12 @@
 <script src="../firebase-config.js"></script>
 <script src="../auth.js"></script>
 <script>
-  // Sem sessão → volta para o login (proteção apenas de navegação, não de dados)
-  if (!VigiaAuth.sessao()) location.replace('../index.html?volta=energy');
+  /* Entrada: sessão do Energy aberta → segue. Senão, se já entrou no HUB (login único), abre a sessão
+     ali mesmo, sem passar pela tela de login (era o "pisca" ao vir do HUB). Sem login → tela de entrada.
+     (Proteção apenas de navegação, não de dados.) */
+  window.VE_PRONTO = VigiaAuth.sessao() ? Promise.resolve(true)
+    : VigiaAuth.entrarPeloHub().then(function (s) { return !!s; }, function () { return false; })
+        .then(function (ok) { if (!ok) location.replace('../index.html?volta=energy'); return ok; });
 </script>
 <style>
   header{position:sticky; top:0; z-index:6; background:var(--bg); border-bottom:2px solid var(--borda);
@@ -872,6 +876,18 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="app.js"></script>
+<div id="abertura" class="abertura" aria-hidden="true">
+  <span class="olho"><svg viewBox="0 0 16 10" shape-rendering="crispEdges"><g class="palpebra"><g fill="#00e5ff"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/><rect x="1" y="3" width="2" height="1"/><rect x="13" y="3" width="2" height="1"/><rect x="0" y="4" width="1" height="2"/><rect x="15" y="4" width="1" height="2"/><rect x="1" y="6" width="2" height="1"/><rect x="13" y="6" width="2" height="1"/><rect x="3" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="5" y="8" width="6" height="1"/></g><rect x="6" y="3" width="4" height="4" fill="#ffd700"/><rect x="7" y="4" width="2" height="2" fill="#0b0d14"/><rect x="6" y="3" width="1" height="1" fill="#fff"/></g></svg></span>
+  <p class="pixel">VIGIA <span style="color:var(--amarelo)">ENERGY</span></p>
+</div>
+<script>
+  // o app só carrega com a sessão pronta; a abertura cobre esse instante
+  VE_PRONTO.then(function (ok) {
+    if (!ok) return;
+    var s = document.createElement('script'); s.src = 'app.js';
+    s.onload = function () { var a = document.getElementById('abertura'); if (a) { a.classList.add('sai'); setTimeout(function () { a.remove(); }, 250); } };
+    document.body.appendChild(s);
+  });
+</script>
 </body>
 </html>

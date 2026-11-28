@@ -456,7 +456,9 @@ function mostrarErro(e) {
   const msg = (e && (e.message || e.name)) || String(e);
   toast('Erro: ' + msg, 'erro');
 }
-window.addEventListener('unhandledrejection', ev => mostrarErro(ev.reason));
+// transição entre páginas interrompida por redirecionamento: aviso interno do navegador, não é erro do app
+const transicaoAbortada = r => /Transition was (aborted|skipped)|ViewTransition/.test(String(r && (r.message || r)));
+window.addEventListener('unhandledrejection', ev => { if (transicaoAbortada(ev.reason)) { ev.preventDefault(); return; } mostrarErro(ev.reason); });
 window.addEventListener('error', ev => mostrarErro(ev.error || ev.message));
 
 // ========== IndexedDB ==========
@@ -1816,6 +1818,9 @@ async function conectar(u) {
   await puxar();
   if (telaAtual === 'conta' || telaAtual === 'inicio' || telaAtual === 'backup') showScreen(telaAtual);
 }
+function sessaoDoHubAberta() {
+  try { return Object.keys(sessionStorage).some(k => k.indexOf('firebase:authUser:') === 0 && k.endsWith(':familia-vigia')); } catch (e) { return false; }
+}
 async function iniciarNuvem() {
   if (NUVEM.fb) return puxar();
   try {
@@ -1939,6 +1944,9 @@ async function init() {
   $('sync-status').addEventListener('click', () => { if (NUVEM.estado === 'entrar') entrarNuvem(); else showScreen('conta'); });
   setSync(SYNC.logado ? 'off' : 'entrar');
   showScreen('inicio');
+  /* Login único: se o HUB já entrou nesta janela, o topo começa em "conectando" (e não em ENTRAR,
+     que piscava até o Firebase responder). */
+  setSync(sessaoDoHubAberta() || SYNC.logado ? 'off' : 'entrar');
   iniciarNuvem().catch(() => {});   // em segundo plano: o app já está aberto
 }
 

@@ -68,3 +68,6 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px so
 .vcard .seta{margin-left:auto;font-family:var(--pixel);color:var(--cor);flex:none}
 .vcard .ult{position:absolute;top:-9px;right:10px;font-family:var(--pixel);font-size:7px;background:var(--cor);color:var(--bg);padding:3px 6px}
 [hidden]{display:none!important}
+
+/* transição suave entre páginas (Chrome) */
+@view-transition { navigation: auto; }

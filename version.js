@@ -2,8 +2,12 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.3.2';
+self.HUB_VERSAO = '1.4.0';
 self.HUB_NOVIDADES = [
+  { v: '1.4.0', data: '28/11/2026', itens: [
+    'Ícone da nuvem no topo do HUB: ☁ online e conectado, 📵 sem internet, ⚠ nuvem fora do ar (toque para ver o que significa)',
+    'Transição suave ao abrir os Vigias; o Energy e o Auto não piscam mais a tela de login'
+  ] },
   { v: '1.3.2', data: '28/11/2026', itens: [
     'Novo ícone do Vigia Auto: carrinho vermelho em pixel'
   ] },

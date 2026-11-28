@@ -1091,6 +1091,9 @@ body::before{display:none;}
 .ag .tl-g{margin:0 0 14px;}
 .ag .tl-g.pass{opacity:.55;}
 .tl-d .hj{font-family:var(--pixel);font-size:.4rem;color:var(--bg);background:var(--yellow);padding:3px 5px;letter-spacing:0;}
+
+/* v32.1 — transição suave entre páginas (Chrome), igual aos outros Vigias */
+@view-transition { navigation: auto; }
 </style>
 <script type="module">
 /* Login e banco ÚNICOS da Família Vigia (projeto "familia-vigia"), desde a v32.0 — o mesmo login do
@@ -6243,13 +6246,16 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='32.0';
+var VERSAO='32.1';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'32.1', data:'28/11/2026', itens:[
+    'Transição suave ao trocar entre o HUB e os outros Vigias'
+  ]},
   {v:'32.0', data:'27/11/2026', itens:[
     'Login único da Família Vigia: entrou no HUB, o Financeiro já abre logado (e Sair vale para todos os Vigias)',
     'Nuvem nova, compartilhada pelos três Vigias, nos mesmos moldes de antes',
@@ -6768,6 +6774,8 @@ function fecharSplashSeAberta(){
   ['bootSplash','splash'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
 }
 
+/* transição entre páginas interrompida por redirecionamento: aviso interno do navegador, sem efeito */
+window.addEventListener('unhandledrejection',function(e){ if(/Transition was (aborted|skipped)|ViewTransition/.test(String(e.reason&&(e.reason.message||e.reason)))) e.preventDefault(); });
 var ULTIMO_UID_KEY='vigia_ultimo_uid';
 /* v32 — Família Vigia. Os dados deste aparelho ficam em vigia_v3_<uid DO FIREBASE>, e no projeto
    novo a mesma pessoa ganha outro uid: sem cuidado, o app abriria o cadastro inicial e os dados

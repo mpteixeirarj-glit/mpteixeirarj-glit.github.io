@@ -104,6 +104,11 @@
   function mostrar(){
     var s = VigiaAuth.sessao();
     if (s) { location.replace('app/'); return; }   // já logado: direto ao app
+    if (VigiaAuth.usuarioDoHub() && !mostrar.tentou) {   // login único do HUB: entra sem mostrar o formulário
+      mostrar.tentou = true;
+      VigiaAuth.entrarPeloHub().then(function (x) { if (x) location.replace('app/'); else mostrar(); }, function () { mostrar(); });
+      return;
+    }
     $('tela-login').hidden = false;
     setTimeout(function(){ $('email').focus(); }, 50);
   }
