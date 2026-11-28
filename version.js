@@ -2,8 +2,11 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.3.1';
+self.HUB_VERSAO = '1.3.2';
 self.HUB_NOVIDADES = [
+  { v: '1.3.2', data: '28/11/2026', itens: [
+    'Novo ícone do Vigia Auto: carrinho vermelho em pixel'
+  ] },
   { v: '1.3.1', data: '28/11/2026', itens: [
     'Novo ícone do Vigia Auto: um carro genérico em pixel'
   ] },

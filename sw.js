@@ -5,7 +5,7 @@
  * direto: cada Vigia tem o próprio service worker e o próprio cache.
  * Só apaga caches com prefixo "hub-" — os outros ("ve-", "vigia-v", "av-") não são dele.
  * A CADA mudança: suba VERSAO junto com HUB_VERSAO (version.js). */
-var VERSAO = 'hub-1.3.1';
+var VERSAO = 'hub-1.3.2';
 var ARQUIVOS = [
   '/', '/index.html', '/hub/', '/hub/index.html', '/common.css', '/version.js', '/apps.js', '/base.js', '/manifest.json',
   '/fonts/vigia-pixel.woff2', '/icons/icon-192.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png',
