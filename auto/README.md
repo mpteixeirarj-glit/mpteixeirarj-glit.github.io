@@ -1,6 +1,6 @@
 # Vigia Auto 🚗 (antigo Auto-Vigia)
 
-Versão atual: **1.5.0** (exibida no app: topo e Mais → Sobre e versões).
+Versão atual: **1.6.0** (exibida no app: topo e Mais → Sobre e versões).
 
 PWA offline-first de controle de manutenção veicular. HTML/CSS/JS puro, sem frameworks.
 Login opcional com Google e sincronização na nuvem (Firebase, projeto `auto-vigia`) desde a v1.1.
@@ -83,9 +83,12 @@ Backups da versão antiga (`version: "1.0"`) também são aceitos.
 O modelo vem da marca/modelo cadastrados ou da escolha em Veículo → Imagens do app.
 
 - **Suzuki Grand Vitara** (`img/gv-*`): recomendação preenchida.
-- **Peugeot 408** (`img/p408-*`): imagens prontas; **recomendação do fabricante VAZIA** até ser
-  conferida no manual do proprietário (o 408 teve 2.0 16V Flex e 1.6 THP, com óleos diferentes).
-  Só preencha com o manual: esses valores disparam o alerta de "diferente do recomendado".
+- **Peugeot 408 2.0 16V Flex** (`img/p408-*`): imagens prontas; **recomendação do fabricante VAZIA**
+  por decisão do dono até ele enviar os dados oficiais. Até lá, cada pessoa cadastra a do manual em
+  Veículo → Recomendação do fabricante (`vehicle.fabricante`), ou responde à pergunta da 1ª troca de óleo
+  (`perguntarFabricanteOleo`; "Agora não" grava `vehicle.fabricantePerguntado.oleo` e não pergunta de novo).
+- Recomendação embutida no app (`MODELOS[..].fabricante`): SÓ a do Grand Vitara. Ela tem prioridade sobre
+  a cadastrada pela pessoa. Campo de especificação vazio = usa a recomendação do fabricante.
 - Modelo novo: acrescente uma entrada em `MODELOS` (imagens recortadas com fundo transparente,
   720 px de largura, `.webp`) e inclua as imagens em `ARQUIVOS` no `sw.js`.
 

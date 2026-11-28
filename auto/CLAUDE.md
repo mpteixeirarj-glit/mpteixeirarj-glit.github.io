@@ -30,4 +30,6 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
   `auto-vigia`) só é lido UMA vez, na migração (`trazerDaNuvemAntiga`); não grava mais lá.
 - Mesmo e-mail com outro uid após a mudança de projeto NÃO é troca de conta (`conferirTrocaDeConta`):
   nunca apagar os dados do aparelho nesse caso.
-- Visual igual ao Vigia Energy (olho piscando + "VIGIA AUTO" no topo).
+- Visual igual ao Vigia Energy (olho piscando + "VIGIA AUTO" no topo). Ícone: carro genérico em pixel (v1.6.0).
+- Recomendação do fabricante embutida (`MODELOS`): SÓ Suzuki Grand Vitara (decisão do dono, 28/11/2026).
+  Peugeot 408 2.0 Flex: vazia até o dono enviar os dados oficiais — não preencher com dados de lojas/kits.

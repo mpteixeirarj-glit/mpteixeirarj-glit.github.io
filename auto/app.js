@@ -43,8 +43,10 @@ const ITEM_EXEMPLOS = {
 const VISCOSITIES = ['0W-20', '5W-30', '10W-30', '10W-40', '15W-40', 'Outro'];
 const OIL_TYPES = ['Sintético', 'Semissintético', 'Mineral', 'Outro / não informado'];
 
-/* ========== Modelos: imagens e recomendação do fabricante (v1.5.0) ==========
- * Cada modelo tem as próprias ilustrações e, quando confirmada, a recomendação do fabricante.
+/* ========== Modelos: imagens e recomendação do fabricante (v1.5.0; v1.6.0) ==========
+ * Cada modelo tem as próprias ilustrações. Recomendação do fabricante embutida no app: SÓ a do
+ * Suzuki Grand Vitara (decisão do dono, 28/11/2026). Para os outros, a pessoa cadastra a do manual
+ * em Veículo → Recomendação do fabricante (vehicle.fabricante), ou responde na 1ª troca de óleo.
  * O carro escolhe o modelo pela marca/modelo cadastrados (ou pela escolha em Veículo → Imagens).
  * IMPORTANTE: só cadastre em `fabricante` o que vier do manual do proprietário. Esses valores
  * disparam o alerta "diferente do recomendado" — um valor errado acusaria o óleo certo. */
@@ -72,7 +74,7 @@ const MODELOS = {
     }
   },
   'peugeot-408': {
-    nome: 'Peugeot 408',
+    nome: 'Peugeot 408',   // o do usuário é o 2.0 16V Flex
     casa: t => /\b408\b/.test(t),
     img: {
       lateral: 'img/p408-lateral.webp', tresQuartos: 'img/p408-34.webp', frontal: 'img/p408-motor.webp',
@@ -80,10 +82,9 @@ const MODELOS = {
       cockpit: 'img/p408-cockpit.webp'
     },
     mapa: { freio: 'roda', pneus: 'lateral', suspensao: 'roda', frente: 'motor' },
-    // Vazio de propósito: o 408 teve motor 2.0 16V Flex e 1.6 THP, com óleos e volumes diferentes, e não
-    // há fonte oficial aberta confiável. Preencher só com o manual do proprietário (ver README).
-    fabricante: {},
-    avisoFabricante: 'A recomendação do fabricante do Peugeot 408 ainda não está no app: preencha as especificações com o manual do proprietário (o 408 teve motor 2.0 Flex e 1.6 THP, com óleos diferentes).'
+    // Vazio de propósito (decisão do dono): sem fonte oficial confiável aberta. Quando o dono enviar os
+    // dados oficiais do 408 2.0 16V Flex, entram aqui. Até lá, cada pessoa cadastra a do manual.
+    fabricante: {}
   }
 };
 const MODELO_PADRAO_TEXTO = 'Sem imagens';
@@ -115,7 +116,11 @@ function imgCategoria(v, cat, item) {
   else if (cat === 'Filtros' || cat === 'Sistema de arrefecimento') chave = md.mapa.frente;
   return md.img[chave] || md.img.tresQuartos;
 }
-function valorFabricante(v, caminho) { const md = modeloDe(v); return (md && md.fabricante[caminho]) || ''; }
+/* Recomendação do fabricante: a embutida no app (só Grand Vitara) ou a que a pessoa cadastrou do manual. */
+function fabricanteDoApp(v, caminho) { const md = modeloDe(v); return (md && md.fabricante[caminho]) || ''; }
+function valorFabricante(v, caminho) {
+  return fabricanteDoApp(v, caminho) || String((v && v.fabricante && v.fabricante[caminho]) || '').trim();
+}
 
 // Especificações técnicas: [caminho, rótulo]. O valor inicial vem da recomendação do fabricante do modelo.
 const SPEC_FIELDS = [
@@ -150,7 +155,8 @@ function specDe(v, caminho) {
   v = v || {};
   const [g, k] = caminho.split('.');
   const val = v.specs && v.specs[g] && v.specs[g][k];
-  if (val !== undefined && val !== null) return String(val);
+  // campo vazio = "não definido": vale a recomendação do fabricante (do app ou cadastrada)
+  if (val !== undefined && val !== null && String(val).trim() !== '') return String(val);
   return valorFabricante(v, caminho);
 }
 
@@ -340,6 +346,30 @@ function confirmar(msg, { sim = 'Confirmar', nao = 'Cancelar', perigo = false } 
     document.addEventListener('keydown', esc);
     m.hidden = false;
     bNao.focus();
+  });
+}
+
+/* Pergunta (no modal do app) qual é o óleo recomendado pelo fabricante. Resolve {viscosidade, tipo} ou null. */
+function perguntarFabricanteOleo(oil) {
+  return new Promise(resolve => {
+    const m = $('modal'), bSim = $('modal-sim'), bNao = $('modal-nao'), box = m.querySelector('.modal-box');
+    $('modal-msg').textContent = 'Qual é o óleo recomendado pelo fabricante do seu carro?\n\nEstá no manual do proprietário. Fica registrado e o app passa a avisar quando uma troca usar um óleo diferente.';
+    const visc = el('input', { id: 'm-visc', value: oil.viscosidade || '', placeholder: 'Ex.: 5W-30', autocomplete: 'off' });
+    const tipo = el('select', { id: 'm-tipo' }, [el('option', { value: '', text: 'Tipo (opcional)' })]);
+    OIL_TYPES.slice(0, 3).forEach(t => tipo.appendChild(el('option', { value: t, text: t, selected: oil.tipo === t })));
+    const campos = el('div', { className: 'modal-campos' }, [
+      el('label', { text: 'Viscosidade recomendada', for: 'm-visc' }), visc,
+      el('label', { text: 'Tipo recomendado', for: 'm-tipo' }), tipo,
+      el('div', { className: 'erro', id: 'm-erro' })]);
+    box.insertBefore(campos, box.querySelector('.modal-acoes'));
+    bSim.textContent = 'Registrar'; bNao.textContent = 'Agora não'; bSim.className = 'btn amarelo';
+    const fechar = r => { m.hidden = true; campos.remove(); bSim.onclick = bNao.onclick = null; resolve(r); };
+    bSim.onclick = () => {
+      if (!visc.value.trim()) { $('m-erro').textContent = 'Informe a viscosidade (ou toque em "Agora não").'; return; }
+      fechar({ viscosidade: visc.value.trim().toUpperCase(), tipo: tipo.value });
+    };
+    bNao.onclick = () => fechar(null);
+    m.hidden = false; visc.focus();
   });
 }
 
@@ -790,8 +820,6 @@ async function renderVeiculo(main) {
   const det = el('details', { open: novo });
   det.appendChild(el('summary', { className: 'pixel', style: 'font-size:9px;color:var(--amarelo);margin-top:16px;cursor:pointer;line-height:1.6', text: 'Especificações técnicas' }));
   det.appendChild(el('p', { className: 'dim', style: 'margin-top:6px', text: 'O padrão do seu carro: usado nas dicas do formulário e para avisar quando uma troca de óleo foge do recomendado. Vem preenchido com a recomendação do fabricante, quando o app a conhece.' }));
-  const mdV = modeloDe(v);
-  if (mdV && mdV.avisoFabricante) det.appendChild(el('p', { className: 'aviso-fab', text: '⚠ ' + mdV.avisoFabricante }));
   const specInputs = {};
   SPEC_FIELDS.forEach(([caminho, label]) => {
     const id = 'spec-' + caminho.replace('.', '-');
@@ -808,6 +836,24 @@ async function renderVeiculo(main) {
     }
   });
   form.appendChild(det);
+
+  /* Recomendação do fabricante: a embutida no app (Grand Vitara) aparece fixa; o que o app não
+     conhece a pessoa cadastra do manual — vira a base das dicas e do alerta de óleo. */
+  const detF = el('details', { open: novo || !valorFabricante(v, 'oil.viscosidade') });
+  detF.appendChild(el('summary', { className: 'pixel', style: 'font-size:9px;color:var(--amarelo);margin-top:16px;cursor:pointer;line-height:1.6', text: 'Recomendação do fabricante' }));
+  const algumDoApp = SPEC_FIELDS.some(([c]) => fabricanteDoApp(v, c));
+  detF.appendChild(el('p', { className: 'aviso-fab', text: algumDoApp
+    ? 'Os valores fixos vêm do manual do ' + modeloDe(v).nome + '. Os campos em branco você pode preencher com o manual do proprietário.'
+    : 'O app ainda não tem a recomendação do fabricante deste carro. Preencha com o manual do proprietário (ou deixe em branco): é com ela que o app avisa quando um óleo foge do recomendado.' }));
+  const fabInputs = {};
+  SPEC_FIELDS.forEach(([caminho, label]) => {
+    const doApp = fabricanteDoApp(v, caminho), id = 'fab-' + caminho.replace('.', '-');
+    detF.appendChild(el('label', { text: label, for: id }));
+    if (doApp) { detF.appendChild(el('div', { className: 'fab-fixo', id, text: doApp + '  (do app)' })); return; }
+    const inp = el('input', { id, value: (v.fabricante && v.fabricante[caminho]) || '', placeholder: 'Conforme o manual', autocomplete: 'off' });
+    fabInputs[caminho] = inp; detF.appendChild(inp);
+  });
+  form.appendChild(detF);
 
   const erro = el('div', { className: 'erro' });
   form.appendChild(erro);
@@ -844,7 +890,8 @@ async function renderVeiculo(main) {
       quilometragemAtual: km,
       observacoes: campos.observacoes.value.trim(),
       imagens: imgSel.value,
-      specs
+      specs,
+      fabricante: Object.fromEntries(Object.entries(fabInputs).map(([c, i]) => [c, i.value.trim()]).filter(([, x]) => x))
     });
     pedirArmazenamentoPersistente();
     toast('Veículo salvo.');
@@ -1055,6 +1102,15 @@ async function renderForm(main, params = {}) {
         classificacaoAPI: api.value.trim(),
         classificacaoACEA: acea.value.trim()
       };
+      /* Sem recomendação do fabricante para o óleo: pergunta uma vez qual é (fica registrada). */
+      if (vehicle && maint.oil.viscosidade && !valorFabricante(vehicle, 'oil.viscosidade') && !(vehicle.fabricantePerguntado || {}).oleo) {
+        const r = await perguntarFabricanteOleo(maint.oil);
+        if (r) {
+          vehicle.fabricante = { ...(vehicle.fabricante || {}), 'oil.viscosidade': r.viscosidade };
+          if (r.tipo) vehicle.fabricante['oil.tipo'] = r.tipo;
+        } else vehicle.fabricantePerguntado = { ...(vehicle.fabricantePerguntado || {}), oleo: hojeISO() };
+        await saveVehicle(vehicle);
+      }
       /* Óleo diferente do padrão do carro (recomendação do fabricante ou o que a pessoa adotou):
          pergunta se vira o novo padrão. Se não, o registro guarda o alerta. */
       const dif = vehicle ? divergenciasOleo(vehicle, maint.oil) : [];

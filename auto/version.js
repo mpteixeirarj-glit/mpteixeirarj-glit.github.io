@@ -1,8 +1,13 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.5.0';
+self.AV_VERSAO = '1.6.0';
 self.AV_NOVIDADES = [
+  { v: '1.6.0', data: '28/11/2026', itens: [
+    'Novo ícone: um carro genérico em pixel, no lugar da foto do Suzuki',
+    'Recomendação do fabricante: em Veículo, cadastre a do manual do seu carro (o app já traz a do Suzuki Grand Vitara)',
+    'Na primeira troca de óleo sem recomendação cadastrada, o app pergunta qual é o óleo recomendado pelo fabricante e registra'
+  ] },
   { v: '1.5.0', data: '28/11/2026', itens: [
     'Imagens do seu carro: o app escolhe pelo modelo cadastrado (Suzuki Grand Vitara ou Peugeot 408), ou você escolhe em Veículo → Imagens do app',
     'Nova categoria "Interior e ar-condicionado", com a imagem de dentro do carro (filtro de cabine também mostra o painel)',
