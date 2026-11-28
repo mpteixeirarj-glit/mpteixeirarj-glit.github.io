@@ -97,15 +97,20 @@ function modeloId(v) {
   return Object.keys(MODELOS).find(id => MODELOS[id].casa(t)) || null;
 }
 function modeloDe(v) { const id = modeloId(v); return id ? MODELOS[id] : null; }
+/* Carro de modelo sem ilustração própria: o carrinho genérico (o mesmo do ícone). "Sem imagens" = nenhuma. */
+const IMG_GENERICO = 'img/generico.webp';
+function semImagens(v) { return !!(v && v.imagens === 'nenhuma'); }
 function imgDe(v, chave) {
+  if (!v || semImagens(v)) return '';
   const md = modeloDe(v);
-  if (!md) return '';
+  if (!md) return IMG_GENERICO;
   return md.img[chave] || md.img.tresQuartos || '';
 }
 /* Ilustração de cada tipo de manutenção. Cockpit para o que é feito dentro do carro. */
 function imgCategoria(v, cat, item) {
+  if (!cat || !v || semImagens(v)) return '';
   const md = modeloDe(v);
-  if (!md || !cat) return '';
+  if (!md) return IMG_GENERICO;
   const it = String(item || '').toLowerCase();
   let chave = 'tresQuartos';
   if (cat === 'Interior e ar-condicionado' || /cabine|ar[- ]condicionado|painel|banco/.test(it)) chave = 'cockpit';
@@ -415,19 +420,53 @@ function req2p(r) {
   });
 }
 
-async function getVehicle() {
+/* ── Vários carros (v1.7.0) ──
+   Cada carro tem um id global (gid). O carro que já existia (id local 1) é SEMPRE "v1" — fixo, e não
+   sorteado, para dois aparelhos atualizando ao mesmo tempo não criarem dois carros iguais.
+   Manutenção sem veiculoId (registros de antes da v1.7) é do carro "v1": nada precisa ser regravado.
+   O carro aberto fica neste aparelho (av_veiculo_ativo); trocar de carro troca todas as telas. */
+const LS_ATIVO = 'av_veiculo_ativo';
+const GID_PRIMEIRO = 'v1';
+function gidVeic(v) { return (v && v.gid) || GID_PRIMEIRO; }
+function veicDaManut(m) { return m.veiculoId || GID_PRIMEIRO; }
+function lerAtivo() { try { return localStorage.getItem(LS_ATIVO); } catch (e) { return null; } }
+function definirAtivo(gid) { try { localStorage.setItem(LS_ATIVO, gid); } catch (e) { /* sem armazenamento */ } }
+
+async function getVehicles() {
   const t = db.transaction('vehicle', 'readonly');
-  return (await req2p(t.objectStore('vehicle').get(1))) || null;
+  const l = (await req2p(t.objectStore('vehicle').getAll())) || [];
+  return l.sort((a, b) => (a.id || 0) - (b.id || 0));
+}
+/** Carro aberto agora (ou o primeiro, se o escolhido não existe mais). */
+async function getVehicle() {
+  const l = await getVehicles();
+  if (!l.length) return null;
+  const ativo = lerAtivo();
+  return l.find(v => gidVeic(v) === ativo) || l[0];
 }
 
 async function saveVehicle(v) {
-  v.id = 1;
+  if (!v.id) { const l = await getVehicles(); v.id = l.length ? Math.max(...l.map(x => x.id || 0)) + 1 : 1; }
+  if (!v.gid) v.gid = v.id === 1 ? GID_PRIMEIRO : 'v' + novoGid();
   v.atualizadoEm = new Date().toISOString();   // a nuvem usa para decidir qual versão vale
   const t = db.transaction('vehicle', 'readwrite');
   const fim = fimTx(t);
   t.objectStore('vehicle').put(v);
   await fim;
   agendarEnvio();
+  return v;
+}
+/** Exclui o carro e as manutenções dele (também na nuvem, via lápides). */
+async function deleteVehicle(v) {
+  const gid = gidVeic(v), agora = new Date().toISOString();
+  const suas = (await getMaintenances()).filter(m => veicDaManut(m) === gid);
+  const t = db.transaction(['vehicle', 'maintenances'], 'readwrite'), fim = fimTx(t);
+  t.objectStore('vehicle').delete(v.id);
+  suas.forEach(m => { t.objectStore('maintenances').delete(m.id); if (m.gid) SYNC.apagados[m.gid] = agora; });
+  await fim;
+  SYNC.apagados['veic:' + gid] = agora; gravarSync();
+  agendarEnvio();
+  return suas.length;
 }
 
 function ordenarManutencoes(list) {
@@ -438,9 +477,17 @@ function ordenarManutencoes(list) {
     ((b.id || 0) - (a.id || 0)));
 }
 
+/** TODAS as manutenções, de todos os carros (nuvem, backup). Telas usam manutDoCarro(). */
 async function getMaintenances() {
   const t = db.transaction('maintenances', 'readonly');
   return ordenarManutencoes((await req2p(t.objectStore('maintenances').getAll())) || []);
+}
+/** Manutenções de um carro (o aberto, se não disser qual). */
+async function manutDoCarro(v) {
+  if (v === undefined) v = await getVehicle();
+  if (!v) return [];
+  const gid = gidVeic(v);
+  return (await getMaintenances()).filter(m => veicDaManut(m) === gid);
 }
 
 async function getMaintenance(id) {
@@ -454,6 +501,7 @@ async function saveMaintenance(m) {
   if (m.id === undefined || m.id === null) { delete m.id; m.criadoEm = m.criadoEm || agora; }
   m.atualizadoEm = agora;
   if (!m.gid) m.gid = novoGid();   // id global: o id numérico do IndexedDB se repete entre aparelhos
+  if (!m.veiculoId) m.veiculoId = gidVeic(await getVehicle());
   const t = db.transaction('maintenances', 'readwrite');
   const fim = fimTx(t);
   const id = await req2p(t.objectStore('maintenances').put(m));
@@ -551,6 +599,26 @@ async function showScreen(screen, params = {}) {
   window.scrollTo(0, 0);
 }
 
+/* Barra de carros: um toque troca o carro aberto (todas as telas acompanham). Os outros carros mostram
+   quantos lembretes estão vencidos, para nada passar despercebido. */
+async function barraCarros(main, tela) {
+  const [veics, todas] = await Promise.all([getVehicles(), getMaintenances()]);
+  if (!veics.length) return;
+  const ativo = gidVeic(await getVehicle());
+  const barra = el('div', { className: 'garagem', role: 'tablist', 'aria-label': 'Seus carros' });
+  veics.forEach(v => {
+    const gid = gidVeic(v), on = gid === ativo;
+    const venc = on ? 0 : lembretes(todas.filter(m => veicDaManut(m) === gid), v.quilometragemAtual || 0).filter(x => x.s.status === 'overdue').length;
+    barra.appendChild(el('button', { type: 'button', className: 'carro' + (on ? ' on' : ''), role: 'tab', 'aria-selected': on ? 'true' : 'false',
+      title: nomeVeiculo(v), onclick: () => { if (!on) { definirAtivo(gid); toast('Carro: ' + nomeVeiculo(v)); showScreen(tela); } } },
+      [el('span', { className: 'nm', text: [v.marca, v.modelo].filter(Boolean).join(' ') || 'Carro' }),
+       venc ? el('span', { className: 'venc', text: '⚠ ' + venc }) : null]));
+  });
+  barra.appendChild(el('button', { type: 'button', className: 'carro novo', text: '＋ Carro', title: 'Cadastrar outro carro',
+    onclick: () => showScreen('veiculo', { novo: true }) }));
+  main.appendChild(barra);
+}
+
 function voltar(screen) { return el('button', { type: 'button', className: 'btn full', text: '‹ Voltar', onclick: () => showScreen(screen) }); }
 
 // ========== Início ==========
@@ -571,11 +639,13 @@ function lerUltimoBackup() {
 }
 
 async function renderInicio(main) {
-  const [vehicle, list] = await Promise.all([getVehicle(), getMaintenances()]);
+  const vehicle = await getVehicle();
+  const list = await manutDoCarro(vehicle);
+  await barraCarros(main, 'inicio');
   const km = vehicle?.quilometragemAtual || 0;
 
   const artHome = imgDe(vehicle, 'lateral');
-  if (artHome) main.appendChild(el('img', { src: artHome, className: 'arte home', alt: 'Ilustração do veículo' }));
+  if (artHome) main.appendChild(el('img', { src: artHome, className: 'arte home' + (artHome === IMG_GENERICO ? ' cena' : ''), alt: 'Ilustração do veículo' }));
   main.appendChild(el('div', { className: 'saudacao', text: getGreeting() }));
 
   if (!vehicle) {
@@ -679,7 +749,7 @@ async function renderKm(main) {
         !(await confirmar(`A km informada (${fmtKm(n)}) é menor que a registrada (${fmtKm(v.quilometragemAtual)}). Salvar mesmo assim?`))) return;
     v.quilometragemAtual = n;
     await saveVehicle(v);
-    toast('Km atualizada.');
+    toast('Km atualizada: ' + nomeVeiculo(v) + '.');
     showScreen('inicio');
   } }));
   main.appendChild(card);
@@ -689,7 +759,8 @@ async function renderKm(main) {
 
 // ========== Histórico ==========
 async function renderHistorico(main) {
-  const list = await getMaintenances();
+  const list = await manutDoCarro();
+  await barraCarros(main, 'historico');
 
   const catSel = el('select', { 'aria-label': 'Categoria' }, [el('option', { value: '', text: 'Todas as categorias' })]);
   const cats = new Set([...CATEGORIES, ...list.map(m => m.categoria).filter(Boolean)]);
@@ -767,13 +838,15 @@ async function confirmDelete(m) {
 }
 
 // ========== Veículo ==========
-async function renderVeiculo(main) {
-  const v = (await getVehicle()) || {};
+async function renderVeiculo(main, params = {}) {
+  const v = params.novo ? {} : ((await getVehicle()) || {});
   const novo = !v.id;
+  if (!params.novo) await barraCarros(main, 'veiculo');
   const card = el('div', { className: 'card' });
   const art = imgDe(v, 'tresQuartos');
   if (art) card.appendChild(el('img', { src: art, className: 'arte secao', alt: '' }));
-  card.appendChild(el('h2', { text: novo ? '▶ Cadastrar veículo' : '▶ Meu veículo' }));
+  const temCarros = (await getVehicles()).length > 0;
+  card.appendChild(el('h2', { text: novo ? (temCarros ? '▶ Cadastrar outro carro' : '▶ Cadastrar veículo') : '▶ Meu veículo' }));
   const her = avisoHeranca(v, () => showScreen('veiculo'));
   if (her) main.appendChild(her);
 
@@ -799,7 +872,7 @@ async function renderVeiculo(main) {
   form.appendChild(el('label', { text: 'Imagens do app', for: 'v-imagens' }));
   const imgSel = el('select', { id: 'v-imagens' });
   const autoTxt = () => { const id = modeloId({ marca: campos.marca.value, modelo: campos.modelo.value });
-    return 'Automático (' + (id ? MODELOS[id].nome : 'modelo sem imagens') + ')'; };
+    return 'Automático (' + (id ? MODELOS[id].nome : 'carro genérico') + ')'; };
   const optAuto = el('option', { value: 'auto', text: autoTxt() });
   imgSel.appendChild(optAuto);
   Object.keys(MODELOS).forEach(id => imgSel.appendChild(el('option', { value: id, text: MODELOS[id].nome })));
@@ -810,7 +883,7 @@ async function renderVeiculo(main) {
   form.appendChild(previa);
   const atualizarPrevia = () => {
     optAuto.textContent = autoTxt();
-    const src = imgDe({ marca: campos.marca.value, modelo: campos.modelo.value, imagens: imgSel.value }, 'lateral');
+    const src = imgDe({ marca: campos.marca.value || ' ', modelo: campos.modelo.value, imagens: imgSel.value }, 'lateral');
     previa.hidden = !src; if (src) previa.src = src;
   };
   [campos.marca, campos.modelo].forEach(i => i.addEventListener('input', atualizarPrevia));
@@ -870,7 +943,7 @@ async function renderVeiculo(main) {
     if (!campos.marca.value.trim() && !campos.modelo.value.trim()) return falha(campos.modelo, 'Informe ao menos a marca ou o modelo.');
     if (ano !== null && (ano < 1950 || ano > new Date().getFullYear() + 1)) return falha(campos.ano, 'Ano inválido.');
 
-    const list = await getMaintenances();
+    const list = novo ? [] : await manutDoCarro(v);
     const kmMax = Math.max(0, ...list.map(m => m.quilometragem || 0));
     if (km && km < kmMax &&
         !(await confirmar(`A km atual (${fmtKm(km)}) é menor que a de uma manutenção já registrada (${fmtKm(kmMax)}). Salvar mesmo assim?`))) return;
@@ -880,7 +953,7 @@ async function renderVeiculo(main) {
       const [g, k] = caminho.split('.');
       (specs[g] = specs[g] || {})[k] = specInputs[caminho].value.trim();
     });
-    await saveVehicle({
+    const salvo = await saveVehicle({
       ...v,
       marca: campos.marca.value.trim(),
       modelo: campos.modelo.value.trim(),
@@ -893,18 +966,37 @@ async function renderVeiculo(main) {
       specs,
       fabricante: Object.fromEntries(Object.entries(fabInputs).map(([c, i]) => [c, i.value.trim()]).filter(([, x]) => x))
     });
+    definirAtivo(gidVeic(salvo));
     pedirArmazenamentoPersistente();
-    toast('Veículo salvo.');
+    toast(novo && temCarros ? 'Carro cadastrado e aberto.' : 'Veículo salvo.');
     showScreen('inicio');
   });
 
   card.appendChild(form);
+  if (novo && temCarros) card.appendChild(el('button', { type: 'button', className: 'btn full', text: 'Cancelar', onclick: () => showScreen('inicio') }));
   main.appendChild(card);
+  if (!novo) {
+    const n = (await manutDoCarro(v)).length;
+    main.appendChild(el('div', { className: 'card' }, [
+      el('h3', { text: 'Excluir este carro' }),
+      el('p', { className: 'dim', text: `Apaga ${nomeVeiculo(v)} e ${plural(n, 'manutenção', 'manutenções')} dele, neste aparelho e na nuvem. Os outros carros não mudam.` }),
+      el('button', { type: 'button', className: 'btn perigo full', text: 'Excluir ' + (nomeVeiculo(v) || 'carro'), onclick: async () => {
+        if (!(await confirmar(`Excluir ${nomeVeiculo(v)} e ${plural(n, 'manutenção', 'manutenções')}?\n\nNão dá para desfazer (só com um backup).`, { sim: 'Excluir', perigo: true }))) return;
+        await deleteVehicle(v);
+        const resto = await getVehicles();
+        if (resto.length) definirAtivo(gidVeic(resto[0]));
+        toast('Carro excluído.');
+        showScreen('inicio');
+      } })
+    ]));
+  }
 }
 
 // ========== Lembretes ==========
 async function renderLembretes(main) {
-  const [vehicle, list] = await Promise.all([getVehicle(), getMaintenances()]);
+  const vehicle = await getVehicle();
+  const list = await manutDoCarro(vehicle);
+  await barraCarros(main, 'lembretes');
   const km = vehicle?.quilometragemAtual || 0;
   const artL = imgDe(vehicle, 'tresQuartos');
   if (artL) main.appendChild(el('img', { src: artL, className: 'arte pequena', alt: '' }));
@@ -1048,7 +1140,7 @@ async function renderForm(main, params = {}) {
     dica.hidden = !txt;
     const src = imgCategoria(vehicle, cat.value, itemInp.value);
     arte.hidden = !src;
-    arte.classList.toggle('cena', /cockpit/.test(src));
+    arte.classList.toggle('cena', /cockpit|generico/.test(src));
     if (src && arte.getAttribute('src') !== src) arte.src = src;
     oilDiv.hidden = !ehOleo();
     itemInp.placeholder = ITEM_EXEMPLOS[cat.value] || '';
@@ -1093,7 +1185,8 @@ async function renderForm(main, params = {}) {
       proximaData: pd.value || null,
       proximaQuilometragem: proxKm
     };
-    if (editId) { maint.id = editId; maint.criadoEm = original.criadoEm; }
+    if (editId) { maint.id = editId; maint.criadoEm = original.criadoEm; maint.veiculoId = veicDaManut(original); }
+    else maint.veiculoId = gidVeic(vehicle);
     if (ehOleo() && (om.value.trim() || ov.value)) {
       maint.oil = {
         marca: om.value.trim(),
@@ -1200,8 +1293,10 @@ function baixarArquivo(blob, nome) {
 }
 
 async function exportBackup() {
-  const [vehicle, maintenances] = await Promise.all([getVehicle(), getMaintenances()]);
-  const backup = { app: 'auto-vigia', version: BACKUP_FORMATO, appVersion: VERSAO, exportedAt: new Date().toISOString(), vehicle, maintenances };
+  const [vehicles, maintenances] = await Promise.all([getVehicles(), getMaintenances()]);
+  // todos os carros; `vehicle` (o primeiro) mantém o arquivo legível por versões antigas
+  const backup = { app: 'auto-vigia', version: BACKUP_FORMATO, appVersion: VERSAO, exportedAt: new Date().toISOString(),
+    vehicles, vehicle: vehicles[0] || null, maintenances };
   baixarArquivo(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }), `auto-vigia-backup-${hojeISO()}.json`);
   try { localStorage.setItem(LS_ULTIMO_BACKUP, new Date().toISOString()); } catch (e) { /* armazenamento indisponível */ }
   toast('Backup exportado.');
@@ -1228,6 +1323,7 @@ function normalizarManutencao(m, i) {
     atualizadoEm: typeof m.atualizadoEm === 'string' ? m.atualizadoEm : new Date().toISOString()
   };
   if (Number.isInteger(m.id) && m.id > 0) out.id = m.id;
+  if (typeof m.veiculoId === 'string' && m.veiculoId) out.veiculoId = m.veiculoId;
   out.gid = typeof m.gid === 'string' && m.gid ? m.gid : novoGid();
   if (m.oil && typeof m.oil === 'object') {
     out.oil = { marca: str(m.oil.marca), viscosidade: str(m.oil.viscosidade), tipo: str(m.oil.tipo),
@@ -1243,18 +1339,20 @@ function normalizarManutencao(m, i) {
 async function restoreBackup(fileInput) {
   const file = fileInput.files && fileInput.files[0];
   if (!file) return toast('Selecione o arquivo de backup.', 'erro');
-  let vehicle, maints;
+  let veics, maints;
   try {
     const data = JSON.parse(await file.text());
     if (!data || typeof data !== 'object' || !data.version || !Array.isArray(data.maintenances)) throw new Error('não é um backup do Vigia Auto');
     if (data.vehicle !== null && data.vehicle !== undefined && typeof data.vehicle !== 'object') throw new Error('veículo inválido');
     maints = data.maintenances.map(normalizarManutencao);
-    vehicle = data.vehicle ? { ...data.vehicle, id: 1 } : null;
-    if (vehicle) vehicle.quilometragemAtual = Number(vehicle.quilometragemAtual) || 0;
+    if (data.vehicles !== undefined && !Array.isArray(data.vehicles)) throw new Error('lista de carros inválida');
+    // arquivo da v1.7+ traz `vehicles`; os antigos, só `vehicle` (que é o carro "v1")
+    veics = carrosDe(data).filter(v => v && typeof v === 'object')
+      .map((v, i) => ({ ...v, id: v.gid === GID_PRIMEIRO ? 1 : i + 2, quilometragemAtual: Number(v.quilometragemAtual) || 0 }));
   } catch (err) {
     return toast('Arquivo inválido (' + (err.message || 'erro de leitura') + '). Nada foi alterado.', 'erro');
   }
-  const resumo = `${vehicle ? nomeVeiculo(vehicle) : 'sem veículo'} • ${plural(maints.length, 'manutenção', 'manutenções')}`;
+  const resumo = `${veics.length ? veics.map(nomeVeiculo).join(', ') : 'sem veículo'} • ${plural(maints.length, 'manutenção', 'manutenções')}`;
   if (!(await confirmar(`Restaurar backup?\n${resumo}\n\nTODOS os dados atuais serão substituídos.`, { sim: 'Restaurar', perigo: true }))) return;
 
   // Uma única transação para os dois stores: ou grava tudo, ou nada
@@ -1263,13 +1361,15 @@ async function restoreBackup(fileInput) {
   const agoraISO = new Date().toISOString(), novos = new Set(maints.map(m => m.gid));
   (await getMaintenances()).forEach(m => { if (m.gid && !novos.has(m.gid)) SYNC.apagados[m.gid] = agoraISO; });
   maints.forEach(m => { m.atualizadoEm = agoraISO; delete SYNC.apagados[m.gid]; });
-  if (vehicle) vehicle.atualizadoEm = agoraISO;
+  const novosV = new Set(veics.map(v => v.gid));
+  (await getVehicles()).forEach(v => { if (!novosV.has(gidVeic(v))) SYNC.apagados['veic:' + gidVeic(v)] = agoraISO; });
+  veics.forEach(v => { v.atualizadoEm = agoraISO; delete SYNC.apagados['veic:' + v.gid]; });
   const t = db.transaction(['vehicle', 'maintenances'], 'readwrite');
   const fim = fimTx(t);
   try {
     const sv = t.objectStore('vehicle'), sm = t.objectStore('maintenances');
     sv.clear(); sm.clear();
-    if (vehicle) sv.put(vehicle);
+    veics.forEach(v => sv.put(v));
     maints.forEach(m => sm.put(m));
     await fim;
   } catch (err) {
@@ -1326,7 +1426,8 @@ async function exportPDF() {
   if (!window.jspdf?.jsPDF) return toast('Gerador de PDF não carregou. Recarregue o app.', 'erro');
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const [vehicle, list] = await Promise.all([getVehicle(), getMaintenances()]);
+  const vehicle = await getVehicle();
+  const list = await manutDoCarro(vehicle);   // o PDF é do carro aberto
   const M = 14, W = 210 - 2 * M, FIM = 282;
   let y = 18;
 
@@ -1416,14 +1517,25 @@ function carregarNuvem() {
 function hashTxt(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + t.length; }
 
 /* Estado local no formato da nuvem: manutenções sem o id numérico (que é deste aparelho). */
+/* v1.7: o documento leva `vehicles` (todos os carros, por gid) e continua levando `vehicle` (o
+   carro "v1", ou o primeiro) para uma versão antiga do app em outro aparelho não se perder. */
+function semIdLocal(v) { const c = { ...v }; delete c.id; c.gid = gidVeic(v); return c; }
 async function estadoLocal() {
-  const [vehicle, list] = await Promise.all([getVehicle(), getMaintenances()]);
+  const [veics, list] = await Promise.all([getVehicles(), getMaintenances()]);
   const maintenances = list.map(m => { const c = { ...m }; delete c.id; return c; }).sort((a, b) => (a.gid < b.gid ? -1 : 1));
-  return { vehicle: vehicle ? { ...vehicle } : null, maintenances, apagados: { ...SYNC.apagados } };
+  const vehicles = veics.map(semIdLocal).sort((a, b) => (a.gid < b.gid ? -1 : 1));
+  return { vehicles, vehicle: vehicles.find(v => v.gid === GID_PRIMEIRO) || vehicles[0] || null, maintenances, apagados: { ...SYNC.apagados } };
+}
+/** Carros de um estado (local ou da nuvem), aceitando o formato antigo (só `vehicle`). */
+function carrosDe(S) {
+  if (Array.isArray(S.vehicles)) return S.vehicles.map(v => ({ ...v, gid: gidVeic(v) }));
+  return S.vehicle ? [{ ...S.vehicle, gid: gidVeic(S.vehicle) }] : [];
 }
 function canonico(s) {
   const ord = o => { if (Array.isArray(o)) return o.map(ord); if (o && typeof o === 'object') { const r = {}; Object.keys(o).sort().forEach(k => { r[k] = ord(o[k]); }); return r; } return o; };
-  return JSON.stringify(ord({ vehicle: s.vehicle || null, maintenances: (s.maintenances || []).slice().sort((a, b) => (a.gid < b.gid ? -1 : 1)), apagados: s.apagados || {} }));
+  const vehicles = carrosDe(s).sort((a, b) => (a.gid < b.gid ? -1 : 1));
+  return JSON.stringify(ord({ vehicles, vehicle: vehicles.find(v => v.gid === GID_PRIMEIRO) || vehicles[0] || null,
+    maintenances: (s.maintenances || []).slice().sort((a, b) => (a.gid < b.gid ? -1 : 1)), apagados: s.apagados || {} }));
 }
 function mesclarAV(L, R) {
   const tomb = { ...(L.apagados || {}) }, lim = new Date(Date.now() - 400 * 864e5).toISOString();
@@ -1433,18 +1545,34 @@ function mesclarAV(L, R) {
   (L.maintenances || []).forEach(m => mapa.set(m.gid, m));
   (R.maintenances || []).forEach(m => { const l = mapa.get(m.gid); if (!l || (m.atualizadoEm || '') > (l.atualizadoEm || '')) mapa.set(m.gid, m); });
   const maintenances = [...mapa.values()].filter(m => !(tomb[m.gid] && tomb[m.gid] >= (m.atualizadoEm || '')));
-  let vehicle = L.vehicle || R.vehicle || null;
-  if (L.vehicle && R.vehicle && (R.vehicle.atualizadoEm || '') > (L.vehicle.atualizadoEm || '')) vehicle = R.vehicle;
-  return { vehicle, maintenances, apagados: tomb };
+  // carros: por gid, vence o mais recente; carro excluído viaja como lápide "veic:<gid>"
+  const cm = new Map();
+  carrosDe(L).forEach(v => cm.set(v.gid, v));
+  carrosDe(R).forEach(v => { const l = cm.get(v.gid); if (!l || (v.atualizadoEm || '') > (l.atualizadoEm || '')) cm.set(v.gid, v); });
+  const vehicles = [...cm.values()].filter(v => { const t = tomb['veic:' + v.gid]; return !(t && t >= (v.atualizadoEm || '')); })
+    .sort((a, b) => (a.gid < b.gid ? -1 : 1));
+  return { vehicles, vehicle: vehicles.find(v => v.gid === GID_PRIMEIRO) || vehicles[0] || null, maintenances, apagados: tomb };
 }
 /* Aplica o estado mesclado no IndexedDB (uma transação). Devolve true se algo mudou. */
 async function aplicarLocal(M) {
-  const atual = await estadoLocal(), porGid = new Map();
+  const porGid = new Map(), veicLocais = await getVehicles();
   (await getMaintenances()).forEach(m => porGid.set(m.gid, m));
   const t = db.transaction(['vehicle', 'maintenances'], 'readwrite'), fim = fimTx(t);
   const sv = t.objectStore('vehicle'), sm = t.objectStore('maintenances');
   let mudou = false;
-  if (M.vehicle && JSON.stringify(M.vehicle) !== JSON.stringify(atual.vehicle)) { sv.put({ ...M.vehicle, id: 1 }); mudou = true; }
+  // carros: mantém o id local de cada um; carro novo ganha o próximo id; o que sumiu (lápide) sai
+  const vl = new Map(veicLocais.map(v => [gidVeic(v), v]));
+  // id 1 é reservado ao carro "v1"; os outros começam do 2 (senão, num aparelho vazio, dois carros
+  // vindos da nuvem ganhariam o mesmo id e um apagaria o outro)
+  let prox = Math.max(1, ...veicLocais.map(v => v.id || 0)) + 1;
+  const ficamV = new Set();
+  carrosDe(M).forEach(v => {
+    ficamV.add(v.gid);
+    const l = vl.get(v.gid);
+    if (!l) { sv.put({ ...v, id: v.gid === GID_PRIMEIRO && !veicLocais.some(x => x.id === 1) ? 1 : prox++ }); mudou = true; }
+    else if (JSON.stringify(semIdLocal(l)) !== JSON.stringify(v)) { sv.put({ ...v, id: l.id }); mudou = true; }
+  });
+  veicLocais.forEach(v => { if (!ficamV.has(gidVeic(v))) { sv.delete(v.id); mudou = true; } });
   const ficam = new Set();
   M.maintenances.forEach(m => {
     ficam.add(m.gid);
@@ -1529,7 +1657,7 @@ async function conferirTrocaDeConta(u) {
      sem isto o app ofereceria "Substituir" e apagaria o veículo deste aparelho. */
   if ((SYNC.projeto || 'auto-vigia') !== PROJETO && mesmoEmail(SYNC.email, u.email)) return true;
   const L = await estadoLocal();
-  if (!L.vehicle && !L.maintenances.length) return true;
+  if (!L.vehicles.length && !L.maintenances.length) return true;
   const ok = await confirmar('Os dados deste aparelho são da conta ' + (SYNC.email || 'anterior') + '.\n\nEntrar como ' + (u.email || 'outra conta') +
     ' substitui os dados deste aparelho pelos dessa conta (os da conta anterior continuam na nuvem dela).', { sim: 'Substituir', perigo: true });
   if (!ok) return false;

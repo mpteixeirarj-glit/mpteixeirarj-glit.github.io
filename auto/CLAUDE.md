@@ -28,6 +28,8 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
 - Dados no IndexedDB `AutoVigiaDB`; nuvem opcional no projeto ÚNICO `familia-vigia` desde a v1.4.0
   (`nuvem.js` usa `../firebase/nuvem-base.js`: login compartilhado com o HUB). `nuvem-antiga.js` (projeto
   `auto-vigia`) só é lido UMA vez, na migração (`trazerDaNuvemAntiga`); não grava mais lá.
+- Vários carros desde a v1.7.0 (ver README → "Vários carros"): telas usam `manutDoCarro()`, nunca
+  `getMaintenances()` (que traz os de todos os carros). Carro antigo = gid "v1" fixo.
 - Mesmo e-mail com outro uid após a mudança de projeto NÃO é troca de conta (`conferirTrocaDeConta`):
   nunca apagar os dados do aparelho nesse caso.
 - Visual igual ao Vigia Energy (olho piscando + "VIGIA AUTO" no topo). Ícone: carrinho vermelho genérico em pixel (v1.6.1; arte enviada pelo dono).

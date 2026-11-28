@@ -1,8 +1,16 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.6.1';
+self.AV_VERSAO = '1.7.0';
 self.AV_NOVIDADES = [
+  { v: '1.7.0', data: '28/11/2026', itens: [
+    'Vários carros: cadastre quantos quiser no botão "+ Carro"',
+    'Troca rápida: a barra de carros no topo do Início, Histórico, Lembretes e Veículo; um toque muda tudo (imagens, km, histórico, lembretes e PDF)',
+    'Os outros carros mostram ⚠ quando têm lembrete vencido',
+    'Excluir um carro (em Veículo) apaga só as manutenções dele',
+    'Backup e nuvem guardam todos os carros; suas manutenções atuais ficam no carro que você já tinha',
+    'Carro de modelo sem imagens próprias usa o carrinho vermelho em pixel'
+  ] },
   { v: '1.6.1', data: '28/11/2026', itens: [
     'Novo ícone: carrinho vermelho em pixel, numa rua à noite'
   ] },

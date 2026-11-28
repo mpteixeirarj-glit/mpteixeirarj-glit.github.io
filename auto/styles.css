@@ -220,3 +220,14 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 .fab-fixo { padding: 10px; border: 2px dashed var(--borda); color: var(--dim); font-size: 14px; }
 .modal-campos { margin-bottom: 12px; }
 .modal-campos label { margin-top: 6px; }
+
+/* v1.7.0 — vários carros: barra de troca rápida */
+.garagem { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }   /* quebra a linha: todos os carros sempre à vista */
+.garagem::-webkit-scrollbar { display: none; }
+.garagem .carro { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; background: var(--card); color: var(--dim);
+  border: 2px solid var(--borda); padding: 8px 10px; font-family: var(--pixel); font-size: 8px; line-height: 1.4; text-transform: uppercase; cursor: pointer; }
+.garagem .carro .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.garagem .carro.on { color: var(--bg); background: var(--ciano); border-color: var(--ciano); }
+.garagem .carro.novo { color: var(--amarelo); border-style: dashed; }
+.garagem .carro .venc { color: var(--vermelho); font-family: var(--mono); font-size: 11px; }
+.garagem .carro:active { transform: translate(2px, 2px); }

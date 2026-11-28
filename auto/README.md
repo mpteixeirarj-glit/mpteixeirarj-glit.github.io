@@ -1,6 +1,6 @@
 # Vigia Auto 🚗 (antigo Auto-Vigia)
 
-Versão atual: **1.6.1** (exibida no app: topo e Mais → Sobre e versões).
+Versão atual: **1.7.0** (exibida no app: topo e Mais → Sobre e versões).
 
 PWA offline-first de controle de manutenção veicular. HTML/CSS/JS puro, sem frameworks.
 Login opcional com Google e sincronização na nuvem (Firebase, projeto `auto-vigia`) desde a v1.1.
@@ -95,3 +95,13 @@ O modelo vem da marca/modelo cadastrados ou da escolha em Veículo → Imagens d
 Alerta do óleo: ao salvar uma troca com viscosidade/tipo diferente do padrão do carro, o app pergunta
 se vira o novo padrão (`vehicle.specs`). Se não, o registro guarda `alertaFabricante` (mostrado no
 histórico e na tela inicial, se for a troca mais recente).
+
+## Vários carros (v1.7.0)
+
+- IndexedDB `vehicle`: um registro por carro (id local), cada um com `gid`. O carro que já existia (id 1)
+  é sempre `gid: "v1"` — fixo, para dois aparelhos não criarem duplicatas ao atualizar.
+- Manutenção tem `veiculoId` (gid do carro). Sem `veiculoId` (registros antigos) = carro `"v1"`.
+- Carro aberto: `localStorage['av_veiculo_ativo']` (por aparelho). `getVehicle()` devolve o aberto;
+  `getVehicles()` todos; `manutDoCarro()` as do aberto; `getMaintenances()` TODAS (nuvem e backup).
+- Nuvem/backup: `vehicles` (todos) + `vehicle` (o "v1", para versões antigas continuarem lendo).
+  Mescla por gid (vence o mais recente); carro excluído vira lápide `apagados["veic:<gid>"]`.

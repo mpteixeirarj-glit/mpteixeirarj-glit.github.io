@@ -5,7 +5,7 @@
  *
  * IMPORTANTE: o Vigia Energy e o Vigia Financeiro vivem na MESMA origem
  * (mpteixeirarj-glit.github.io). Só mexemos em caches com prefixo "av-". */
-var VERSAO = 'av-1.6.1';
+var VERSAO = 'av-1.7.0';
 var ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'version.js', 'manifest.json', 'nuvem.js',
   '../firebase/config.js', '../firebase/nuvem-base.js',
@@ -14,7 +14,7 @@ var ARQUIVOS = [
   'img/gv-34.webp', 'img/gv-frontal.webp', 'img/gv-lateral.webp', 'img/gv-motor.webp',
   'img/gv-traseira-estepe.webp', 'img/gv-traseira-pixel.webp', 'img/gv-cockpit.webp',
   'img/p408-lateral.webp', 'img/p408-34.webp', 'img/p408-motor.webp', 'img/p408-traseira.webp',
-  'img/p408-roda.webp', 'img/p408-cockpit.webp'
+  'img/p408-roda.webp', 'img/p408-cockpit.webp', 'img/generico.webp'
 ];
 
 function precache(c) {
