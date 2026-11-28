@@ -760,6 +760,7 @@ async function renderKm(main) {
 // ========== Histórico ==========
 async function renderHistorico(main) {
   const list = await manutDoCarro();
+  const variosCarros = (await getVehicles()).length > 1;
   await barraCarros(main, 'historico');
 
   const catSel = el('select', { 'aria-label': 'Categoria' }, [el('option', { value: '', text: 'Todas as categorias' })]);
@@ -780,7 +781,7 @@ async function renderHistorico(main) {
       (!visc || m.oil?.viscosidade === visc) &&
       (!q || [m.categoria, m.item, m.oficina, m.observacoes, m.oil?.marca, m.oil?.viscosidade, m.oil?.tipo]
         .some(t => String(t || '').toLowerCase().includes(q))));
-    renderLista(listDiv, f, list.length);
+    renderLista(listDiv, f, list.length, variosCarros);
   };
   catSel.addEventListener('change', aplicar);
   viscSel.addEventListener('change', aplicar);
@@ -791,7 +792,7 @@ async function renderHistorico(main) {
   main.appendChild(el('button', { type: 'button', className: 'btn full', text: '📄 Exportar PDF', onclick: exportPDF }));
 }
 
-function renderLista(container, list, total) {
+function renderLista(container, list, total, variosCarros = false) {
   container.replaceChildren();
   if (!list.length) {
     container.appendChild(el('div', { className: 'card' }, [el('div', { className: 'vazio', text: total ? 'Nenhum registro com esses filtros.' : 'Nenhum registro ainda.' })]));
@@ -818,6 +819,7 @@ function renderLista(container, list, total) {
     if (m.observacoes) item.appendChild(el('div', { className: 'obs', text: m.observacoes }));
     item.appendChild(el('div', { className: 'acoes' }, [
       el('button', { type: 'button', className: 'btn mini', text: 'Editar', onclick: () => showScreen('form', { id: m.id }) }),
+      variosCarros ? el('button', { type: 'button', className: 'btn mini', text: 'Mover', onclick: () => moverManutencao(m) }) : null,
       el('button', { type: 'button', className: 'btn mini perigo', text: 'Excluir', onclick: () => confirmDelete(m) })
     ]));
     card.appendChild(item);
@@ -828,6 +830,44 @@ function renderLista(container, list, total) {
     el('span', {}, ['Total: ', el('span', { className: 'num', text: fmtMoeda(soma) })])
   ]));
   container.appendChild(card);
+}
+
+/* ── Mover manutenção para outro carro (v1.8.0) ── */
+/* Lista de carros no modal do app. Resolve o carro escolhido ou null. */
+function escolherCarro(msg, carros) {
+  return new Promise(resolve => {
+    const m = $('modal'), box = m.querySelector('.modal-box'), bSim = $('modal-sim'), bNao = $('modal-nao');
+    $('modal-msg').textContent = msg;
+    const lista = el('div', { className: 'modal-carros' });
+    const fechar = r => { m.hidden = true; lista.remove(); bSim.hidden = false; bNao.onclick = null; resolve(r); };
+    carros.forEach(v => lista.appendChild(el('button', { type: 'button', className: 'btn full', text: '🚗 ' + nomeVeiculo(v), onclick: () => fechar(v) })));
+    box.insertBefore(lista, box.querySelector('.modal-acoes'));
+    bSim.hidden = true; bNao.textContent = 'Cancelar'; bNao.onclick = () => fechar(null);
+    m.hidden = false;
+  });
+}
+async function moverManutencao(m, destinoFixo) {
+  const origemGid = veicDaManut(m);
+  const carros = (await getVehicles()).filter(v => gidVeic(v) !== origemGid);
+  if (!carros.length) return;
+  const dest = destinoFixo || await escolherCarro(`Mover "${nomeManut(m)}" (${formatDate(m.data)} • ${fmtKm(m.quilometragem)}) para qual carro?`, carros);
+  if (!dest) return;
+  const atual = await getMaintenance(m.id);
+  if (!atual) return;
+  const origem = (await getVehicles()).find(v => gidVeic(v) === origemGid);
+  atual.veiculoId = gidVeic(dest);
+  // o alerta de óleo é refeito com a recomendação do carro de destino
+  const dif = atual.oil ? divergenciasOleo(dest, atual.oil) : [];
+  if (dif.length) atual.alertaFabricante = dif; else delete atual.alertaFabricante;
+  await saveMaintenance(atual);
+  if (!destinoFixo && atual.quilometragem && atual.quilometragem > (dest.quilometragemAtual || 0) &&
+      await confirmar(`A km desta manutenção (${fmtKm(atual.quilometragem)}) é maior que a km atual do ${nomeVeiculo(dest)} (${fmtKm(dest.quilometragemAtual)}).\n\nAtualizar a km do ${nomeVeiculo(dest)}?`, { sim: 'Atualizar km', nao: 'Manter' })) {
+    dest.quilometragemAtual = atual.quilometragem; await saveVehicle(dest);
+  }
+  showScreen(telaAtual === 'form' ? 'historico' : telaAtual);
+  if (destinoFixo) { toast('Movida de volta para ' + nomeVeiculo(dest) + '.'); return; }
+  toast(`Movida para ${nomeVeiculo(dest)}.`, '', { rotulo: 'Desfazer', fn: () => { $('toast').hidden = true; if (origem) moverManutencao(atual, origem); } });
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 8000);
 }
 
 async function confirmDelete(m) {

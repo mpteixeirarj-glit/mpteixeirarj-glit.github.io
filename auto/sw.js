@@ -5,7 +5,7 @@
  *
  * IMPORTANTE: o Vigia Energy e o Vigia Financeiro vivem na MESMA origem
  * (mpteixeirarj-glit.github.io). Só mexemos em caches com prefixo "av-". */
-var VERSAO = 'av-1.7.0';
+var VERSAO = 'av-1.8.0';
 var ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'version.js', 'manifest.json', 'nuvem.js',
   '../firebase/config.js', '../firebase/nuvem-base.js',

@@ -1,8 +1,12 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.7.0';
+self.AV_VERSAO = '1.8.0';
 self.AV_NOVIDADES = [
+  { v: '1.8.0', data: '28/11/2026', itens: [
+    'Mover manutenção para outro carro: botão "Mover" no Histórico (quando há mais de um carro), com "Desfazer"',
+    'Ao mover, o app oferece atualizar a km do carro de destino e refaz o alerta de óleo com a recomendação dele'
+  ] },
   { v: '1.7.0', data: '28/11/2026', itens: [
     'Vários carros: cadastre quantos quiser no botão "+ Carro"',
     'Troca rápida: a barra de carros no topo do Início, Histórico, Lembretes e Veículo; um toque muda tudo (imagens, km, histórico, lembretes e PDF)',

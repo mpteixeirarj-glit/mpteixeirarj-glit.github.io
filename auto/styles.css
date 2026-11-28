@@ -231,3 +231,7 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 .garagem .carro.novo { color: var(--amarelo); border-style: dashed; }
 .garagem .carro .venc { color: var(--vermelho); font-family: var(--mono); font-size: 11px; }
 .garagem .carro:active { transform: translate(2px, 2px); }
+
+/* v1.8.0 — mover manutenção: lista de carros no modal */
+.modal-carros { display: grid; gap: 8px; margin-bottom: 12px; }
+.modal-carros .btn { text-align: left; }
