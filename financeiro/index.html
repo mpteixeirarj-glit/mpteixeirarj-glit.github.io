@@ -2,6 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<script>/* transição entre páginas interrompida por redirecionamento: aviso interno do navegador, sem efeito */addEventListener("unhandledrejection",function(e){if(/Transition was (aborted|skipped)|ViewTransition/.test(String(e.reason&&(e.reason.message||e.reason))))e.preventDefault()})</script>
+<script>/* Login único já aberto nesta janela: entra direto no painel (que se preenche em seguida), sem mostrar a
+   tela de login por um instante. Se algo exigir login, o próprio app mostra a tela (estilo inline). */
+try{ if(Object.keys(sessionStorage).some(function(k){ return k.indexOf('firebase:authUser:')===0 && /:familia-vigia$/.test(k); }))
+  document.documentElement.classList.add('fin-sessao'); }catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="theme-color" content="#0b0d14">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1121,6 +1126,7 @@ body::before{display:none;}
 .ob-next{font-family:var(--pixel);font-size:.55rem;text-transform:uppercase;background:var(--ciano);color:var(--bg);border:2px solid var(--ciano);
   padding:13px 18px;box-shadow:4px 4px 0 #05060a;}
 .ob-next:active,.ob-skip:active{transform:translate(2px,2px);box-shadow:none;}
+html.fin-sessao #login{display:none;}
 </style>
 <script type="module">
 /* Login e banco ÚNICOS da Família Vigia (projeto "familia-vigia"), desde a v32.0 — o mesmo login do
@@ -6425,13 +6431,16 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='35.0';
+var VERSAO='35.1';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'35.1', data:'28/11/2026', itens:[
+    'Vindo do HUB, abre direto no painel: sem a tela de login antiga aparecendo por um instante'
+  ]},
   {v:'35.0', data:'28/11/2026', itens:[
     'Porta de entrada única: sem login, o Financeiro leva para o login do HUB e volta sozinho depois de entrar',
     'Sair, ou a saída automática após 15 minutos, também leva ao login do HUB',
@@ -7052,6 +7061,7 @@ function entrarOffline(){
 }
 setTimeout(function(){
   if(authResolvido) return;
+  document.getElementById('login').style.display='flex';   // com a entrada direta, a tela estava escondida: mostra a saída offline
   var carregando=document.getElementById('loginCarregando');
   var ultimoUid=localStorage.getItem(ULTIMO_UID_KEY);
   if(ultimoUid && localStorage.getItem(chaveLocal(ultimoUid))){

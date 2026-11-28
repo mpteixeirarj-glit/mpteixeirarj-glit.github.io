@@ -1,6 +1,6 @@
 # Vigia — HUB central
 
-Versão atual: **1.8.0** (HUB → Novidades e versões).
+Versão atual: **1.8.1** (HUB → Novidades e versões).
 
 Página de apresentação (`/`) e HUB (`/hub/`) da família Vigia: **Vigia Energy**, **Vigia Financeiro**
 e **Vigia Auto**. Instalado no celular vira um app só, "Vigia", que abre direto no HUB.
