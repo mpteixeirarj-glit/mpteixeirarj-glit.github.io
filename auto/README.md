@@ -1,6 +1,6 @@
 # Vigia Auto 🚗 (antigo Auto-Vigia)
 
-Versão atual: **1.4.0** (exibida no app: topo e Mais → Sobre e versões).
+Versão atual: **1.5.0** (exibida no app: topo e Mais → Sobre e versões).
 
 PWA offline-first de controle de manutenção veicular. HTML/CSS/JS puro, sem frameworks.
 Login opcional com Google e sincronização na nuvem (Firebase, projeto `auto-vigia`) desde a v1.1.
@@ -76,3 +76,19 @@ maintenances: { id (auto), gid (id global p/ nuvem), categoria, item, data, quil
 
 Backup: arquivo JSON `{ app, version: 2, appVersion, exportedAt, vehicle, maintenances }`.
 Backups da versão antiga (`version: "1.0"`) também são aceitos.
+
+## Modelos, imagens e recomendação do fabricante (v1.5.0)
+
+`MODELOS` em `app.js`: para cada modelo, as ilustrações (`img/`) e a recomendação do fabricante.
+O modelo vem da marca/modelo cadastrados ou da escolha em Veículo → Imagens do app.
+
+- **Suzuki Grand Vitara** (`img/gv-*`): recomendação preenchida.
+- **Peugeot 408** (`img/p408-*`): imagens prontas; **recomendação do fabricante VAZIA** até ser
+  conferida no manual do proprietário (o 408 teve 2.0 16V Flex e 1.6 THP, com óleos diferentes).
+  Só preencha com o manual: esses valores disparam o alerta de "diferente do recomendado".
+- Modelo novo: acrescente uma entrada em `MODELOS` (imagens recortadas com fundo transparente,
+  720 px de largura, `.webp`) e inclua as imagens em `ARQUIVOS` no `sw.js`.
+
+Alerta do óleo: ao salvar uma troca com viscosidade/tipo diferente do padrão do carro, o app pergunta
+se vira o novo padrão (`vehicle.specs`). Se não, o registro guarda `alertaFabricante` (mostrado no
+histórico e na tela inicial, se for a troca mais recente).

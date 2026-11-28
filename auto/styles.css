@@ -207,3 +207,13 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 @media (prefers-reduced-motion: reduce) { .olho .palpebra { animation: none; } }
 .hl1 { display: flex; align-items: center; gap: 10px; }
 .hl1 h1 b { color: var(--amarelo); font-weight: 400; }
+
+/* v1.5.0 — modelos, cockpit e alertas do fabricante */
+.arte.cena { width: 100%; max-height: none; border: 2px solid var(--borda); }
+.alerta-card { border-color: var(--amarelo); }
+.alerta-card h3 { color: var(--amarelo); margin-top: 0; }
+.alerta-card p { font-size: 14px; margin-bottom: 10px; }
+.alerta-txt { color: var(--amarelo); }
+.aviso-fab { font-size: 13px; color: var(--amarelo); border-left: 2px solid var(--amarelo); padding-left: 8px; margin: 8px 0; }
+.fab-dif { font-size: 12px; color: var(--dim); margin-top: 4px; }
+.fab-dif .link { background: none; border: 0; color: var(--ciano); text-decoration: underline; cursor: pointer; font-size: 12px; padding: 0; }

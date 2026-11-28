@@ -1,8 +1,15 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.4.0';
+self.AV_VERSAO = '1.5.0';
 self.AV_NOVIDADES = [
+  { v: '1.5.0', data: '28/11/2026', itens: [
+    'Imagens do seu carro: o app escolhe pelo modelo cadastrado (Suzuki Grand Vitara ou Peugeot 408), ou você escolhe em Veículo → Imagens do app',
+    'Nova categoria "Interior e ar-condicionado", com a imagem de dentro do carro (filtro de cabine também mostra o painel)',
+    'Óleo diferente do recomendado: o app pergunta se quer tornar o novo óleo o padrão do carro; se não, mantém a recomendação e deixa um alerta',
+    'Especificações vêm da recomendação do fabricante de cada modelo, com "usar este" quando você mudou algo',
+    'Correção: carros de outros modelos não recebem mais as especificações do Suzuki; quem recebeu vê um aviso para limpar'
+  ] },
   { v: '1.4.0', data: '27/11/2026', itens: [
     'Login único da Família Vigia: entrar aqui ou no HUB vale para os dois',
     'Nuvem nova, compartilhada pelos três Vigias; seus dados vêm junto (do aparelho e da nuvem antiga)',

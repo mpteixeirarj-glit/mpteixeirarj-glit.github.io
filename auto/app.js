@@ -26,6 +26,7 @@ const CATEGORIES = [
   'Sistema de arrefecimento',
   'Correias',
   'Suspensão',
+  'Interior e ar-condicionado',
   'Revisão geral',
   'Outros'
 ];
@@ -35,74 +36,165 @@ const ITEM_EXEMPLOS = {
   'Pneus': 'Ex.: rodízio, troca dianteiros',
   'Correias': 'Ex.: correia do alternador',
   'Suspensão': 'Ex.: amortecedores dianteiros',
+  'Interior e ar-condicionado': 'Ex.: filtro de cabine, higienização do ar, painel',
   'Outros': 'Ex.: palhetas, alinhamento'
 };
 
 const VISCOSITIES = ['0W-20', '5W-30', '10W-30', '10W-40', '15W-40', 'Outro'];
 const OIL_TYPES = ['Sintético', 'Semissintético', 'Mineral', 'Outro / não informado'];
 
-const IMG = {
-  lateral: 'img/gv-lateral.webp',
-  tresQuartos: 'img/gv-34.webp',
-  frontal: 'img/gv-frontal.webp',
-  motor: 'img/gv-motor.webp',
-  estepe: 'img/gv-traseira-estepe.webp',
-  traseira: 'img/gv-traseira-pixel.webp'
+/* ========== Modelos: imagens e recomendação do fabricante (v1.5.0) ==========
+ * Cada modelo tem as próprias ilustrações e, quando confirmada, a recomendação do fabricante.
+ * O carro escolhe o modelo pela marca/modelo cadastrados (ou pela escolha em Veículo → Imagens).
+ * IMPORTANTE: só cadastre em `fabricante` o que vier do manual do proprietário. Esses valores
+ * disparam o alerta "diferente do recomendado" — um valor errado acusaria o óleo certo. */
+const MODELOS = {
+  'suzuki-grand-vitara': {
+    nome: 'Suzuki Grand Vitara',
+    casa: t => /vitara/.test(t),
+    img: {
+      lateral: 'img/gv-lateral.webp', tresQuartos: 'img/gv-34.webp', frontal: 'img/gv-frontal.webp',
+      motor: 'img/gv-motor.webp', estepe: 'img/gv-traseira-estepe.webp', traseira: 'img/gv-traseira-pixel.webp',
+      cockpit: 'img/gv-cockpit.webp'
+    },
+    // categoria → ilustração
+    mapa: { freio: 'traseira', pneus: 'estepe', suspensao: 'lateral', frente: 'frontal' },
+    fabricante: {
+      'oil.viscosidade': '10W-40', 'oil.tipo': 'Semissintético', 'oil.api': 'SN', 'oil.volume': '4,2 litros',
+      'oil.intervalo': '7.000 a 10.000 km',
+      'transmission.especificacao': 'ATF padrão JWS 3309 (ex.: Mobil ATF 3309)', 'transmission.volume': '4,5 litros',
+      'tires.medida': '225/65 R17', 'fuel.tipo': 'Gasolina', 'fuel.volume': '66 litros',
+      'brake.especificacao': 'DOT 4', 'brake.volume': '1 litro', 'brake.intervalo': '20.000 km ou 24 meses',
+      'pads.dianteiras': 'Fras-le PD/1077 (equiv. Cobreq N-1399)', 'pads.traseiras': 'Fras-le PD/585 (equiv. SYL 3178)',
+      'filters.oleo': 'Mann W 68/80 (equiv. Tecfil PSL134)', 'filters.ar': 'Tecfil ARL8824 (equiv. Mahle LX2612)',
+      'filters.cabine': 'Wega AKX1971', 'wipers.dianteiras': '19 polegadas, encaixe gancho',
+      'wipers.traseira': '12 polegadas, encaixe Quick-Clip'
+    }
+  },
+  'peugeot-408': {
+    nome: 'Peugeot 408',
+    casa: t => /\b408\b/.test(t),
+    img: {
+      lateral: 'img/p408-lateral.webp', tresQuartos: 'img/p408-34.webp', frontal: 'img/p408-motor.webp',
+      motor: 'img/p408-motor.webp', traseira: 'img/p408-traseira.webp', roda: 'img/p408-roda.webp',
+      cockpit: 'img/p408-cockpit.webp'
+    },
+    mapa: { freio: 'roda', pneus: 'lateral', suspensao: 'roda', frente: 'motor' },
+    // Vazio de propósito: o 408 teve motor 2.0 16V Flex e 1.6 THP, com óleos e volumes diferentes, e não
+    // há fonte oficial aberta confiável. Preencher só com o manual do proprietário (ver README).
+    fabricante: {},
+    avisoFabricante: 'A recomendação do fabricante do Peugeot 408 ainda não está no app: preencha as especificações com o manual do proprietário (o 408 teve motor 2.0 Flex e 1.6 THP, com óleos diferentes).'
+  }
 };
-const IMAGE_MAP = {
-  'Troca de óleo do motor': IMG.motor,
-  'Troca de óleo da transmissão/câmbio': IMG.motor,
-  'Filtros': IMG.frontal,
-  'Pastilhas de freio': IMG.traseira,
-  'Discos de freio': IMG.traseira,
-  'Fluido de freio': IMG.traseira,
-  'Pneus': IMG.estepe,
-  'Bateria': IMG.motor,
-  'Sistema de arrefecimento': IMG.frontal,
-  'Correias': IMG.motor,
-  'Suspensão': IMG.lateral
-};
+const MODELO_PADRAO_TEXTO = 'Sem imagens';
 
-// Especificações técnicas: [caminho, rótulo, valor padrão]
+/* Modelo do carro: escolha manual (Veículo → Imagens do app) ou detectado pela marca/modelo. */
+function modeloId(v) {
+  if (!v) return null;
+  if (v.imagens && v.imagens !== 'auto') return MODELOS[v.imagens] ? v.imagens : null;
+  const t = [v.marca, v.modelo].filter(Boolean).join(' ').toLowerCase();
+  return Object.keys(MODELOS).find(id => MODELOS[id].casa(t)) || null;
+}
+function modeloDe(v) { const id = modeloId(v); return id ? MODELOS[id] : null; }
+function imgDe(v, chave) {
+  const md = modeloDe(v);
+  if (!md) return '';
+  return md.img[chave] || md.img.tresQuartos || '';
+}
+/* Ilustração de cada tipo de manutenção. Cockpit para o que é feito dentro do carro. */
+function imgCategoria(v, cat, item) {
+  const md = modeloDe(v);
+  if (!md || !cat) return '';
+  const it = String(item || '').toLowerCase();
+  let chave = 'tresQuartos';
+  if (cat === 'Interior e ar-condicionado' || /cabine|ar[- ]condicionado|painel|banco/.test(it)) chave = 'cockpit';
+  else if (/óleo|Bateria|Correias/.test(cat)) chave = 'motor';
+  else if (/freio/i.test(cat)) chave = md.mapa.freio;
+  else if (cat === 'Pneus') chave = md.mapa.pneus;
+  else if (cat === 'Suspensão') chave = md.mapa.suspensao;
+  else if (cat === 'Filtros' || cat === 'Sistema de arrefecimento') chave = md.mapa.frente;
+  return md.img[chave] || md.img.tresQuartos;
+}
+function valorFabricante(v, caminho) { const md = modeloDe(v); return (md && md.fabricante[caminho]) || ''; }
+
+// Especificações técnicas: [caminho, rótulo]. O valor inicial vem da recomendação do fabricante do modelo.
 const SPEC_FIELDS = [
-  ['oil.viscosidade', 'Óleo motor — viscosidade', '10W-40'],
-  ['oil.tipo', 'Óleo motor — tipo', 'Semissintético'],
-  ['oil.api', 'Óleo motor — API', 'SN'],
-  ['oil.volume', 'Óleo motor — volume', '4,2 litros'],
-  ['oil.intervalo', 'Óleo motor — intervalo', '7.000 a 10.000 km'],
-  ['transmission.especificacao', 'Câmbio — especificação', 'ATF padrão JWS 3309 (ex.: Mobil ATF 3309)'],
-  ['transmission.volume', 'Câmbio — volume (troca parcial)', '4,5 litros'],
-  ['tires.medida', 'Pneus — medida', '225/65 R17'],
-  ['tires.pressao', 'Pneus — pressão', ''],
-  ['fuel.tipo', 'Combustível — tipo', 'Gasolina'],
-  ['fuel.volume', 'Combustível — tanque', '66 litros'],
-  ['brake.especificacao', 'Fluido de freio — especificação', 'DOT 4'],
-  ['brake.volume', 'Fluido de freio — volume', '1 litro'],
-  ['brake.intervalo', 'Fluido de freio — intervalo', '20.000 km ou 24 meses'],
-  ['pads.dianteiras', 'Pastilhas dianteiras', 'Fras-le PD/1077 (equiv. Cobreq N-1399)'],
-  ['pads.traseiras', 'Pastilhas traseiras', 'Fras-le PD/585 (equiv. SYL 3178)'],
-  ['cooling.aditivo', 'Arrefecimento — aditivo', ''],
-  ['cooling.intervalo', 'Arrefecimento — intervalo', ''],
-  ['battery.especificacao', 'Bateria — especificação', ''],
-  ['filters.oleo', 'Filtro de óleo', 'Mann W 68/80 (equiv. Tecfil PSL134)'],
-  ['filters.ar', 'Filtro de ar', 'Tecfil ARL8824 (equiv. Mahle LX2612)'],
-  ['filters.cabine', 'Filtro de cabine', 'Wega AKX1971'],
-  ['wipers.dianteiras', 'Palhetas dianteiras', '19 polegadas, encaixe gancho'],
-  ['wipers.traseira', 'Palheta traseira', '12 polegadas, encaixe Quick-Clip']
+  ['oil.viscosidade', 'Óleo motor — viscosidade'],
+  ['oil.tipo', 'Óleo motor — tipo'],
+  ['oil.api', 'Óleo motor — API'],
+  ['oil.volume', 'Óleo motor — volume'],
+  ['oil.intervalo', 'Óleo motor — intervalo'],
+  ['transmission.especificacao', 'Câmbio — especificação'],
+  ['transmission.volume', 'Câmbio — volume (troca parcial)'],
+  ['tires.medida', 'Pneus — medida'],
+  ['tires.pressao', 'Pneus — pressão'],
+  ['fuel.tipo', 'Combustível — tipo'],
+  ['fuel.volume', 'Combustível — tanque'],
+  ['brake.especificacao', 'Fluido de freio — especificação'],
+  ['brake.volume', 'Fluido de freio — volume'],
+  ['brake.intervalo', 'Fluido de freio — intervalo'],
+  ['pads.dianteiras', 'Pastilhas dianteiras'],
+  ['pads.traseiras', 'Pastilhas traseiras'],
+  ['cooling.aditivo', 'Arrefecimento — aditivo'],
+  ['cooling.intervalo', 'Arrefecimento — intervalo'],
+  ['battery.especificacao', 'Bateria — especificação'],
+  ['filters.oleo', 'Filtro de óleo'],
+  ['filters.ar', 'Filtro de ar'],
+  ['filters.cabine', 'Filtro de cabine'],
+  ['wipers.dianteiras', 'Palhetas dianteiras'],
+  ['wipers.traseira', 'Palheta traseira']
 ];
 
-function specDe(specs, caminho) {
+/* Valor em uso no carro: o que a pessoa salvou; se nunca salvou, a recomendação do fabricante. */
+function specDe(v, caminho) {
+  v = v || {};
   const [g, k] = caminho.split('.');
-  const v = specs && specs[g] && specs[g][k];
-  if (v !== undefined && v !== null) return String(v);
-  // spec nunca salva → valor padrão
-  const def = SPEC_FIELDS.find(f => f[0] === caminho);
-  return def ? def[2] : '';
+  const val = v.specs && v.specs[g] && v.specs[g][k];
+  if (val !== undefined && val !== null) return String(val);
+  return valorFabricante(v, caminho);
 }
 
+/* Até a v1.4 o formulário do veículo vinha preenchido com os dados do Suzuki Grand Vitara para
+   QUALQUER carro. Detecta carro de outro modelo que herdou esses valores. */
+function camposHerdadosDoSuzuki(v) {
+  if (!v || !v.specs || modeloId(v) === 'suzuki-grand-vitara') return [];
+  const gv = MODELOS['suzuki-grand-vitara'].fabricante;
+  const iguais = Object.keys(gv).filter(c => { const [g, k] = c.split('.'); return v.specs[g] && v.specs[g][k] === gv[c]; });
+  return iguais.length >= 5 ? iguais : [];
+}
+async function corrigirHerancaSuzuki(v) {
+  camposHerdadosDoSuzuki(v).forEach(c => { const [g, k] = c.split('.'); v.specs[g][k] = valorFabricante(v, c); });
+  await saveVehicle(v);
+}
+function avisoHeranca(v, depois) {
+  const campos = camposHerdadosDoSuzuki(v);
+  if (!campos.length) return null;
+  return el('div', { className: 'card alerta-card' }, [
+    el('h3', { text: '⚠ Especificações de outro carro' }),
+    el('p', { text: `As especificações técnicas do seu ${nomeVeiculo(v)} são as do Suzuki Grand Vitara (${campos.length} itens, como óleo ${MODELOS['suzuki-grand-vitara'].fabricante['oil.viscosidade']} e pneus ${MODELOS['suzuki-grand-vitara'].fabricante['tires.medida']}). Isso veio de um erro das versões antigas do app.` }),
+    el('button', { type: 'button', className: 'btn amarelo full', text: 'Limpar as do Suzuki', onclick: async () => {
+      await corrigirHerancaSuzuki(v); toast('Especificações do Suzuki removidas. Preencha com o manual do seu carro.'); depois();
+    } })
+  ]);
+}
+
+/* ── Óleo diferente do recomendado ── */
+function normVisc(x) { return String(x || '').toUpperCase().replace(/\s+/g, '').replace(/^SAE/, ''); }
+function divergenciasOleo(v, oil) {
+  if (!v || !oil) return [];
+  const out = [];
+  const pv = specDe(v, 'oil.viscosidade').trim(), pt = specDe(v, 'oil.tipo').trim();
+  if (oil.viscosidade && pv && !normVisc(pv).includes(normVisc(oil.viscosidade)))
+    out.push({ campo: 'oil.viscosidade', rotulo: 'viscosidade', usado: oil.viscosidade, padrao: pv });
+  if (oil.tipo && pt && OIL_TYPES.slice(0, 3).includes(oil.tipo) && oil.tipo.toLowerCase() !== pt.toLowerCase())
+    out.push({ campo: 'oil.tipo', rotulo: 'tipo', usado: oil.tipo, padrao: pt });
+  return out;
+}
+function textoAlerta(a) { return a.map(d => `${d.rotulo} ${d.usado} (recomendado: ${d.padrao})`).join(' e '); }
+
 // Dicas exibidas no formulário, montadas a partir das especificações do veículo
-function dicaCategoria(cat, specs) {
-  const s = c => specDe(specs, c).trim();
+function dicaCategoria(cat, v) {
+  const s = c => specDe(v, c).trim();
   const juntar = partes => partes.filter(Boolean).join(' • ');
   switch (cat) {
     case 'Troca de óleo do motor':
@@ -130,6 +222,8 @@ function dicaCategoria(cat, specs) {
         || 'Cadastre o aditivo em Veículo → Especificações. Confira o nível com o motor frio.';
     case 'Bateria':
       return s('battery.especificacao');
+    case 'Interior e ar-condicionado':
+      return s('filters.cabine') && 'Filtro de cabine: ' + s('filters.cabine');
     default:
       return '';
   }
@@ -227,11 +321,12 @@ function toast(msg, tipo = '', acao) {
   if (!acao) toastTimer = setTimeout(() => { t.hidden = true; }, tipo === 'erro' ? 6000 : 3500);
 }
 
-function confirmar(msg, { sim = 'Confirmar', perigo = false } = {}) {
+function confirmar(msg, { sim = 'Confirmar', nao = 'Cancelar', perigo = false } = {}) {
   return new Promise(resolve => {
     const m = $('modal'), bSim = $('modal-sim'), bNao = $('modal-nao');
     $('modal-msg').textContent = msg;
     bSim.textContent = sim;
+    bNao.textContent = nao;
     bSim.className = 'btn ' + (perigo ? 'perigo' : 'amarelo');
     const fechar = r => {
       m.hidden = true; bSim.onclick = bNao.onclick = m.onclick = null;
@@ -449,7 +544,8 @@ async function renderInicio(main) {
   const [vehicle, list] = await Promise.all([getVehicle(), getMaintenances()]);
   const km = vehicle?.quilometragemAtual || 0;
 
-  main.appendChild(el('img', { src: IMG.lateral, className: 'arte home', alt: 'Ilustração do veículo', width: 720, height: 323 }));
+  const artHome = imgDe(vehicle, 'lateral');
+  if (artHome) main.appendChild(el('img', { src: artHome, className: 'arte home', alt: 'Ilustração do veículo' }));
   main.appendChild(el('div', { className: 'saudacao', text: getGreeting() }));
 
   if (!vehicle) {
@@ -465,6 +561,17 @@ async function renderInicio(main) {
 
   main.appendChild(el('div', { className: 'veic-nome', text: nomeVeiculo(vehicle) }));
   main.appendChild(el('div', { className: 'veic-km', text: 'Km atual: ' + fmtKm(km) }));
+  const her = avisoHeranca(vehicle, () => showScreen('inicio'));
+  if (her) main.appendChild(her);
+  // último óleo diferente do recomendado (a pessoa escolheu manter a recomendação)
+  const ultOleo = list.filter(m => m.categoria === 'Troca de óleo do motor').sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0))[0];
+  if (ultOleo && Array.isArray(ultOleo.alertaFabricante) && ultOleo.alertaFabricante.length) {
+    main.appendChild(el('div', { className: 'card alerta-card' }, [
+      el('h3', { text: '⚠ Óleo diferente do recomendado' }),
+      el('p', { text: `Na última troca (${formatDate(ultOleo.data)}) foi usado ${textoAlerta(ultOleo.alertaFabricante)}.` }),
+      el('button', { type: 'button', className: 'btn mini', text: 'Ver o registro', onclick: () => showScreen('form', { id: ultOleo.id }) })
+    ]));
+  }
 
   // Lembrete de backup
   const ult = lerUltimoBackup();
@@ -601,6 +708,9 @@ function renderLista(container, list, total) {
     if (m.oil && (m.oil.marca || m.oil.viscosidade)) {
       item.appendChild(el('div', { className: 'det', text: 'Óleo: ' + [m.oil.marca, m.oil.viscosidade, m.oil.tipo && `(${m.oil.tipo})`].filter(Boolean).join(' ') }));
     }
+    if (Array.isArray(m.alertaFabricante) && m.alertaFabricante.length) {
+      item.appendChild(el('div', { className: 'det alerta-txt', text: '⚠ Diferente do recomendado: ' + textoAlerta(m.alertaFabricante) }));
+    }
     if (m.proximaData || m.proximaQuilometragem) {
       item.appendChild(el('div', { className: 'det', text: `Próxima: ${fmtPrevista(m)}` }));
     }
@@ -631,8 +741,11 @@ async function renderVeiculo(main) {
   const v = (await getVehicle()) || {};
   const novo = !v.id;
   const card = el('div', { className: 'card' });
-  card.appendChild(el('img', { src: IMG.tresQuartos, className: 'arte secao', alt: '', width: 720, height: 428 }));
+  const art = imgDe(v, 'tresQuartos');
+  if (art) card.appendChild(el('img', { src: art, className: 'arte secao', alt: '' }));
   card.appendChild(el('h2', { text: novo ? '▶ Cadastrar veículo' : '▶ Meu veículo' }));
+  const her = avisoHeranca(v, () => showScreen('veiculo'));
+  if (her) main.appendChild(her);
 
   const form = el('form', { novalidate: true });
   const campos = {};
@@ -652,16 +765,47 @@ async function renderVeiculo(main) {
   mascaraKm(kmInp);
   campo('observacoes', 'Observações', { tag: 'textarea', value: v.observacoes || '' });
 
+  // Imagens do app: automático pelo modelo cadastrado, ou escolha manual
+  form.appendChild(el('label', { text: 'Imagens do app', for: 'v-imagens' }));
+  const imgSel = el('select', { id: 'v-imagens' });
+  const autoTxt = () => { const id = modeloId({ marca: campos.marca.value, modelo: campos.modelo.value });
+    return 'Automático (' + (id ? MODELOS[id].nome : 'modelo sem imagens') + ')'; };
+  const optAuto = el('option', { value: 'auto', text: autoTxt() });
+  imgSel.appendChild(optAuto);
+  Object.keys(MODELOS).forEach(id => imgSel.appendChild(el('option', { value: id, text: MODELOS[id].nome })));
+  imgSel.appendChild(el('option', { value: 'nenhuma', text: MODELO_PADRAO_TEXTO }));
+  imgSel.value = v.imagens || 'auto';
+  form.appendChild(imgSel);
+  const previa = el('img', { className: 'arte pequena', alt: '' });
+  form.appendChild(previa);
+  const atualizarPrevia = () => {
+    optAuto.textContent = autoTxt();
+    const src = imgDe({ marca: campos.marca.value, modelo: campos.modelo.value, imagens: imgSel.value }, 'lateral');
+    previa.hidden = !src; if (src) previa.src = src;
+  };
+  [campos.marca, campos.modelo].forEach(i => i.addEventListener('input', atualizarPrevia));
+  imgSel.addEventListener('change', atualizarPrevia);
+  atualizarPrevia();
+
   const det = el('details', { open: novo });
   det.appendChild(el('summary', { className: 'pixel', style: 'font-size:9px;color:var(--amarelo);margin-top:16px;cursor:pointer;line-height:1.6', text: 'Especificações técnicas' }));
-  det.appendChild(el('p', { className: 'dim', style: 'margin-top:6px', text: 'Usadas nas dicas do formulário de manutenção.' }));
+  det.appendChild(el('p', { className: 'dim', style: 'margin-top:6px', text: 'O padrão do seu carro: usado nas dicas do formulário e para avisar quando uma troca de óleo foge do recomendado. Vem preenchido com a recomendação do fabricante, quando o app a conhece.' }));
+  const mdV = modeloDe(v);
+  if (mdV && mdV.avisoFabricante) det.appendChild(el('p', { className: 'aviso-fab', text: '⚠ ' + mdV.avisoFabricante }));
   const specInputs = {};
   SPEC_FIELDS.forEach(([caminho, label]) => {
     const id = 'spec-' + caminho.replace('.', '-');
     det.appendChild(el('label', { text: label, for: id }));
-    const inp = el('input', { id, value: specDe(v.specs, caminho), autocomplete: 'off' });
+    const inp = el('input', { id, value: specDe(v, caminho), autocomplete: 'off' });
     specInputs[caminho] = inp;
     det.appendChild(inp);
+    const fab = valorFabricante(v, caminho);
+    if (fab && fab !== inp.value) {
+      det.appendChild(el('div', { className: 'fab-dif' }, [
+        'Fabricante: ' + fab + ' ',
+        el('button', { type: 'button', className: 'link', text: 'usar este', onclick: (e) => { inp.value = fab; e.target.parentNode.remove(); } })
+      ]));
+    }
   });
   form.appendChild(det);
 
@@ -699,6 +843,7 @@ async function renderVeiculo(main) {
       transmissao: campos.transmissao.value.trim(),
       quilometragemAtual: km,
       observacoes: campos.observacoes.value.trim(),
+      imagens: imgSel.value,
       specs
     });
     pedirArmazenamentoPersistente();
@@ -714,7 +859,8 @@ async function renderVeiculo(main) {
 async function renderLembretes(main) {
   const [vehicle, list] = await Promise.all([getVehicle(), getMaintenances()]);
   const km = vehicle?.quilometragemAtual || 0;
-  main.appendChild(el('img', { src: IMG.tresQuartos, className: 'arte pequena', alt: '', width: 720, height: 428 }));
+  const artL = imgDe(vehicle, 'tresQuartos');
+  if (artL) main.appendChild(el('img', { src: artL, className: 'arte pequena', alt: '' }));
 
   const todos = lembretes(list, km);
   const ativos = todos.filter(x => x.s.status !== 'ok');
@@ -850,16 +996,18 @@ async function renderForm(main, params = {}) {
 
   const ehOleo = () => /óleo|oleo/i.test(cat.value);
   const atualizarCategoria = () => {
-    const txt = dicaCategoria(cat.value, vehicle?.specs);
+    const txt = dicaCategoria(cat.value, vehicle);
     dica.textContent = txt ? '💡 ' + txt : '';
     dica.hidden = !txt;
-    const src = cat.value ? (IMAGE_MAP[cat.value] || IMG.tresQuartos) : '';
+    const src = imgCategoria(vehicle, cat.value, itemInp.value);
     arte.hidden = !src;
+    arte.classList.toggle('cena', /cockpit/.test(src));
     if (src && arte.getAttribute('src') !== src) arte.src = src;
     oilDiv.hidden = !ehOleo();
     itemInp.placeholder = ITEM_EXEMPLOS[cat.value] || '';
   };
   cat.addEventListener('change', atualizarCategoria);
+  itemInp.addEventListener('input', atualizarCategoria);   // "filtro de cabine" → imagem de dentro do carro
   atualizarCategoria();
 
   const erro = el('div', { className: 'erro', role: 'alert' });
@@ -907,6 +1055,23 @@ async function renderForm(main, params = {}) {
         classificacaoAPI: api.value.trim(),
         classificacaoACEA: acea.value.trim()
       };
+      /* Óleo diferente do padrão do carro (recomendação do fabricante ou o que a pessoa adotou):
+         pergunta se vira o novo padrão. Se não, o registro guarda o alerta. */
+      const dif = vehicle ? divergenciasOleo(vehicle, maint.oil) : [];
+      // editar um registro que já tinha o mesmo alerta não pergunta de novo
+      const jaAvisado = original && Array.isArray(original.alertaFabricante) &&
+        JSON.stringify(original.alertaFabricante.map(d => d.usado)) === JSON.stringify(dif.map(d => d.usado));
+      if (dif.length && jaAvisado) maint.alertaFabricante = dif;
+      else if (dif.length) {
+        const fab = dif.some(d => valorFabricante(vehicle, d.campo) === d.padrao);
+        const adotar = await confirmar(`Você usou óleo ${dif.map(d => d.usado).join(' ')}, diferente do ${fab ? 'recomendado pelo fabricante' : 'padrão do seu carro'} (${dif.map(d => d.padrao).join(' ')}).\n\nQuer tornar ${dif.map(d => d.usado).join(' ')} o novo padrão do seu carro?\n\nSe não, o app mantém a recomendação e deixa um alerta neste registro.`,
+          { sim: 'Tornar padrão', nao: 'Manter recomendação' });
+        if (adotar) {
+          vehicle.specs = vehicle.specs || {};
+          dif.forEach(d => { const [g, k] = d.campo.split('.'); (vehicle.specs[g] = vehicle.specs[g] || {})[k] = d.usado; });
+          await saveVehicle(vehicle);
+        } else maint.alertaFabricante = dif;
+      }
     }
     await saveMaintenance(maint);
 
@@ -1012,6 +1177,10 @@ function normalizarManutencao(m, i) {
     out.oil = { marca: str(m.oil.marca), viscosidade: str(m.oil.viscosidade), tipo: str(m.oil.tipo),
       classificacaoAPI: str(m.oil.classificacaoAPI), classificacaoACEA: str(m.oil.classificacaoACEA) };
   }
+  if (Array.isArray(m.alertaFabricante)) {
+    out.alertaFabricante = m.alertaFabricante.filter(d => d && typeof d === 'object')
+      .map(d => ({ campo: str(d.campo), rotulo: str(d.rotulo), usado: str(d.usado), padrao: str(d.padrao) }));
+  }
   return out;
 }
 
@@ -1059,7 +1228,8 @@ async function restoreBackup(fileInput) {
 // ========== Sobre ==========
 async function renderSobre(main) {
   const card = el('div', { className: 'card' });
-  card.appendChild(el('img', { src: IMG.tresQuartos, className: 'arte pequena', alt: 'Ilustração do veículo', width: 720, height: 428 }));
+  const artS = imgDe(await getVehicle(), 'tresQuartos');
+  if (artS) card.appendChild(el('img', { src: artS, className: 'arte pequena', alt: 'Ilustração do veículo' }));
   card.appendChild(el('h2', { text: '▶ Sobre', style: 'text-align:center' }));
   card.appendChild(el('p', { className: 'versao-atual' }, ['Versão instalada: ', el('b', { text: VERSAO })]));
   card.appendChild(el('p', { className: 'dim', style: 'margin-top:4px', text: 'Controle de manutenção do seu veículo. Funciona offline; dados guardados neste aparelho e, se você entrar com Google, sincronizados na nuvem.' }));
