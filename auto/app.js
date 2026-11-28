@@ -87,30 +87,103 @@ const MODELOS = {
     fabricante: {}
   }
 };
+MODELOS['generico'] = {
+  nome: 'Carro genérico',
+  casa: () => false,          // é o padrão de qualquer modelo que o app não conhece
+  img: {
+    lateral: 'img/gen-lateral.webp', tresQuartos: 'img/gen-34.webp', frontal: 'img/gen-frontal.webp',
+    motor: 'img/gen-motor.webp', traseira: 'img/gen-traseira.webp', roda: 'img/gen-roda.webp',
+    cockpit: 'img/gen-cockpit.webp'
+  },
+  mapa: { freio: 'roda', pneus: 'lateral', suspensao: 'roda', frente: 'frontal' },
+  fabricante: {},
+  pintavel: true              // a carroceria (vermelha) é repintada na cor escolhida
+};
 const MODELO_PADRAO_TEXTO = 'Sem imagens';
+
+/* ── Cor do carro genérico (v1.9.0) ──
+   As ilustrações do genérico são vermelhas; o app repinta, no próprio aparelho, os pixels vermelhos
+   da carroceria na cor escolhida, mantendo luz e sombra. Vidros, pneus e rodas não mudam. */
+const CORES_CARRO = {
+  vermelho: { nome: 'Vermelho', amostra: '#c8141c' },
+  preto:    { nome: 'Preto',    amostra: '#16181d', h: 220, s: 0.06, l: [0.03, 0.36] },
+  branco:   { nome: 'Branco',   amostra: '#eceef0', h: 220, s: 0.04, l: [0.66, 0.40] },
+  prata:    { nome: 'Prata',    amostra: '#a9afb8', h: 215, s: 0.08, l: [0.34, 0.55] },
+  cinza:    { nome: 'Cinza',    amostra: '#5d636c', h: 215, s: 0.06, l: [0.16, 0.50] },
+  azul:     { nome: 'Azul',     amostra: '#1f5fd6', h: 218, sf: 1.0 },
+  verde:    { nome: 'Verde',    amostra: '#1f9a4a', h: 140, sf: 0.85 },
+  amarelo:  { nome: 'Amarelo',  amostra: '#e8b711', h: 47,  sf: 1.0 },
+  laranja:  { nome: 'Laranja',  amostra: '#ec6a12', h: 24,  sf: 1.0 },
+  marrom:   { nome: 'Marrom',   amostra: '#6b4428', h: 25,  sf: 0.55, l: [0.0, 0.72] },
+  vinho:    { nome: 'Vinho',    amostra: '#6d0f22', h: 345, sf: 0.9, l: [0.0, 0.62] }
+};
+const _pintadas = new Map();
+function repintar(src, cor) {
+  const c = CORES_CARRO[cor];
+  if (!c || cor === 'vermelho') return Promise.resolve(src);
+  const chave = src + '|' + cor;
+  if (!_pintadas.has(chave)) _pintadas.set(chave, new Promise((res) => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+        const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
+        const d = cx.getImageData(0, 0, cv.width, cv.height), p = d.data;
+        for (let i = 0; i < p.length; i += 4) {
+          if (!p[i + 3]) continue;
+          const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255;
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+          if (!dd || mx !== r) continue;                       // só tons em que o vermelho domina
+          const s = dd / (1 - Math.abs(2 * l - 1) || 1);
+          let h = ((g - b) / dd) % 6 * 60; if (h < 0) h += 360;
+          if (!((h <= 25 || h >= 335) && s > 0.25 && l > 0.03)) continue;
+          const nh = c.h, ns = c.sf !== undefined ? Math.min(1, s * c.sf) : c.s;
+          const nl = Math.min(1, Math.max(0, c.l ? c.l[0] + l * c.l[1] : l));
+          const k = (1 - Math.abs(2 * nl - 1)) * ns, x = k * (1 - Math.abs((nh / 60) % 2 - 1)), m = nl - k / 2;
+          const [rr, gg, bb] = nh < 60 ? [k, x, 0] : nh < 120 ? [x, k, 0] : nh < 180 ? [0, k, x] : nh < 240 ? [0, x, k] : nh < 300 ? [x, 0, k] : [k, 0, x];
+          p[i] = (rr + m) * 255; p[i + 1] = (gg + m) * 255; p[i + 2] = (bb + m) * 255;
+        }
+        cx.putImageData(d, 0, 0);
+        res(cv.toDataURL('image/webp', 0.9));
+      } catch (e) { res(src); }
+    };
+    im.onerror = () => res(src);
+    im.src = src;
+  }));
+  return _pintadas.get(chave);
+}
+/* Coloca a ilustração na <img>, já na cor do carro (genérico). Só troca se ainda for a imagem pedida. */
+function pintarImg(img, v, src) {
+  img.dataset.src = src || '';
+  if (!src) { img.hidden = true; return img; }
+  const md = modeloDe(v), cor = (v && v.cor) || 'vermelho';
+  if (!md || !md.pintavel || cor === 'vermelho') { img.hidden = false; img.src = src; return img; }
+  img.style.visibility = 'hidden'; img.hidden = false;
+  repintar(src, cor).then(u => { if (img.dataset.src === src) { img.src = u; img.style.visibility = ''; } });
+  return img;
+}
+function artEl(v, src, className, alt = '') { return src ? pintarImg(el('img', { className, alt }), v, src) : null; }
 
 /* Modelo do carro: escolha manual (Veículo → Imagens do app) ou detectado pela marca/modelo. */
 function modeloId(v) {
   if (!v) return null;
   if (v.imagens && v.imagens !== 'auto') return MODELOS[v.imagens] ? v.imagens : null;
   const t = [v.marca, v.modelo].filter(Boolean).join(' ').toLowerCase();
-  return Object.keys(MODELOS).find(id => MODELOS[id].casa(t)) || null;
+  return Object.keys(MODELOS).find(id => MODELOS[id].casa(t)) || 'generico';
 }
 function modeloDe(v) { const id = modeloId(v); return id ? MODELOS[id] : null; }
-/* Carro de modelo sem ilustração própria: o carrinho genérico (o mesmo do ícone). "Sem imagens" = nenhuma. */
-const IMG_GENERICO = 'img/generico.webp';
+/* Carro de modelo sem ilustração própria: o conjunto "Carro genérico". "Sem imagens" = nenhuma. */
 function semImagens(v) { return !!(v && v.imagens === 'nenhuma'); }
 function imgDe(v, chave) {
   if (!v || semImagens(v)) return '';
   const md = modeloDe(v);
-  if (!md) return IMG_GENERICO;
-  return md.img[chave] || md.img.tresQuartos || '';
+  return md ? (md.img[chave] || md.img.tresQuartos || '') : '';
 }
 /* Ilustração de cada tipo de manutenção. Cockpit para o que é feito dentro do carro. */
 function imgCategoria(v, cat, item) {
   if (!cat || !v || semImagens(v)) return '';
   const md = modeloDe(v);
-  if (!md) return IMG_GENERICO;
+  if (!md) return '';
   const it = String(item || '').toLowerCase();
   let chave = 'tresQuartos';
   if (cat === 'Interior e ar-condicionado' || /cabine|ar[- ]condicionado|painel|banco/.test(it)) chave = 'cockpit';
@@ -644,8 +717,8 @@ async function renderInicio(main) {
   await barraCarros(main, 'inicio');
   const km = vehicle?.quilometragemAtual || 0;
 
-  const artHome = imgDe(vehicle, 'lateral');
-  if (artHome) main.appendChild(el('img', { src: artHome, className: 'arte home' + (artHome === IMG_GENERICO ? ' cena' : ''), alt: 'Ilustração do veículo' }));
+  const artHome = artEl(vehicle, imgDe(vehicle, 'lateral'), 'arte home', 'Ilustração do veículo');
+  if (artHome) main.appendChild(artHome);
   main.appendChild(el('div', { className: 'saudacao', text: getGreeting() }));
 
   if (!vehicle) {
@@ -883,8 +956,8 @@ async function renderVeiculo(main, params = {}) {
   const novo = !v.id;
   if (!params.novo) await barraCarros(main, 'veiculo');
   const card = el('div', { className: 'card' });
-  const art = imgDe(v, 'tresQuartos');
-  if (art) card.appendChild(el('img', { src: art, className: 'arte secao', alt: '' }));
+  const art = artEl(v, imgDe(v, 'tresQuartos'), 'arte secao');
+  if (art) card.appendChild(art);
   const temCarros = (await getVehicles()).length > 0;
   card.appendChild(el('h2', { text: novo ? (temCarros ? '▶ Cadastrar outro carro' : '▶ Cadastrar veículo') : '▶ Meu veículo' }));
   const her = avisoHeranca(v, () => showScreen('veiculo'));
@@ -919,12 +992,23 @@ async function renderVeiculo(main, params = {}) {
   imgSel.appendChild(el('option', { value: 'nenhuma', text: MODELO_PADRAO_TEXTO }));
   imgSel.value = v.imagens || 'auto';
   form.appendChild(imgSel);
+  // cor do carro (só o genérico é repintável)
+  let corSel = v.cor || 'vermelho';
+  const corLbl = el('label', { text: 'Cor do carro' });
+  const cores = el('div', { className: 'cores', role: 'radiogroup', 'aria-label': 'Cor do carro' });
+  Object.entries(CORES_CARRO).forEach(([id, c]) => cores.appendChild(el('button', { type: 'button', className: 'cor' + (id === corSel ? ' on' : ''),
+    role: 'radio', 'aria-checked': id === corSel ? 'true' : 'false', title: c.nome, 'aria-label': c.nome, 'data-cor': id, style: 'background:' + c.amostra,
+    onclick: () => { corSel = id; cores.querySelectorAll('.cor').forEach(b => { const on = b.dataset.cor === id; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); corNome.textContent = c.nome; atualizarPrevia(); } })));
+  const corNome = el('div', { className: 'dim cor-nome', text: CORES_CARRO[corSel]?.nome || '' });
+  form.appendChild(corLbl); form.appendChild(cores); form.appendChild(corNome);
   const previa = el('img', { className: 'arte pequena', alt: '' });
   form.appendChild(previa);
   const atualizarPrevia = () => {
     optAuto.textContent = autoTxt();
-    const src = imgDe({ marca: campos.marca.value || ' ', modelo: campos.modelo.value, imagens: imgSel.value }, 'lateral');
-    previa.hidden = !src; if (src) previa.src = src;
+    const tmp = { marca: campos.marca.value || ' ', modelo: campos.modelo.value, imagens: imgSel.value, cor: corSel };
+    const md = semImagens(tmp) ? null : modeloDe(tmp);
+    [corLbl, cores, corNome].forEach(e => { e.hidden = !(md && md.pintavel); });
+    pintarImg(previa, tmp, imgDe(tmp, 'lateral'));
   };
   [campos.marca, campos.modelo].forEach(i => i.addEventListener('input', atualizarPrevia));
   imgSel.addEventListener('change', atualizarPrevia);
@@ -1003,6 +1087,7 @@ async function renderVeiculo(main, params = {}) {
       quilometragemAtual: km,
       observacoes: campos.observacoes.value.trim(),
       imagens: imgSel.value,
+      cor: corSel,
       specs,
       fabricante: Object.fromEntries(Object.entries(fabInputs).map(([c, i]) => [c, i.value.trim()]).filter(([, x]) => x))
     });
@@ -1038,8 +1123,8 @@ async function renderLembretes(main) {
   const list = await manutDoCarro(vehicle);
   await barraCarros(main, 'lembretes');
   const km = vehicle?.quilometragemAtual || 0;
-  const artL = imgDe(vehicle, 'tresQuartos');
-  if (artL) main.appendChild(el('img', { src: artL, className: 'arte pequena', alt: '' }));
+  const artL = artEl(vehicle, imgDe(vehicle, 'tresQuartos'), 'arte pequena');
+  if (artL) main.appendChild(artL);
 
   const todos = lembretes(list, km);
   const ativos = todos.filter(x => x.s.status !== 'ok');
@@ -1179,9 +1264,8 @@ async function renderForm(main, params = {}) {
     dica.textContent = txt ? '💡 ' + txt : '';
     dica.hidden = !txt;
     const src = imgCategoria(vehicle, cat.value, itemInp.value);
-    arte.hidden = !src;
-    arte.classList.toggle('cena', /cockpit|generico/.test(src));
-    if (src && arte.getAttribute('src') !== src) arte.src = src;
+    arte.classList.toggle('cena', /cockpit/.test(src));
+    if (arte.dataset.src !== src) pintarImg(arte, vehicle, src);
     oilDiv.hidden = !ehOleo();
     itemInp.placeholder = ITEM_EXEMPLOS[cat.value] || '';
   };
@@ -1424,8 +1508,9 @@ async function restoreBackup(fileInput) {
 // ========== Sobre ==========
 async function renderSobre(main) {
   const card = el('div', { className: 'card' });
-  const artS = imgDe(await getVehicle(), 'tresQuartos');
-  if (artS) card.appendChild(el('img', { src: artS, className: 'arte pequena', alt: 'Ilustração do veículo' }));
+  const vS = await getVehicle();
+  const artS = artEl(vS, imgDe(vS, 'tresQuartos'), 'arte pequena', 'Ilustração do veículo');
+  if (artS) card.appendChild(artS);
   card.appendChild(el('h2', { text: '▶ Sobre', style: 'text-align:center' }));
   card.appendChild(el('p', { className: 'versao-atual' }, ['Versão instalada: ', el('b', { text: VERSAO })]));
   card.appendChild(el('p', { className: 'dim', style: 'margin-top:4px', text: 'Controle de manutenção do seu veículo. Funciona offline; dados guardados neste aparelho e, se você entrar com Google, sincronizados na nuvem.' }));
