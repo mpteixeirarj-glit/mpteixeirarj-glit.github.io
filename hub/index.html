@@ -57,6 +57,7 @@
   .load .pct{font-family:var(--pixel);font-size:10px;color:var(--amarelo)}
   .load .passo{font-family:var(--pixel);font-size:8px;color:var(--txt);text-align:center;line-height:1.8;min-height:30px;text-transform:uppercase}
   .load .curio{font-size:13px;color:var(--dim);text-align:center;min-height:20px}
+  .instalar{margin:4px 0 18px}
   .exp{border-color:var(--borda);margin-top:6px}
   .exp h3{margin-bottom:4px}
   .exp .mes{font-size:13px;color:var(--dim);margin-bottom:10px}
@@ -115,6 +116,7 @@
   <div id="escolha">
   <h2>ESCOLHA SEU VIGIA</h2>
   <div id="apps"></div>
+  <button class="btn cheio full instalar" type="button" data-instalar hidden>📲 Instalar o app Vigia</button>
 
   <!-- PDF do mês corrente: um arquivo com os apps marcados (cada app monta a própria parte) -->
   <section class="card exp" id="exportar">
@@ -133,7 +135,6 @@
   </div>
 
   <div class="acoes">
-    <button class="btn cheio full" type="button" data-instalar hidden>⬇ Instalar o app Vigia</button>
     <a class="btn full" href="/">Conheça cada Vigia</a>
   </div>
 
@@ -242,10 +243,29 @@
 })();
 /* Ícone da nuvem: online/offline vem do navegador; logado vem do login único (módulo abaixo). */
 window.HUBNUVEM = { modulo: 'carregando', usuario: null };
+/* Sem piscar ao voltar ao HUB: a sessão do login único fica guardada nesta janela (sessionStorage) pelo
+   Firebase. Lendo-a já na abertura, o HUB aparece direto no estado certo (logado ou não) e o Firebase
+   só confirma depois. */
+(function () {
+  var u = null;
+  try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('firebase:authUser:') === 0 && /:familia-vigia$/.test(k)) u = JSON.parse(sessionStorage.getItem(k)); }); } catch (e) {}
+  window.HUBNUVEM.previo = u;
+  if (u) {
+    window.HUBNUVEM.usuario = u;
+    document.getElementById('conta').hidden = false;
+    document.getElementById('conta-fora').hidden = true; document.getElementById('conta-dentro').hidden = false;
+    var nome = u.displayName || (u.email || '').split('@')[0] || 'Você';
+    document.getElementById('c-nome').textContent = nome; document.getElementById('c-email').textContent = u.email || '';
+    document.getElementById('c-av').textContent = nome.charAt(0).toUpperCase();
+  } else if (navigator.onLine) {
+    document.body.classList.add('sem-login');            // sem login: nem chega a mostrar os cards
+    document.getElementById('conta').hidden = false;
+  }
+})();
 function pintarNuvem() {
   var H = window.HUBNUVEM, b = document.getElementById('nuvem'), est, ic, cor, txt;
   if (!navigator.onLine) { est = 'offline'; ic = '📵'; cor = 'var(--amarelo)'; txt = 'Sem internet. Os Vigias abrem com os dados deste aparelho e sincronizam quando a conexão voltar.'; }
-  else if (H.modulo === 'carregando') { est = 'sync'; ic = '⟳'; cor = 'var(--ciano)'; txt = 'Verificando a conexão com a nuvem…'; }
+  else if (H.modulo === 'carregando' && !H.previo) { est = 'sync'; ic = '⟳'; cor = 'var(--ciano)'; txt = 'Verificando a conexão com a nuvem…'; }
   else if (H.modulo === 'falhou') { est = 'erro'; ic = '⚠'; cor = 'var(--vermelho)'; txt = 'Não foi possível falar com a nuvem agora. Os Vigias seguem funcionando com os dados do aparelho.'; }
   else if (H.usuario) { est = 'ok'; ic = '☁'; cor = 'var(--ciano)'; txt = 'Online e conectado à nuvem como ' + (H.usuario.email || H.usuario.displayName || 'você') + '.'; }
   else { est = 'fora'; ic = '☁'; cor = 'var(--dim)'; txt = 'Online, mas sem login: entre para usar os Vigias com a nuvem.'; }
@@ -264,6 +284,9 @@ let n;
 try { n = await Promise.race([import('/firebase/nuvem-base.js'), new Promise((_, r) => setTimeout(() => r(new Error('tempo')), 12000))]); }
 catch (e) { n = null; }
 window.HUBNUVEM.modulo = n ? 'ok' : 'falhou'; pintarNuvem();
+if (!n) {   // sem Firebase não há como entrar: libera os Vigias (cada um tem o próprio modo offline)
+  document.body.classList.remove('sem-login'); $('conta').hidden = true;
+}
 if (n) {
   $('conta').hidden = false;
   const erro = (m) => { $('c-erro').textContent = m || ''; if (m) $('c-info').textContent = ''; };

@@ -1094,6 +1094,16 @@ body::before{display:none;}
 
 /* v32.1 — transição suave entre páginas (Chrome), igual aos outros Vigias */
 @view-transition { navigation: auto; }
+
+/* v34 — a abertura animada antiga e a tela "Novo lançamento / Abrir painel" saíram: o app abre direto no
+   painel (o HUB já mostra a tela de LOAD). Os elementos ficam no HTML só porque o código antigo ainda os
+   referencia; nunca aparecem. */
+#bootSplash,#splash{display:none!important;}
+.btn-pdf{display:block;width:auto;margin:12px 16px 0;}
+.pdf-op{display:flex;align-items:center;gap:10px;font-size:.88rem;padding:7px 0;cursor:pointer;}
+.pdf-op input{width:18px;height:18px;accent-color:var(--ciano);flex:none;}
+.pdf-sub{margin:2px 0 6px 28px;}
+.pdf-aviso{color:var(--yellow);margin-top:12px;}
 </style>
 <script type="module">
 /* Login e banco ÚNICOS da Família Vigia (projeto "familia-vigia"), desde a v32.0 — o mesmo login do
@@ -1942,6 +1952,7 @@ aoMudarLogin(function(user){
 
 <!-- ═══ HISTÓRICO ═══ -->
 <div class="tela" id="t-historico">
+  <button class="bok btn-pdf" onclick="abrirExportarPdf()">📄 Exportar PDF</button>
   <div class="anu">
     <div class="anu-h">
       <div class="anu-t">Resumo anual</div>
@@ -2473,14 +2484,40 @@ aoMudarLogin(function(user){
     <div class="cfg-sec">
       <div class="cfg-t">Aplicativo</div>
       <div class="wa-status" style="margin-bottom:10px">Vigia <b id="cfgVersao">—</b></div>
-      <button class="ba" style="width:100%;margin-bottom:8px;" onclick="exportarPdfMes()">📄 PDF do mês (o que está na tela)</button>
+      <button class="ba" style="width:100%;margin-bottom:8px;" onclick="abrirExportarPdf()">📄 Exportar PDF</button>
       <button class="ba" style="width:100%;margin-bottom:8px;" onclick="abrirNovidades()">📋 Novidades e versões</button>
-      <button class="ba" style="width:100%;" onclick="instalarApp()">⬇ Instalar app</button>
+      <div class="cfg-d" style="margin-top:4px">Para instalar, use o botão "Instalar o app Vigia" no HUB central.</div>
     </div>
   </div>
 </div>
 
 <!-- MODAL NOVIDADES E VERSÕES -->
+<!-- EXPORTAR PDF: período e quais dados -->
+<div class="ov" id="ovPdf" onclick="fecharFora(event,'ovPdf')">
+  <div class="md" onclick="event.stopPropagation()">
+    <div class="md-t"><span>Exportar PDF</span><button class="md-x" onclick="fechar('ovPdf')">✕</button></div>
+    <div class="cfg-t">Período</div>
+    <label class="pdf-op"><input type="radio" name="pdfPer" value="atual" checked> <span>Mês atual — <b id="pdfMesAtual">—</b></span></label>
+    <label class="pdf-op"><input type="radio" name="pdfPer" value="mes"> <span>Um mês anterior</span></label>
+    <div class="fd pdf-sub" id="pdfSubMes" hidden><select id="pdfMes"></select></div>
+    <label class="pdf-op"><input type="radio" name="pdfPer" value="periodo"> <span>Vários meses</span></label>
+    <div class="fd2 pdf-sub" id="pdfSubPer" hidden>
+      <div class="fd"><label for="pdfDe">De</label><select id="pdfDe"></select></div>
+      <div class="fd"><label for="pdfAte">Até</label><select id="pdfAte"></select></div>
+    </div>
+    <div class="cfg-t" style="margin-top:14px">O que exportar</div>
+    <label class="pdf-op"><input type="checkbox" id="pdfResumo" checked> <span>Resumo: receitas, despesas e saldo</span></label>
+    <label class="pdf-op"><input type="checkbox" id="pdfFluxo" checked> <span>De onde veio e para onde foi</span></label>
+    <label class="pdf-op"><input type="checkbox" id="pdfVenc" checked> <span>Vencimentos do mês</span></label>
+    <label class="pdf-op"><input type="checkbox" id="pdfCart" checked> <span>Cartões (fatura e teto)</span></label>
+    <label class="pdf-op"><input type="checkbox" id="pdfParc"> <span>Parcelamentos ativos</span></label>
+    <label class="pdf-op"><input type="checkbox" id="pdfCof"> <span>Cofrinhos e carteira</span></label>
+    <div class="cfg-d pdf-aviso">⚠ O PDF mostra todos os valores (mesmo com o olho fechado) num arquivo fora da proteção do login. Guarde como um extrato do banco.</div>
+    <div class="cfg-d" id="pdfErro" style="color:var(--red)"></div>
+    <button class="bok" id="pdfGerar" onclick="gerarPdfEscolhido()">Gerar PDF</button>
+  </div>
+</div>
+
 <div class="ov" id="ovNovidades" onclick="fecharFora(event,'ovNovidades')">
   <div class="md" onclick="event.stopPropagation()">
     <div class="md-t"><span>Novidades e versões</span><button class="md-x" onclick="fechar('ovNovidades')">✕</button></div>
@@ -3497,16 +3534,17 @@ function valorConfirmado(conf,item){
    Usado pelo PDF do HUB (mês corrente) e pelo botão "PDF do mês" daqui (mês que está na tela).
    Mesmos cálculos da tela (calcMes, eventosMes). Valores sempre visíveis no arquivo — por isso o app
    avisa antes de gerar. */
-function vigiaRelatorio(m,a){
+function vigiaRelatorio(m,a,partes){
   if(m===undefined){ m=new Date().getMonth(); a=new Date().getFullYear(); }
+  var P=partes||{resumo:1,fluxo:1,venc:1,cart:1};
   var R=function(v){ v=Number(v)||0; return (v<0?'-':'')+'R$ '+Math.abs(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'); };
   var c=calcMes(m,a), ev=eventosMes(m,a), d=c.d, mm=c.mm, secoes=[];
-  secoes.push({titulo:'Resumo do mês', itens:[
+  if(P.resumo) secoes.push({titulo:'Resumo do mês', itens:[
     ['Receitas', R(c.receitas), true], ['Despesas', R(c.despesas), true], ['Saldo do mês', R(c.saldo), true]]});
   var rec=[['Receitas fixas confirmadas',c.recFixConf],['Receitas avulsas',c.recExt],['Parcelas a receber',c.recParc],['Vendas',c.vd.bruto]];
   var desp=[['Contas fixas confirmadas',c.despFixConf],['Parcelamentos',c.totalParcelamentos],['Gastos avulsos',c.consumo],
     ['Compras avulsas no cartão',c.cartAvulso],['Reserva / investimento',c.reserva],['Cofrinhos',c.cofres],['Custos de venda',c.vd.saida],['Compras de estoque',c.comprasEstoque]];
-  secoes.push({titulo:'De onde veio e para onde foi', itens:
+  if(P.fluxo) secoes.push({titulo:'De onde veio e para onde foi', itens:
     rec.filter(function(x){return x[1];}).map(function(x){return ['+ '+x[0],R(x[1])];})
     .concat(desp.filter(function(x){return x[1];}).map(function(x){return ['− '+x[0],R(x[1])];}))});
   var dias=Object.keys(ev).map(Number).sort(function(x,y){return x-y;}), linhas=[], pend=0;
@@ -3514,14 +3552,21 @@ function vigiaRelatorio(m,a){
     if(x.pend) pend++;
     linhas.push([String(dd).padStart(2,'0')+'/'+String(m+1).padStart(2,'0'), LBL[x.t]||'', x.n+(x.s?' · '+x.s:''), x.semSaldo?'fora do saldo':(x.pend?'a confirmar':'ok'), R(x.v)]);
   }); });
-  secoes.push({titulo:'Vencimentos do mês'+(pend?' ('+pend+' a confirmar)':''), tabela:{cols:['Dia','Tipo','Descrição','Situação','Valor'],
+  if(P.venc) secoes.push({titulo:'Vencimentos do mês'+(pend?' ('+pend+' a confirmar)':''), tabela:{cols:['Dia','Tipo','Descrição','Situação','Valor'],
     larg:[16,30,74,28,34], alin:['','','','','d'], linhas:linhas, vazio:'Nenhum vencimento neste mês.'}});
   var cart=(d.cartoes||[]).map(function(ct){
     var av=mm.consumo.filter(function(x){return x.cartao===ct.id;}).reduce(function(s,x){return s+x.valor;},0);
     var pc=d.parcelamentos.filter(function(p){return p.cartao===ct.id && parcelaNoMes(p,m,a).ativa;}).reduce(function(s,p){return s+p.valor;},0);
     return [ct.nome, R(pc), R(av), R(pc+av), ct.teto?R(ct.teto):'—'];
   });
-  secoes.push({titulo:'Cartões', tabela:{cols:['Cartão','Parcelas','Avulsas','Fatura do mês','Teto'], larg:[46,34,34,36,32], alin:['','d','d','d','d'],
+  if(P.parc) secoes.push({titulo:'Parcelamentos ativos', tabela:{cols:['Descrição','Parcela','Valor','Termina'], larg:[80,30,36,36], alin:['','','d',''],
+    linhas:c.parcelamentosAtivos.map(function(x){ return [x.p.nome+(x.p.cartao?' · '+((cartaoPorId(d,x.p.cartao)||{}).nome||''):''), x.st.num+'/'+x.p.total, R(x.p.valor), calcTerminoDe(x.p,x.st,m,a)]; }),
+    vazio:'Nenhum parcelamento ativo neste mês.'}});
+  if(P.cof) secoes.push({titulo:'Cofrinhos e carteira', tabela:{cols:['Item','Por mês','Acumulado / valor'], larg:[90,40,52], alin:['','d','d'],
+    linhas:c.cofrinhos.filter(function(x){return x.st.ativo;}).map(function(x){ return ['Cofrinho · '+x.cf.nome, R(x.cf.valorMensal), R(x.acumulado)]; })
+      .concat(carteiraCalc(d).itens.map(function(x){ return ['Investimento · '+(x.inv.nome||'')+(x.inv.tipo?' ('+x.inv.tipo+')':''), '—', R(x.valorAtual)]; })),
+    vazio:'Nenhum cofrinho ou investimento.'}});
+  if(P.cart) secoes.push({titulo:'Cartões', tabela:{cols:['Cartão','Parcelas','Avulsas','Fatura do mês','Teto'], larg:[46,34,34,36,32], alin:['','d','d','d','d'],
     linhas:cart, vazio:'Nenhum cartão cadastrado.'}});
   secoes.push({titulo:'Sobre os valores', texto:'Conta fixa e receita fixa só entram no saldo depois de confirmadas (como no app). Itens "a confirmar" aparecem na lista, mas fora do saldo.'});
   return {app:'Vigia Financeiro', cor:'#ffd700', periodo:MESF[m]+' de '+a,
@@ -3529,7 +3574,61 @@ function vigiaRelatorio(m,a){
 }
 window.vigiaRelatorio=vigiaRelatorio;
 
-/* Botão "PDF do mês" (Configurações → Aplicativo): o mês que está na tela. */
+function calcTerminoDe(p,st,m,a){ var mm=m+(p.total-st.num), aa=a;   // a partir do mês do relatório
+  while(mm>11){mm-=12;aa++;} return MES[mm]+'/'+aa; }
+
+/* ── Tela "Exportar PDF": período (mês atual, um mês anterior ou vários meses) e quais dados ── */
+function abrirExportarPdf(){
+  var hoje=new Date(), opts='';
+  for(var i=0;i<36;i++){ var dt=new Date(hoje.getFullYear(),hoje.getMonth()-i,1);
+    opts+='<option value="'+dt.getFullYear()+'-'+dt.getMonth()+'">'+MESF[dt.getMonth()]+' de '+dt.getFullYear()+'</option>'; }
+  ['pdfMes','pdfDe','pdfAte'].forEach(function(id){ document.getElementById(id).innerHTML=opts; });
+  document.getElementById('pdfMes').selectedIndex=1; document.getElementById('pdfDe').selectedIndex=5; document.getElementById('pdfAte').selectedIndex=0;
+  document.getElementById('pdfMesAtual').textContent=MESF[hoje.getMonth()]+' de '+hoje.getFullYear();
+  document.getElementById('pdfErro').textContent='';
+  var sinc=function(){ var v=document.querySelector('input[name=pdfPer]:checked').value;
+    document.getElementById('pdfSubMes').hidden=v!=='mes'; document.getElementById('pdfSubPer').hidden=v!=='periodo'; };
+  document.querySelectorAll('input[name=pdfPer]').forEach(function(r){ r.onchange=sinc; }); sinc();
+  document.getElementById('ovPdf').classList.add('on');
+}
+async function gerarPdfEscolhido(){
+  var erro=document.getElementById('pdfErro'); erro.textContent='';
+  var per=document.querySelector('input[name=pdfPer]:checked').value, hoje=new Date();
+  var pm=function(id){ var v=document.getElementById(id).value.split('-'); return {a:+v[0],m:+v[1]}; };
+  var meses=[];
+  if(per==='atual') meses=[{a:hoje.getFullYear(),m:hoje.getMonth()}];
+  else if(per==='mes') meses=[pm('pdfMes')];
+  else {
+    var de=pm('pdfDe'), ate=pm('pdfAte');
+    if(de.a*12+de.m>ate.a*12+ate.m){ var t=de; de=ate; ate=t; }
+    for(var k=de.a*12+de.m;k<=ate.a*12+ate.m;k++) meses.push({a:Math.floor(k/12),m:k%12});
+  }
+  var P={resumo:pdfMarcado('pdfResumo'),fluxo:pdfMarcado('pdfFluxo'),venc:pdfMarcado('pdfVenc'),cart:pdfMarcado('pdfCart'),parc:pdfMarcado('pdfParc'),cof:pdfMarcado('pdfCof')};
+  if(!Object.keys(P).some(function(x){return P[x];})){ erro.textContent='Marque pelo menos um tipo de dado.'; return; }
+  var btn=document.getElementById('pdfGerar'); btn.disabled=true; btn.textContent='Gerando…';
+  try{
+    if(!window.VigiaPDF) await new Promise(function(res,rej){ var s=document.createElement('script'); s.src='/pdf/relatorio.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+    await window.VigiaPDF.carregar();
+    var R=function(v){ v=Number(v)||0; return (v<0?'-':'')+'R$ '+Math.abs(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'); };
+    var rels=[];
+    if(meses.length>1){   // comparação dos meses antes do detalhe de cada um
+      var tR=0,tD=0, linhas=meses.map(function(x){ var c=calcMes(x.m,x.a); tR+=c.receitas; tD+=c.despesas; return [MESF[x.m]+'/'+x.a, R(c.receitas), R(c.despesas), R(c.saldo)]; });
+      linhas.push(['Total', R(tR), R(tD), R(tR-tD)]);
+      rels.push({app:'Vigia Financeiro', cor:'#ffd700', periodo:MESF[meses[0].m]+' de '+meses[0].a+' a '+MESF[meses[meses.length-1].m]+' de '+meses[meses.length-1].a,
+        aviso:'Documento com dados financeiros pessoais. Guarde com o mesmo cuidado de um extrato do banco.',
+        secoes:[{titulo:'Resumo do período', tabela:{cols:['Mês','Receitas','Despesas','Saldo'], larg:[48,44,44,46], alin:['','d','d','d'], linhas:linhas}}]});
+    }
+    meses.forEach(function(x){ rels.push(vigiaRelatorio(x.m,x.a,P)); });
+    var nome=function(x){ return x.a+'-'+String(x.m+1).padStart(2,'0'); };
+    window.VigiaPDF.gerar(rels,{titulo:meses.length>1?'Relatório do período':'Relatório do mês',
+      nomeArquivo:'vigia-financeiro-'+nome(meses[0])+(meses.length>1?'-a-'+nome(meses[meses.length-1]):'')+'.pdf'});
+    fechar('ovPdf'); mostrarToast('PDF gerado ✓');
+  }catch(e){ erro.textContent='Não foi possível gerar o PDF agora ('+((e&&e.message)||e)+').'; }
+  finally{ btn.disabled=false; btn.textContent='Gerar PDF'; }
+}
+function pdfMarcado(id){ return document.getElementById(id).checked; }
+
+/* PDF do mês que está na tela (atalho antigo; a tela "Exportar PDF" cobre todos os casos). */
 async function exportarPdfMes(){
   var ok=await vConfirm('O PDF de '+MESF[curM]+' de '+curA+' vai mostrar todos os valores (mesmo com o olho fechado) num arquivo fora da proteção do login. Guarde como um extrato do banco.','Gerar PDF do mês?','var(--ciano)','Gerar PDF','Cancelar');
   if(!ok) return;
@@ -6302,13 +6401,19 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='33.0';
+var VERSAO='34.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'34.0', data:'28/11/2026', itens:[
+    'Exportar PDF: botão no Histórico (e em Configurações) abre uma tela para escolher o período (mês atual, um mês anterior ou vários meses) e quais dados entram',
+    'Vários meses: o PDF começa com a comparação mês a mês e o total do período',
+    'O app abre direto no painel: saíram a abertura animada antiga e a tela "Novo lançamento / Abrir painel"',
+    'O botão de instalar saiu daqui: agora fica no HUB central (instala o app Vigia, com os três apps)'
+  ]},
   {v:'33.0', data:'28/11/2026', itens:[
     'PDF do mês: em Configurações → Aplicativo, gera o relatório do mês que está na tela (saldo, de onde veio e para onde foi, vencimentos e cartões)',
     'O Financeiro pode entrar no Relatório do mês do HUB, se você marcar'

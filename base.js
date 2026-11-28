@@ -22,14 +22,16 @@
   var instalado = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   function mostrar() {
-    document.querySelectorAll('[data-instalar]').forEach(function (b) { b.hidden = instalado || !(pedido || ios); });
+    // sempre visível enquanto o app não está instalado; sem o pedido automático, mostra o passo a passo
+    document.querySelectorAll('[data-instalar]').forEach(function (b) { b.hidden = instalado; });
   }
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; mostrar(); });
   window.addEventListener('appinstalled', function () { instalado = true; pedido = null; mostrar(); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-instalar]'); if (!b) return;
     if (pedido) { pedido.prompt(); pedido.userChoice.finally(function () { pedido = null; mostrar(); }); }
-    else if (ios) alert('No iPhone: toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início".');
+    else if (ios) alert('No iPhone (Safari): toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início".');
+    else alert('Para instalar: no Chrome, toque no menu ⋮ (canto de cima) e escolha "Instalar app" ou "Adicionar à tela inicial".\n\nSe a opção não aparecer, o Vigia talvez já esteja instalado neste aparelho.');
   });
   mostrar();
 })();
