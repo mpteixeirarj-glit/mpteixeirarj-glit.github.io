@@ -1,8 +1,11 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.16.1';
+self.VE_VERSAO = '2.16.2';
 self.VE_NOVIDADES = [
+  { v: '2.16.2', itens: [
+    'Créditos em Config → Sobre: © 2026 Marcos Paulo R. Teixeira, feito com Claude (Anthropic)'
+  ] },
   { v: '2.16.1', itens: [
     'Abre direto, sem a tela de abertura piscando (ela só aparece se o carregamento demorar)'
   ] },

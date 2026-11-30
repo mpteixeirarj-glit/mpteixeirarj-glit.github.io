@@ -244,3 +244,6 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 
 /* v1.10 — transição suave entre páginas (Chrome) */
 @view-transition { navigation: auto; }
+
+/* créditos (v1.11.1) */
+.creditos{text-align:center;font-size:11px;line-height:1.7;color:var(--dim);margin:22px 0 6px}.creditos b{color:var(--txt);font-weight:400}.creditos small{display:block;font-size:10px;opacity:.8}

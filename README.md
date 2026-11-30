@@ -1,6 +1,6 @@
 # Vigia — HUB central
 
-Versão atual: **1.8.1** (HUB → Novidades e versões).
+Versão atual: **1.8.2** (HUB → Novidades e versões).
 
 Página de apresentação (`/`) e HUB (`/hub/`) da família Vigia: **Vigia Energy**, **Vigia Financeiro**
 e **Vigia Auto**. Instalado no celular vira um app só, "Vigia", que abre direto no HUB.
@@ -19,3 +19,6 @@ icons/ img/ fonts/
 
 Sem frameworks e sem build: HTML/CSS/JS puro, publicado pelo GitHub Pages a partir do `main`.
 Fonte Vigia Pixel (Press Start 2P, OFL — ver `fonts/OFL.txt`).
+
+---
+© 2026 Marcos Paulo R. Teixeira. Todos os direitos reservados. Feito com Claude (Anthropic).

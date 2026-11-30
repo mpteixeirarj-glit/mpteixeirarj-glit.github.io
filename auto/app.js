@@ -1404,6 +1404,7 @@ async function renderMais(main) {
     [el('span', { className: 'e', text: '🧭' }), 'Voltar ao HUB Vigia', el('span', { className: 'seta', text: '›' })]));
   main.appendChild(card);
   main.appendChild(el('p', { className: 'pixel', style: 'text-align:center;font-size:8px;color:var(--dim)', text: 'VIGIA AUTO v' + VERSAO }));
+  main.appendChild(el('p', { className: 'creditos', text: '© 2026 Marcos Paulo R. Teixeira' }));
 }
 
 // ========== Backup ==========
@@ -1547,6 +1548,7 @@ async function renderSobre(main) {
   });
   card.appendChild(el('h3', { text: 'Histórico de versões' }));
   card.appendChild(nov);
+  card.appendChild(el('p', { className: 'creditos' }, ['© 2026 Marcos Paulo R. Teixeira. Todos os direitos reservados.', el('br'), 'Feito por Marcos Paulo R. Teixeira, com Claude (Anthropic).', el('small', { text: 'Fonte Press Start 2P (OFL) · jsPDF (MIT)' })]));
   main.appendChild(card);
 
   const eco = el('div', { className: 'card eco' }, [el('h2', { text: '▶ Ecossistema Vigia' })]);
@@ -1558,7 +1560,7 @@ async function renderSobre(main) {
   ].forEach(x => eco.appendChild(el('a', { href: x.href || '#', className: x.atual ? 'atual' : '', 'aria-current': x.atual ? 'page' : null,
     onclick: x.atual ? (e => e.preventDefault()) : null },
     [el('span', { className: 'e', text: x.e }), el('span', {}, [el('div', { className: 't', text: x.t }), el('div', { className: 'd', text: x.d })])])));
-  eco.appendChild(el('p', { className: 'dim', style: 'margin-top:12px;text-align:center', text: 'Desenvolvido por Marcos • Rio de Janeiro' }));
+  eco.appendChild(el('p', { className: 'dim', style: 'margin-top:12px;text-align:center', text: 'Desenvolvido por Marcos Paulo R. Teixeira • Rio de Janeiro' }));
   main.appendChild(eco);
   main.appendChild(voltar('mais'));
 }

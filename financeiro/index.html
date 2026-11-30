@@ -1127,6 +1127,8 @@ body::before{display:none;}
   padding:13px 18px;box-shadow:4px 4px 0 #05060a;}
 .ob-next:active,.ob-skip:active{transform:translate(2px,2px);box-shadow:none;}
 html.fin-sessao #login{display:none;}
+.creditos-fin{text-align:center;margin:4px 0 12px}.creditos-fin small{opacity:.8}
+.sb-cred{font-size:.62rem;opacity:.75}
 </style>
 <script type="module">
 /* Login e banco ÚNICOS da Família Vigia (projeto "familia-vigia"), desde a v32.0 — o mesmo login do
@@ -1663,7 +1665,7 @@ aoMudarLogin(function(user){
   <div class="sb-rodape">
     <button class="sb-item" onclick="abrirLanc()"><span>+</span>Novo lançamento</button>
     <a class="sb-item" href="https://mpteixeirarj-glit.github.io/hub/" style="text-decoration:none"><span>⌂</span>HUB dos Vigias</a>
-    <div class="sb-versao">Vigia <span id="sbVersao">—</span></div>
+    <div class="sb-versao">Vigia <span id="sbVersao">—</span><br><span class="sb-cred">© 2026 Marcos Paulo R. Teixeira</span></div>
   </div>
 </aside>
 
@@ -2514,6 +2516,7 @@ aoMudarLogin(function(user){
     <div class="cfg-sec">
       <div class="cfg-t">Aplicativo</div>
       <div class="wa-status" style="margin-bottom:10px">Vigia <b id="cfgVersao">—</b></div>
+      <div class="cfg-d creditos-fin">© 2026 Marcos Paulo R. Teixeira. Todos os direitos reservados.<br>Feito por Marcos Paulo R. Teixeira, com Claude (Anthropic).<br><small>Fonte Press Start 2P (OFL) · jsPDF (MIT)</small></div>
       <button class="ba" style="width:100%;margin-bottom:8px;" onclick="abrirExportarPdf()">📄 Exportar PDF</button>
       <button class="ba" style="width:100%;margin-bottom:8px;" onclick="abrirNovidades()">📋 Novidades e versões</button>
       <div class="cfg-d" style="margin-top:4px">Para instalar, use o botão "Instalar o app Vigia" no HUB central.</div>
@@ -6431,13 +6434,16 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='35.1';
+var VERSAO='35.2';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'35.2', data:'30/11/2026', itens:[
+    'Créditos: © 2026 Marcos Paulo R. Teixeira, feito com Claude (Anthropic) — em Configurações → Aplicativo'
+  ]},
   {v:'35.1', data:'28/11/2026', itens:[
     'Vindo do HUB, abre direto no painel: sem a tela de login antiga aparecendo por um instante'
   ]},

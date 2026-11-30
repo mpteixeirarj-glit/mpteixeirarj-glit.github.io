@@ -25,7 +25,7 @@
     const agora = new Date();
     const rodape = () => {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(140, 140, 140);
-      doc.text('Vigia · gerado em ' + agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), M, 291);
+      doc.text('Vigia · gerado em ' + agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · © 2026 Marcos Paulo R. Teixeira', M, 291);
       doc.text('página ' + pag, 210 - M, 291, { align: 'right' });
     };
     const novaPagina = () => { rodape(); doc.addPage(); pag++; y = 18; };

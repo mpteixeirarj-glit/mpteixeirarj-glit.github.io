@@ -1,8 +1,11 @@
 /* Versão do Auto-Vigia — fonte única exibida no app (topo e Mais → Sobre).
  * A CADA atualização: suba AV_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.AV_VERSAO = '1.11.0';
+self.AV_VERSAO = '1.11.1';
 self.AV_NOVIDADES = [
+  { v: '1.11.1', data: '30/11/2026', itens: [
+    'Créditos em Mais → Sobre e versões: © 2026 Marcos Paulo R. Teixeira, feito com Claude (Anthropic)'
+  ] },
   { v: '1.11.0', data: '28/11/2026', itens: [
     'Porta de entrada única: o botão ENTRAR leva ao login do HUB e volta sozinho para o Auto depois de entrar',
     'Sem login, o Auto continua funcionando com os dados deste aparelho'

@@ -57,3 +57,6 @@ input.num{font-family:var(--mono)}
 .abertura .olho{width:96px; height:56px}
 .abertura p{font-size:12px; color:var(--ciano)}
 .abertura.sai{opacity:0}
+
+/* créditos (v2.16.2) */
+.creditos{text-align:center;font-size:11px;line-height:1.7;color:var(--dim);margin:22px 0 6px}.creditos b{color:var(--txt);font-weight:400}.creditos small{display:block;font-size:10px;opacity:.8}

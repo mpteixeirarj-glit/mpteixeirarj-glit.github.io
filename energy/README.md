@@ -1,6 +1,6 @@
 # Vigia Energy ⚡
 
-Versão atual: **2.16.1** (exibida no app: topo e ⚙️ → Configurações → Sobre).
+Versão atual: **2.16.2** (exibida no app: topo e ⚙️ → Configurações → Sobre).
 
 PWA offline-first para controle de consumo de energia elétrica residencial. HTML/CSS/JS puro, sem frameworks, sem backend.
 
@@ -93,3 +93,6 @@ python3 -m http.server 8000   # abrir http://localhost:8000/
 ```
 
 **A cada atualização**: suba `VE_VERSAO` em `version.js` (e adicione as novidades) **e** `VERSAO` em `sw.js` — os dois devem ser iguais. Sem mudar o `sw.js`, o navegador não instala a versão nova.
+
+---
+© 2026 Marcos Paulo R. Teixeira. Todos os direitos reservados. Feito com Claude (Anthropic).

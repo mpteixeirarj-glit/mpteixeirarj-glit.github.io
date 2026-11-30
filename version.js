@@ -2,8 +2,11 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.8.1';
+self.HUB_VERSAO = '1.8.2';
 self.HUB_NOVIDADES = [
+  { v: '1.8.2', data: '30/11/2026', itens: [
+    'Créditos no rodapé do HUB, na apresentação e nos PDFs: © 2026 Marcos Paulo R. Teixeira, feito com Claude (Anthropic)'
+  ] },
   { v: '1.8.1', data: '28/11/2026', itens: [
     'Correção: o botão "Instalar o app Vigia" sumia quando o HUB era aberto por um ícone antigo (Energy ou Financeiro)',
     'Dentro do app Vigia o botão não aparece (já está instalado); num ícone antigo, ele explica como instalar o novo'

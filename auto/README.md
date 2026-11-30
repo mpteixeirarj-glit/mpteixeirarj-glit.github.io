@@ -1,6 +1,6 @@
 # Vigia Auto 🚗 (antigo Auto-Vigia)
 
-Versão atual: **1.11.0** (exibida no app: topo e Mais → Sobre e versões).
+Versão atual: **1.11.1** (exibida no app: topo e Mais → Sobre e versões).
 
 PWA offline-first de controle de manutenção veicular. HTML/CSS/JS puro, sem frameworks.
 Login opcional com Google e sincronização na nuvem (Firebase, projeto `auto-vigia`) desde a v1.1.
@@ -113,3 +113,6 @@ vermelhas; com `pintavel: true`, `repintar()` troca no aparelho (canvas) os pixe
 pela cor de `vehicle.cor` (`CORES_CARRO`), mantendo luz e sombra, e guarda o resultado em memória.
 Use `artEl()` / `pintarImg()` para mostrar ilustrações (aplicam a cor). Limite conhecido: as lanternas
 vermelhas também mudam de cor.
+
+---
+© 2026 Marcos Paulo R. Teixeira. Todos os direitos reservados. Feito com Claude (Anthropic).
