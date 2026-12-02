@@ -1,8 +1,16 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.16.2';
+self.VE_VERSAO = '2.17.0';
 self.VE_NOVIDADES = [
+  { v: '2.17.0', itens: [
+    'Depois de marcar o início de ciclo, a Pesquisa mostra só o ciclo atual (dá para trocar para "Tudo")',
+    'A projeção e a simulação da conta usam o ritmo do ciclo atual, não mais todo o histórico',
+    'Novo "Consumo por dia": quanto você gastou em cada dia, em kWh e R$, com a média por dia',
+    'Trechos entre leituras mais claros: leitura inicial, leitura final, tempo, consumo e ritmo por dia',
+    'Leitura com consumo impossível para uma casa (mais de 20 kW em média) é avisada ao lançar e destacada em vermelho, com botão para corrigir',
+    'No Início, o card "Seu consumo" mostra o consumo de ontem e a média do ciclo'
+  ] },
   { v: '2.16.2', itens: [
     'Créditos em Config → Sobre: © 2026 Marcos Paulo R. Teixeira, feito com Claude (Anthropic)'
   ] },
