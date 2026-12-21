@@ -1,8 +1,16 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.17.0';
+self.VE_VERSAO = '2.18.0';
 self.VE_NOVIDADES = [
+  { v: '2.18.0', itens: [
+    'O Energy agora é só controle de consumo pelo medidor: saíram a aba Aparelhos, o registro de uso, "Uso hoje" e os Vilões',
+    'O calendário mostra quanto você gastou em cada dia (kWh) e a média do mês; tocando no dia, o consumo e as leituras',
+    'Dias sem leitura por perto aparecem apagados: o número é a média do trecho entre duas leituras, não o consumo real do dia',
+    'O cadastro inicial ficou com 3 passos: medidor, leitura inicial e tarifa',
+    'O relatório em PDF traz o consumo de cada dia do mês no lugar dos aparelhos',
+    'Os registros antigos de aparelhos e usos continuam guardados (no celular, na nuvem e no backup), só não aparecem'
+  ] },
   { v: '2.17.0', itens: [
     'Depois de marcar o início de ciclo, a Pesquisa mostra só o ciclo atual (dá para trocar para "Tudo")',
     'A projeção e a simulação da conta usam o ritmo do ciclo atual, não mais todo o histórico',

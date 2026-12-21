@@ -6,13 +6,13 @@ self.VIGIA_APPS = [
     id: 'energy', nome: 'ENERGY', cor: '#00e5ff',
     url: '/energy/app/',
     icone: '/img/energy.png',
-    resumo: 'Conta de luz sob controle: medidor, aparelhos e vilões',
+    resumo: 'Conta de luz sob controle: seu consumo dia a dia pelo medidor',
     recursos: [
       'Leituras do medidor com conferência automática de erro de digitação',
-      'Uso dos aparelhos por tempo (horas e minutos) ou por horário de início e fim',
+      'Consumo de cada dia em kWh e R$, com a média diária',
       'Conta estimada com tarifa por faixas, bandeira e impostos reais (ICMS, PIS/COFINS, COSIP)',
-      'Ciclos de faturamento e resumo de qualquer período',
-      'Calendário, pesquisa e ranking dos aparelhos que mais gastam'
+      'Ciclos de faturamento: o mês da conta separado, com projeção até o fim',
+      'Calendário com o consumo de cada dia e pesquisa por período'
     ]
   },
   {

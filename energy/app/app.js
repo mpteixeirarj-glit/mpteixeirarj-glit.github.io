@@ -20,7 +20,7 @@
   var LAMP_W = [3, 5, 6, 7, 8, 9, 10, 12, 15, 18, 20, 25, 30, 40];
   var MAX_LAMP_LINHAS = 6;
 
-  // Aparelhos pré-cadastrados (carregados uma única vez por conta, se a lista estiver vazia)
+  // Aparelhos pré-cadastrados: só referência das migrações antigas (o app não cadastra mais aparelhos desde a v2.18)
   var PRE = [
     { nome: 'Ar-condicionado', emoji: '❄️', potencias: [{ rotulo: 'Normal', watts: 1080 }] },
     { nome: 'Chuveiro Lorenzetti Fashion', emoji: '🚿', potencias: [
@@ -50,13 +50,6 @@
     { ate: 500, valor: 50.00 }, { ate: 700, valor: 60.56 }, { ate: 1000, valor: 75.00 }, { ate: null, valor: 90.00 }];
   var LIGHT_FAIXAS_ANTIGAS = JSON.stringify([{ ate: 50, tarifa: 1.00844 }, { ate: 300, tarifa: 1.22980 }, { ate: null, tarifa: 1.32689 }]);
   function vazio() { return { versao: 2, seeded: false, onboarding: false, medidores: [], leituras: [], aparelhos: [], usos: [], apagados: {}, cfgMod: 0 }; }
-  function seeds() {
-    // ids fixos: dois aparelhos que fazem o cadastro inicial não duplicam a lista ao sincronizar
-    return PRE.map(function (p, i) {
-      return { id: 'pre_' + i, nome: p.nome, icone: p.emoji, obs: p.observacao || '', medidorId: '', tipo: p.tipo || '',
-        potencias: p.potencias.map(function (x) { return { rotulo: x.rotulo, watts: x.watts }; }) };
-    });
-  }
   function novoId() {
     var a = new Uint32Array(2); crypto.getRandomValues(a);
     return a[0].toString(36) + a[1].toString(36);
@@ -92,12 +85,7 @@
     d.usos.forEach(function (u) { if (!(u.qtd > 0)) u.qtd = 1; if (u.potRotulo == null) u.potRotulo = ''; });
     if (!d.apagados || typeof d.apagados !== 'object') d.apagados = {};
     if (!(d.cfgMod >= 0)) d.cfgMod = 0;
-    if (!d.seeded && !ADIAR_SEED) {
-      if (!d.aparelhos.length) {
-        d.aparelhos = seeds();
-      }
-      d.seeded = true;
-    }
+    if (!d.seeded && !ADIAR_SEED) d.seeded = true;   // desde a v2.18 o app não cadastra aparelhos
     // v2.3: tarifa única → tarifa por faixas + bandeira. Valor antigo vira a faixa 2
     // (a mais provável); 1,00 era só o padrão nunca editado → usa a tabela Light.
     if (!d.tarifaCfg || !Array.isArray(d.tarifaCfg.faixas)) {
@@ -181,84 +169,12 @@
     }
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, rotulo ? 6000 : 2600);
   }
-  var kwhDe = function (watts, minutos, qtd) { return (watts * minutos / 60) / 1000 * (qtd || 1); };
-  var kwhUso = function (u) { return kwhDe(u.watts, u.minutos, u.qtd); };
   var ord = function (arr) { return arr.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0; }); };
   function medidor(id) { return D.medidores.find(function (m) { return m.id === id; }); }
   function nomeMed(id) {
     if (id === DESCONHECIDO) return 'Medidor desconhecido';
     var m = medidor(id); return m ? m.nome : 'Medidor removido';
   }
-  function aparelho(id) { return D.aparelhos.find(function (a) { return a.id === id; }); }
-  /* Duração: o registro guarda MINUTOS (como sempre); a tela usa horas + minutos. */
-  function fmtDur(min) {
-    min = Math.round(min);
-    if (min < 60) return min + ' min';
-    var h = Math.floor(min / 60), r = min - h * 60;
-    return h + ' h' + (r ? ' ' + r + ' min' : '');
-  }
-  function lerDuracao() {
-    var th = $('u-h').value.trim(), tm = $('u-m').value.trim();
-    if (!th && !tm) return NaN;
-    var h = th ? numero(th) : 0, m = tm ? numero(tm) : 0;
-    if (!(h >= 0) || !(m >= 0)) return NaN;
-    return Math.round((h * 60 + m) * 10) / 10;   // "1,5" h = 90 min; "90" min também vale
-  }
-  /* Modo "início e fim": o dia é o do INÍCIO; fim menor que o início termina no dia seguinte.
-   * Se o resultado cair no futuro (ex.: às 07:00 lançar 22:00→06:00 com o dia de hoje),
-   * entende-se que começou ontem. Fim = horário do registro (ts); início fica guardado. */
-  var usoModo = (function () { try { return localStorage.getItem('ve_uso_modo') === 'hor' ? 'hor' : 'dur'; } catch (e) { return 'dur'; } })();
-  function hhmm(d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
-  function lerHorario() {
-    var dia = $('u-dia').value || diaKey(new Date()), a = $('u-ini').value, b = $('u-fim').value;
-    if (!a || !b) return null;
-    var p = dia.split('-'), ha = a.split(':'), hb = b.split(':');
-    var ini = new Date(+p[0], +p[1] - 1, +p[2], +ha[0], +ha[1]), fim = new Date(+p[0], +p[1] - 1, +p[2], +hb[0], +hb[1]);
-    var virou = false, ontem = false;
-    if (fim <= ini) { fim.setDate(fim.getDate() + 1); virou = true; }
-    var futuro = function (d) { return d - Date.now() > 5 * 60000; };
-    if (futuro(fim)) {
-      // só recua um dia se o INÍCIO ainda não chegou (ex.: de manhã, lançar 19:00→23:00 ou 22:00→06:00);
-      // se já começou e o fim é mais tarde, é um fim no futuro mesmo
-      if (!futuro(ini)) return { erro: 'O fim do uso está no futuro.' };
-      ini.setDate(ini.getDate() - 1); fim.setDate(fim.getDate() - 1); ontem = true;
-      if (futuro(fim)) return { erro: 'O fim do uso está no futuro.' };
-    }
-    return { min: Math.round((fim - ini) / 60000), ini: ini, fim: fim, virou: virou, ontem: ontem };
-  }
-  function aplicarModoUso(m) {
-    usoModo = m; try { localStorage.setItem('ve_uso_modo', m); } catch (e) {}
-    $('u-bloco-hor').hidden = m !== 'hor'; $('u-bloco-dur').hidden = m === 'hor';
-    // a Qtd. fica sempre visível: no modo horário ela vai para a linha de início/fim
-    var q = $('u-campo-qtd'); if (m === 'hor') $('u-hor-l2').appendChild(q); else $('u-bloco-dur').querySelector('.linha').appendChild(q);
-    document.querySelectorAll('#u-modo .chip').forEach(function (c) { var on = c.dataset.modo === m; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
-    if (m === 'hor') { if (!$('u-dia').value) $('u-dia').value = diaKey(new Date()); if (!$('u-fim').value) $('u-fim').value = hhmm(new Date()); }
-    atualizaPotencias();
-  }
-  $('u-modo').onclick = function (e) { var c = e.target.closest('.chip'); if (c) aplicarModoUso(c.dataset.modo); };
-  ['u-ini', 'u-fim', 'u-dia'].forEach(function (id) { $(id).addEventListener('input', previewUso); });
-  function marcarChipDur() {
-    var t = lerDuracao();
-    document.querySelectorAll('#u-chips .chip').forEach(function (c) { c.classList.toggle('on', Number(c.dataset.min) === t); });
-  }
-  function potTxt(u) { return (u.potRotulo ? u.potRotulo + ' · ' : '') + nf(u.watts, 0) + ' W' + (u.qtd > 1 ? ' × ' + nf(u.qtd, 0) : ''); }
-  var ehLamp = function (a) { return !!(a && a.tipo === 'lampadas'); };
-  function lampTxt(ls) { return ls.map(function (l) { return nf(l.qtd, 0) + '×' + nf(l.w, 0) + ' W'; }).join(' + '); }
-  function faixaW(a) {
-    if (ehLamp(a)) return 'qtd. × W';
-    var ws = a.potencias.map(function (p) { return p.watts; });
-    var mn = Math.min.apply(null, ws), mx = Math.max.apply(null, ws);
-    return mn === mx ? nf(mx, 0) + ' W' : nf(mn, 0) + '–' + nf(mx, 0) + ' W';
-  }
-  /* Em qual medidor um uso entra: o do aparelho (atual), senão o gravado no uso;
-   * sem definição e com um único medidor → esse medidor. */
-  function medDoUso(u) {
-    var a = aparelho(u.aparelhoId);
-    var id = (a && a.medidorId) || u.medidorId || '';
-    if (!id && D.medidores.length === 1) id = D.medidores[0].id;
-    return id;
-  }
-
   // ───────── tarifa: faixas + bandeira ─────────
   var BANDS = ['verde', 'amarela', 'vermelha1', 'vermelha2'];
   var BAND_UI = {
@@ -424,31 +340,24 @@
   function impossivel(kwhDelta, horas) { return kwhDelta >= 5 && kwMedio(kwhDelta, horas) > KW_MAX; }
 
   // ───────── cálculo do relatório (puro sobre D) ─────────
-  /* filtro opcional {ini, fim (YYYY-MM-DD), md (medidor), ap (aparelho)}.
-   * O filtro de aparelho vale para ranking e listas, NÃO para o estimado dos
-   * intervalos — senão o "fundo" incharia com os outros aparelhos. */
+  /* filtro opcional {ini, fim (YYYY-MM-DD), md (medidor), ciclo (só o ciclo atual)}.
+   * Desde a v2.18 só leituras: o registro de aparelhos e usos saiu do app (os dados antigos
+   * continuam guardados em D.aparelhos / D.usos e na nuvem, mas não aparecem nem entram em conta). */
   function calcular(filtro) {
     var f = filtro || {}, t = null;
     var noP = function (x) { var k = diaKey(x.ts); return (!f.ini || k >= f.ini) && (!f.fim || k <= f.fim); };
     var L = ord(D.leituras.filter(function (l) { return noP(l) && (!f.md || l.medidorId === f.md) && (!f.ciclo || noCiclo(l.medidorId, l.ts)); }));
-    var U = ord(D.usos.filter(function (u) { return noP(u) && (!f.md || medDoUso(u) === f.md) && (!f.ciclo || noCiclo(medDoUso(u), u.ts)); }));
-    var Urank = f.ap ? U.filter(function (u) { return u.aparelhoId === f.ap; }) : U;
     var ids = [];
     L.forEach(function (l) { if (ids.indexOf(l.medidorId) < 0) ids.push(l.medidorId); });
     var grupos = ids.map(function (id) {
       var m = medidor(id), mult = m ? m.mult : 1;
       var LL = L.filter(function (l) { return l.medidorId === id; });
-      var Um = U.filter(function (u) { return medDoUso(u) === id; });
       var intervalos = [];
       for (var i = 1; i < LL.length; i++) {
         var a = LL[i - 1], b = LL[i];
-        // uso pertence ao intervalo pelo horário em que TERMINOU: (a, b]
-        var dentro = Um.filter(function (u) { return u.ts > a.ts && u.ts <= b.ts; });
-        var est = dentro.reduce(function (s, u) { return s + kwhUso(u); }, 0);
         var med = (b.kwh - a.kwh) * mult;
         var horas = (new Date(b.ts) - new Date(a.ts)) / 36e5;
-        intervalos.push({ de: a.ts, ate: b.ts, horas: horas, medido: med, estimado: est, fundo: med - est,
-          nUsos: dentro.length, wFundo: horas > 0 ? (med - est) / horas * 1000 : 0,
+        intervalos.push({ de: a.ts, ate: b.ts, horas: horas, medido: med,
           lIni: a.kwh, lFim: b.kwh, idIni: a.id, idFim: b.id, absurdo: impossivel(med, horas) });
       }
       var total = LL.length > 1 ? (LL[LL.length - 1].kwh - LL[0].kwh) * mult : 0;
@@ -456,22 +365,13 @@
       return { id: id, nome: nomeMed(id), mult: mult, n: LL.length, intervalos: intervalos, total: total, dias: dias,
         porDia: dias >= 0.5 ? total / dias : null };
     });
-    var rank = {};
-    Urank.forEach(function (u) {
-      var k = u.aparelhoId;
-      if (!rank[k]) rank[k] = { nome: u.nome, icone: u.icone, kwh: 0, min: 0 };
-      rank[k].kwh += kwhUso(u); rank[k].min += u.minutos;
-    });
-    var ranking = Object.keys(rank).map(function (k) { return rank[k]; }).sort(function (x, y) { return y.kwh - x.kwh; });
-    var semMed = D.medidores.length > 1 ? U.filter(function (u) { return !medDoUso(u); }).length : 0;
     var comTaxa = grupos.filter(function (g) { return g.porDia !== null; });
     var dias = L.length > 1 ? (new Date(L[L.length - 1].ts) - new Date(L[0].ts)) / 864e5 : 0;
     return {
-      grupos: grupos, ranking: ranking, semMed: semMed, tarifa: t, dias: dias, nLeituras: L.length,
+      grupos: grupos, tarifa: t, dias: dias, nLeituras: L.length,
       total: grupos.reduce(function (s, g) { return s + g.total; }, 0),
       porDia: comTaxa.length ? comTaxa.reduce(function (s, g) { return s + g.porDia; }, 0) : null,
-      diasMin: comTaxa.length ? Math.min.apply(null, comTaxa.map(function (g) { return g.dias; })) : 0,
-      usosTotalKwh: ranking.reduce(function (s, r) { return s + r.kwh; }, 0)
+      diasMin: comTaxa.length ? Math.min.apply(null, comTaxa.map(function (g) { return g.dias; })) : 0
     };
   }
 
@@ -488,7 +388,7 @@
     if (precisaOnboarding()) { mostrarOnboarding(); return; }
     fecharOnboarding();
     atualizaTarifa();
-    renderMedidores(); renderInicio(); renderResumoPeriodo(); renderHistLeituras(); renderCiclos(); renderAparelhos(); renderRepetir();
+    renderMedidores(); renderInicio(); renderResumoPeriodo(); renderHistLeituras(); renderCiclos();
     renderCalendario(); renderFiltros();
     if (abaAtual === 'pesquisa') pesquisar();
     renderCfgTarifa();
@@ -528,9 +428,6 @@
     $('l-med').required = M.length > 1;
     $('l-med-fixo').hidden = M.length !== 1;
     $('l-med-fixo').textContent = M.length === 1 ? '📟 ' + M[0].nome : '';
-    // aparelho: escolher medidor só faz sentido com 2+
-    opcoesMedidores($('a-med'), '<option value="">— não definido —</option>');
-    $('a-campo-med').hidden = M.length < 2;
     opcoesMedidores($('lh-med'), '<option value="">Todos os medidores</option>');
   }
 
@@ -546,17 +443,6 @@
     }).join('') : '<li class="vazio">Nenhuma leitura hoje.</li>';
     $('l-ver-todas').textContent = LH.length > 5 ? 'Ver todas (' + LH.length + ') →' : 'Ver todas →';
     atualizaPrevLeitura();
-    // usos de hoje: mais recente primeiro
-    var UH = ord(D.usos.filter(ehHoje)).reverse();
-    var tot = UH.reduce(function (s2, u) { return s2 + kwhUso(u); }, 0);
-    $('u-hoje').innerHTML = UH.length ? UH.map(function (u) {
-      var k = kwhUso(u);
-      return '<li><span class="h">' + (u.inicio ? hora(u.inicio) + '<br>' : '') + hora(u.ts) + '</span><span class="m">' + u.icone + ' ' + esc(u.nome) +
-        '<small>' + esc(potTxt(u)) + ' · ' + fmtDur(u.minutos) + ' · ' + kwh(k) + ' · ' + brl(custo(k)) + '</small></span>' +
-        '<button type="button" class="x" data-del-u="' + u.id + '" aria-label="Excluir uso">✕</button></li>';
-    }).join('') : '<li class="vazio">Nenhum uso registrado hoje.</li>';
-    $('u-hoje-total').innerHTML = '<span>Total estimado hoje</span><b>' + kwh(tot) + ' → ' + brl(custo(tot)) + '</b>';
-    renderVilInicio();
     // último intervalo (o mais recente entre todos os medidores)
     var R = calcular(), ultimo = null;
     R.grupos.forEach(function (g) {
@@ -567,7 +453,7 @@
     if (ultimo) {
       var ontem = diaMenos(1), co = consumoPeriodo(ontem, ontem, ''), Rc = temCiclo() ? calcular({ ciclo: true }) : null;
       var topo = '';
-      if (co.valido && co.cobertoDias >= 0.99) topo += '<div class="rp-linha destaque"><span>Ontem</span><span>' + kwh(co.kwh) + ' · ' + brl(custo(co.kwh)) + '</span></div>';
+      if (co.valido) topo += '<div class="rp-linha destaque"><span>Ontem' + (co.cobertoDias < 0.99 ? ' <small class="dim">(parcial: ' + nf(co.cobertoDias * 24, 1) + ' h com leituras)</small>' : '') + '</span><span>' + kwh(co.kwh) + ' · ' + brl(custo(co.kwh)) + '</span></div>';
       if (Rc && Rc.porDia !== null) topo += '<div class="rp-linha"><span>Média do ciclo atual</span><span>' + kwh(Rc.porDia) + '/dia · ' + brl(custo(Rc.porDia)) + '</span></div>';
       $('ult-int-corpo').innerHTML = topo + (multi ? '<div class="dim" style="font-size:12px;margin-top:6px">📟 ' + esc(ultimo.g.nome) + '</div>' : '') + htmlIntervalo(ultimo.x, ultimo.g.mult);
     }
@@ -595,6 +481,7 @@
         if (d < 0) { out.negativos++; continue; }
         if (impossivel(d, (b - a) / 36e5)) out.absurdos = (out.absurdos || 0) + 1;
         var frac = (s1 - s0) / (b - a);
+        out.maxTrechoH = Math.max(out.maxTrechoH || 0, (b - a) / 36e5);
         r.kwh += d * frac; coberto += s1 - s0;
         var v0 = L[i - 1].kwh + (L[i].kwh - L[i - 1].kwh) * (s0 - a) / (b - a), v1 = L[i - 1].kwh + (L[i].kwh - L[i - 1].kwh) * (s1 - a) / (b - a);
         if (!r.ini) r.ini = { kwh: v0, t: s0, exata: s0 === a }; r.fim = { kwh: v1, t: s1, exata: s1 === b };
@@ -808,120 +695,6 @@
     $('l-prev').textContent = ult ? 'Última deste medidor: ' + nf(ult.kwh, 1) + ' kWh em ' + dt(ult.ts) : '';
   }
 
-  function renderAparelhos() {
-    var A = D.aparelhos;
-    $('a-lista').innerHTML = A.length ? A.map(function (a) {
-      var mx = Math.max.apply(null, a.potencias.map(function (p) { return p.watts; }));
-      return '<li><span class="ic">' + a.icone + '</span><span class="info"><b>' + esc(a.nome) + '</b><small class="num">' + faixaW(a) +
-        (ehLamp(a) ? ' · ' + brl(custo(kwhDe(10, 60))) + '/h por 10 W' :
-          (a.potencias.length > 1 ? ' · ' + a.potencias.length + ' potências' : '') + ' · até ' + brl(custo(kwhDe(mx, 60))) + '/h') +
-        '</small>' + (D.medidores.length > 1 ? '<select class="sel-med" data-ap-med="' + a.id + '" aria-label="Medidor do aparelho">' +
-          '<option value="">— medidor não definido —</option>' + D.medidores.map(function (m) {
-            return '<option value="' + m.id + '"' + (m.id === a.medidorId ? ' selected' : '') + '>📟 ' + esc(m.nome) + '</option>';
-          }).join('') + '</select>' : '') + (a.obs ? '<small style="display:block;color:var(--amarelo)">' + esc(a.obs) + '</small>' : '') +
-        '</span><button type="button" class="x" data-del-a="' + a.id + '" aria-label="Excluir">✕</button></li>';
-    }).join('') : '<li class="vazio">Cadastre seus aparelhos. A potência fica na etiqueta.</li>';
-    var sel = $('u-ap'), atual = sel.value;
-    sel.innerHTML = A.length ? A.map(function (a) { return '<option value="' + a.id + '">' + a.icone + ' ' + esc(a.nome) + ' (' + faixaW(a) + ')</option>'; }).join('')
-      : '<option value="">— cadastre um aparelho primeiro —</option>';
-    if (atual && aparelho(atual)) sel.value = atual;
-    atualizaPotencias();
-  }
-
-  // linhas "quantidade × W" para conjuntos de lâmpadas
-  function linhaLamp(q, w) {
-    return '<div class="pot-linha lamp-linha"><input class="num" inputmode="numeric" value="' + (q || '') + '" placeholder="Qtd." aria-label="Quantidade de lâmpadas">' +
-      '<span class="vezes">×</span><input class="num" inputmode="decimal" list="lamp-w" value="' + (w || '') + '" placeholder="W" aria-label="Potência de cada lâmpada (W)">' +
-      '<button type="button" class="x lamp-del" aria-label="Remover linha">✕</button></div>';
-  }
-  function preencheLamps(a) {
-    var ult = ord(D.usos).filter(function (u) { return u.aparelhoId === a.id && Array.isArray(u.lampadas); }).pop();
-    var ls = ult ? ult.lampadas : [{ qtd: 1, w: a.potencias[0] ? a.potencias[0].watts : 9 }];
-    $('u-lamps').innerHTML = ls.map(function (l) { return linhaLamp(l.qtd, l.w); }).join('');
-    $('u-lamp-dica').textContent = ult ? 'Preenchido com o último uso deste aparelho.' : '';
-  }
-  function lerLamps() {
-    var out = [], ok = true;
-    document.querySelectorAll('#u-lamps .lamp-linha').forEach(function (r) {
-      var ins = r.querySelectorAll('input'), qt = ins[0].value.trim(), wt = ins[1].value.trim();
-      if (qt === '' && wt === '') return;
-      var q = numero(qt), w = numero(wt);
-      if (!(q >= 1 && q <= 500 && q === Math.floor(q)) || !(w > 0 && w <= 500)) { ok = false; return; }
-      out.push({ qtd: q, w: w });
-    });
-    return ok ? out : null;
-  }
-
-  function atualizaPotencias() {
-    var a = aparelho($('u-ap').value), sel = $('u-pot'), atual = sel.value;
-    var lamp = ehLamp(a);
-    $('u-campo-lamp').hidden = !lamp; $('u-campo-qtd').hidden = lamp;
-    if (lamp && $('u-lamps').dataset.ap !== a.id) { preencheLamps(a); $('u-lamps').dataset.ap = a.id; }
-    var multi = !!(a && a.potencias.length > 1) && !lamp;
-    $('u-campo-pot').hidden = !multi;
-    sel.innerHTML = a ? a.potencias.map(function (p, i) { return '<option value="' + i + '">' + esc(p.rotulo) + ' — ' + nf(p.watts, 0) + ' W</option>'; }).join('') : '';
-    if (multi) sel.value = atual && Number(atual) < a.potencias.length ? atual : String(Math.min(1, a.potencias.length - 1));
-    $('u-obs').hidden = !(a && a.obs);
-    $('u-obs').textContent = a && a.obs ? a.obs : '';
-    previewUso();
-  }
-  function usoDoForm() {
-    var a = aparelho($('u-ap').value); if (!a) return null;
-    if (ehLamp(a)) {
-      var ls = lerLamps(), tw = ls ? ls.reduce(function (s, l) { return s + l.qtd * l.w; }, 0) : NaN;
-      return comHorario({ a: a, p: { rotulo: ls ? lampTxt(ls) : '', watts: tw }, m: lerDuracao(), q: 1, lampadas: ls });
-    }
-    var p = a.potencias[Number($('u-pot').value) || 0] || a.potencias[0];
-    var q = numero($('u-qtd').value);
-    return comHorario({ a: a, p: p, m: lerDuracao(), q: $('u-qtd').value.trim() === '' ? 1 : q });
-  }
-  function comHorario(f) {
-    if (usoModo !== 'hor') return f;
-    var h = lerHorario(); f.hor = h; f.m = h && !h.erro ? h.min : NaN;
-    return f;
-  }
-  function previewUso() {
-    var f = usoDoForm();
-    if (f && f.hor && f.hor.erro) { $('u-prev').innerHTML = '<span class="neg">' + f.hor.erro + '</span>'; return; }
-    var extra = f && f.lampadas && f.lampadas.length ? '<span class="num">' + esc(f.p.rotulo) + ' = ' + nf(f.p.watts, 0) + ' W</span><br>' : '';
-    if (f && f.lampadas === null) { $('u-prev').innerHTML = '<span class="neg">Confira quantidade (inteiro) e potência (W) das lâmpadas.</span>'; return; }
-    var faixaH = f && f.hor ? (f.hor.ontem ? 'ontem ' : '') + hhmm(f.hor.ini) + ' → ' + (f.hor.virou ? (f.hor.ontem ? 'hoje ' : 'dia seguinte ') : '') + hhmm(f.hor.fim) + ' = ' : '';
-    $('u-prev').innerHTML = f && f.m > 0 && f.q > 0 && f.p.watts > 0 ? extra + '<span class="num">' + faixaH + fmtDur(f.m) + ' → ≈ ' + kwh(kwhDe(f.p.watts, f.m, f.q)) + ' · ' + brl(custo(kwhDe(f.p.watts, f.m, f.q))) + '</span>' : '';
-  }
-
-  /* ↻ Repetir último uso: o último REGISTRADO (ordem de inclusão, não de horário —
-   * quem lança um uso de ontem espera repetir esse). Registra na hora, com "agora". */
-  function ultimoUso() { return D.usos.length ? D.usos[D.usos.length - 1] : null; }
-  function renderRepetir() {
-    var u = ultimoUso();
-    $('u-repetir-card').hidden = !u;
-    if (!u) return;
-    var k = kwhUso(u);
-    $('u-repetir-desc').innerHTML = u.icone + ' ' + esc(u.nome) + '<br><span class="num">' + esc(potTxt(u)) + ' · ' + fmtDur(u.minutos) + ' · ' +
-      kwh(k) + ' · ' + brl(custo(k)) + '</span>' +
-      (aparelho(u.aparelhoId) ? '' : '<br><span class="neg">Aparelho excluído — repete com os dados gravados.</span>');
-  }
-  function repetirUltimo() {
-    var u = ultimoUso(); if (!u) return;
-    var a = aparelho(u.aparelhoId);
-    var novo = Object.assign({}, u, { id: novoId(), ts: new Date().toISOString(),
-      medidorId: (a && a.medidorId) || u.medidorId || '' });
-    if (u.lampadas) novo.lampadas = u.lampadas.map(function (l) { return { qtd: l.qtd, w: l.w }; });
-    if (u.inicio) novo.inicio = new Date(Date.now() - u.minutos * 60000).toISOString();
-    D.usos.push(novo); salvar(); render();
-    toast('REPETIDO: ' + u.nome.toUpperCase() + ' ✓', 'DESFAZER', function () {
-      D.usos = D.usos.filter(function (x) { return x.id !== novo.id; }); salvar(); render(); toast('DESFEITO');
-    });
-  }
-  $('u-repetir').onclick = repetirUltimo;
-
-  function linhaUso(u, semExcluir) {
-    var k = kwhUso(u);
-    return '<li><span class="ic">' + u.icone + '</span><span class="info"><b>' + esc(u.nome) + '</b><small><span class="num">' + esc(potTxt(u)) + '<br>' + fmtDur(u.minutos) +
-      ' · ' + kwh(k) + ' · ' + brl(custo(k)) + '</span><br>' + (u.inicio ? dt(u.inicio) + ' → ' + hora(u.ts) : dt(u.ts)) + '</small></span>' +
-      (semExcluir === true ? '' : '<button type="button" class="x" data-del-u="' + u.id + '" aria-label="Excluir">✕</button>') + '</li>';
-  }
-
   function kpi(rot, v, s) { return '<div class="kpi"><div class="r">' + rot + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
 
   function simulacaoHtml(mes) {
@@ -941,23 +714,17 @@
   }
 
   /* Um trecho entre duas leituras: leitura inicial, final, tempo, consumo e ritmo.
-   * Aparelhos anotados / resto só aparecem quando houver usos registrados no trecho. */
+   */
   function htmlIntervalo(x, mult) {
     var h = '<div class="intervalo' + (x.absurdo ? ' absurdo' : '') + '"><div class="per">' + dt(x.de) + ' → ' + dt(x.ate) + ' <span class="dim">(' + fmtHoras(x.horas) + ')</span></div><table class="tab">' +
       '<tr><td>Leitura inicial</td><td class="n">' + nf(x.lIni, 1) + ' kWh<small>' + dt(x.de) + '</small></td></tr>' +
       '<tr><td>Leitura final</td><td class="n">' + nf(x.lFim, 1) + ' kWh<small>' + dt(x.ate) + '</small></td></tr>' +
       '<tr class="consumo"><td>Consumo' + (mult && mult !== 1 ? ' (×' + nf(mult, 2) + ')' : '') + '</td><td class="n">' + kwh(x.medido) + '<small>' + brl(custo(x.medido)) + '</small></td></tr>';
     if (x.horas > 0 && x.medido >= 0) h += '<tr><td class="dim">Ritmo</td><td class="n dim">≈ ' + kwh(x.medido / x.horas * 24) + '/dia<small>' + nf(x.medido / x.horas * 1000, 0) + ' W em média</small></td></tr>';
-    if (x.nUsos) {
-      var fcls = x.fundo >= 0 ? 'pos' : 'neg';
-      h += '<tr><td>Aparelhos anotados (' + x.nUsos + ')</td><td class="n">' + kwh(x.estimado) + '</td></tr>' +
-        '<tr><td class="' + fcls + '">Resto (geladeira, standby…)</td><td class="n ' + fcls + '">' + kwh(x.fundo) + '</td></tr>';
-    }
     h += '</table>';
     if (x.medido < 0) h += '<div class="alerta">⚠ A leitura final é menor que a inicial — erro de digitação ou troca de medidor.' + botoesCorrigir(x) + '</div>';
     else if (x.absurdo) h += '<div class="alerta">⚠ ' + nf(x.medido, 0) + ' kWh em ' + fmtHoras(x.horas) + ' = ≈ ' + nf(kwMedio(x.medido, x.horas), 0) +
       ' kW ligados sem parar. Uma casa não chega a isso: quase certamente uma leitura foi digitada errada (dígito a mais ou trocado). Ela distorce o consumo, a média e a conta.' + botoesCorrigir(x) + '</div>';
-    else if (x.nUsos && x.fundo < 0) h += '<div class="alerta">⚠ Os aparelhos anotados somam mais do que o relógio mediu — potência, minutos ou horário errados.</div>';
     return h + '</div>';
   }
   function botoesCorrigir(x) {
@@ -992,10 +759,10 @@
     var max = Math.max.apply(null, dias.map(function (x) { return x.c.kwh; })) || 1;
     var h = inteiros.length ? '<div class="dias-media"><span>Média por dia<br><small class="dim">' + inteiros.length + ' dia' + (inteiros.length === 1 ? '' : 's') + ' completo' + (inteiros.length === 1 ? '' : 's') + '</small></span><span><b>' + kwh(soma / inteiros.length) + '</b><br><small class="dim">' + brl(custo(soma / inteiros.length)) + '/dia</small></span></div>' : '';
     h += dias.slice().reverse().map(function (x) {
-      var parcial = x.c.cobertoDias < 0.99, ruim = !!x.c.absurdos;
+      var parcial = x.c.cobertoDias < 0.99, ruim = !!x.c.absurdos, media = x.c.maxTrechoH > 48;
       return '<div class="dia-l' + (ruim ? ' alerta-d' : '') + '"><span class="d">' + DIAS[x.d.getDay()] + ' ' + dataBr(x.k).slice(0, 5) + (x.k === hojeK ? ' · hoje' : '') + '</span><span></span>' +
         '<span class="v">' + kwh(x.c.kwh) + ' · ' + brl(custo(x.c.kwh)) + '</span><span class="barra"><i style="width:' + (x.c.kwh / max * 100).toFixed(1) + '%"></i></span>' +
-        (parcial || ruim ? '<small>' + (parcial ? 'parcial: ' + nf(x.c.cobertoDias * 24, 1) + ' h com leituras' : '') + (parcial && ruim ? ' · ' : '') + (ruim ? '⚠ inclui leitura com consumo impossível' : '') + '</small>' : '') + '</div>';
+        (parcial || ruim || media ? '<small>' + [parcial ? 'parcial: ' + nf(x.c.cobertoDias * 24, 1) + ' h com leituras' : '', media ? '≈ média de ' + nf(x.c.maxTrechoH / 24, 0) + ' dias sem leitura' : '', ruim ? '⚠ inclui leitura com consumo impossível' : ''].filter(Boolean).join(' · ') + '</small>' : '') + '</div>';
     }).join('');
     h += '<p class="rp-nota">O relógio só mostra o total entre uma leitura e outra; o app reparte esse consumo pelas horas do trecho. Quanto mais leituras (ex.: ao acordar e ao dormir), mais fiel fica cada dia.' +
       (cortado ? ' Mostrando os últimos 60 dias; use as datas para ver outros.' : '') + '</p>';
@@ -1041,18 +808,7 @@
 
     $('r-sim').innerHTML = simulacaoHtml(mes || null);
     $('r-dias').innerHTML = htmlConsumoDias(filtro || {});
-    var max = R.ranking.length ? R.ranking[0].kwh : 0;
-    $('r-rank').innerHTML = R.ranking.length ? R.ranking.map(function (r, i) {
-      var pct = R.usosTotalKwh ? r.kwh / R.usosTotalKwh * 100 : 0;
-      var cor = i === 0 ? 'var(--vermelho)' : i < 3 ? 'var(--amarelo)' : 'var(--ciano)';
-      return '<div class="rank"><div class="top"><span>' + (i + 1) + '. ' + r.icone + ' ' + esc(r.nome) + ' <span class="dim">(' + nf(r.min / 60, 1) + ' h)</span></span>' +
-        '<span class="num">' + kwh(r.kwh) + ' · ' + brl(custo(r.kwh)) + '</span></div>' +
-        '<div class="barra"><i style="width:' + (max ? r.kwh / max * 100 : 0).toFixed(1) + '%;--c:' + cor + '"></i></div>' +
-        '<div class="dim num" style="font-size:11px;margin-top:2px">' + nf(pct, 0) + '% do uso registrado</div></div>';
-    }).join('') : '<p class="vazio">Registre usos de aparelhos para ver o ranking.</p>';
-
-    var aviso = R.semMed ? '<p class="alerta">⚠ ' + R.semMed + ' uso(s) de aparelhos sem medidor definido não entram no cálculo de fundo. Defina o medidor no cadastro do aparelho.</p>' : '';
-    $('r-int').innerHTML = aviso + (R.grupos.length ? R.grupos.map(function (g) {
+    $('r-int').innerHTML = (R.grupos.length ? R.grupos.map(function (g) {
       var cab = '<div class="grupo-med"><h3>📟 ' + esc(g.nome) + (g.mult !== 1 ? ' (×' + nf(g.mult, 2) + ')' : '') + '</h3>' +
         '<div class="dim num" style="font-size:12px">' + g.n + ' leituras · consumo ' + kwh(g.total) + ' · ' + brl(custo(g.total)) + (g.porDia !== null ? ' · ' + kwh(g.porDia) + '/dia' : '') + '</div>';
       if (g.id === DESCONHECIDO) cab += '<p class="alerta">Leituras antigas sem medidor (havia mais de um medidor na migração).</p>';
@@ -1070,36 +826,43 @@
     arr.forEach(function (x) { var k = diaKey(x.ts); (m[k] = m[k] || []).push(x); });
     return m;
   }
+  /* Consumo de um dia pelo medidor (rateio entre leituras), ou null sem leituras cobrindo o dia. */
+  function consumoDia(k) { var c = consumoPeriodo(k, k, ''); return c.valido ? c : null; }
   function renderCalendario() {
-    var L = porDia(D.leituras), U = porDia(D.usos), hojeK = diaKey(new Date());
+    var L = porDia(D.leituras), hojeK = diaKey(new Date());
     $('cal-titulo').textContent = MESES[cal.mes].toUpperCase() + ' ' + cal.ano;
     var prim = new Date(cal.ano, cal.mes, 1).getDay(), n = new Date(cal.ano, cal.mes + 1, 0).getDate();
     var h = DIAS.map(function (d) { return '<div class="dow">' + d.toUpperCase() + '</div>'; }).join('');
     for (var i = 0; i < prim; i++) h += '<div class="dia fora" aria-hidden="true"></div>';
-    var kwhMes = 0, nL = 0, nU = 0;
+    var kwhMes = 0, nL = 0, nDias = 0, kwhInteiros = 0, nInteiros = 0;
     for (var dd = 1; dd <= n; dd++) {
-      var k = cal.ano + '-' + p2(cal.mes + 1) + '-' + p2(dd), l = (L[k] || []).length, u = (U[k] || []).length;
-      nL += l; nU += u; (U[k] || []).forEach(function (x) { kwhMes += kwhUso(x); });
-      h += '<button type="button" class="dia' + (k === hojeK ? ' hoje' : '') + (k === cal.sel ? ' sel' : '') + '" data-dia="' + k + '" aria-label="' + dd + ' — ' + l + ' leituras, ' + u + ' usos">' +
-        '<span>' + dd + '</span><span class="marcas">' + (l ? '<i class="m l">' + l + '</i>' : '') + (u ? '<i class="m u">' + u + '</i>' : '') + '</span></button>';
+      var k = cal.ano + '-' + p2(cal.mes + 1) + '-' + p2(dd), l = (L[k] || []).length, c = k <= hojeK ? consumoDia(k) : null;
+      nL += l;
+      if (c) { kwhMes += c.kwh; nDias++; if (c.cobertoDias >= 0.99) { kwhInteiros += c.kwh; nInteiros++; } }
+      h += '<button type="button" class="dia' + (k === hojeK ? ' hoje' : '') + (k === cal.sel ? ' sel' : '') + (c && c.absurdos ? ' alto' : '') + (c && c.maxTrechoH > 48 ? ' est' : '') + '" data-dia="' + k + '" aria-label="' + dd +
+        (c ? ' — ' + nf(c.kwh, 1) + ' kWh' : '') + ' — ' + l + ' leitura' + (l === 1 ? '' : 's') + '">' +
+        '<span>' + dd + '</span>' + (c ? '<span class="kd">' + nf(c.kwh, c.kwh < 100 ? 1 : 0) + '</span>' : '') +
+        '<span class="marcas">' + (l ? '<i class="m l">' + l + '</i>' : '') + '</span></button>';
     }
     $('cal').innerHTML = h;
-    $('cal-resumo').innerHTML = 'No mês: ' + nL + ' leituras · ' + nU + ' usos · <span class="num">' + kwh(kwhMes) + ' · ' + brl(custo(kwhMes)) + '</span> estimados';
+    $('cal-resumo').innerHTML = nDias ? 'No mês: <span class="num">' + kwh(kwhMes) + ' · ' + brl(custo(kwhMes)) + '</span> em ' + nDias + ' dia' + (nDias === 1 ? '' : 's') +
+      (nInteiros ? ' · média <span class="num">' + kwh(kwhInteiros / nInteiros) + '/dia</span>' : '') + ' · ' + nL + ' leitura' + (nL === 1 ? '' : 's') :
+      'No mês: ' + nL + ' leitura' + (nL === 1 ? '' : 's') + ' · sem leituras suficientes para calcular o consumo.';
     renderPainelDia();
   }
   function renderPainelDia() {
     var k = cal.sel, box = $('cal-painel');
     if (!k || k.slice(0, 7) !== cal.ano + '-' + p2(cal.mes + 1)) { box.innerHTML = ''; return; }
-    var L = ord(D.leituras.filter(function (x) { return diaKey(x.ts) === k; }));
-    var U = ord(D.usos.filter(function (x) { return diaKey(x.ts) === k; }));
-    var tot = U.reduce(function (s, u) { return s + kwhUso(u); }, 0);
+    var L = ord(D.leituras.filter(function (x) { return diaKey(x.ts) === k; })), c = k <= diaKey(new Date()) ? consumoDia(k) : null;
     var p = k.split('-'), titulo = DIAS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ', ' + p[2] + '/' + p[1] + '/' + p[0];
     box.innerHTML = '<div class="painel"><div class="painel-top"><h3>' + titulo + '</h3><button type="button" class="x" id="cal-fechar" aria-label="Fechar">✕</button></div>' +
+      (c ? '<div class="total-box"><span>Consumo do dia' + (c.cobertoDias < 0.99 ? ' <small class="dim">(parcial: ' + nf(c.cobertoDias * 24, 1) + ' h com leituras)</small>' : '') + '</span><b>' + kwh(c.kwh) + ' · ' + brl(custo(c.kwh)) + '</b></div>' +
+        (c.absurdos ? '<div class="alerta">⚠ Inclui um trecho com consumo impossível — confira as leituras.</div>' : '') +
+        (c.maxTrechoH > 48 ? '<p class="rp-nota">Sem leituras perto deste dia: o valor é a média de um trecho de ' + nf(c.maxTrechoH / 24, 0) + ' dias entre duas leituras, não o consumo real do dia.</p>' : '')
+        : '<p class="vazio">Sem leituras antes e depois deste dia para calcular o consumo.</p>') +
       '<h3>LEITURAS</h3>' + (L.length ? '<ul class="lista">' + L.map(function (l) {
         return '<li><span class="ic">⚡</span><span class="info"><b class="num">' + nf(l.kwh, 1) + ' kWh</b><small>' + esc(nomeMed(l.medidorId)) + ' · ' + hora(l.ts) + '</small></span></li>';
-      }).join('') + '</ul>' : '<p class="vazio">Nenhuma leitura.</p>') +
-      '<h3>USOS</h3>' + (U.length ? '<ul class="lista">' + U.map(function (u) { return linhaUso(u, true); }).join('') + '</ul>' : '<p class="vazio">Nenhum uso.</p>') +
-      '<div class="total-box"><span>Total estimado do dia</span><b>' + kwh(tot) + ' · ' + brl(custo(tot)) + '</b></div></div>';
+      }).join('') + '</ul>' : '<p class="vazio">Nenhuma leitura neste dia.</p>') + '</div>';
   }
   $('cal').onclick = function (e) {
     var b = e.target.closest('button.dia'); if (!b) return;
@@ -1114,9 +877,6 @@
 
   // ───────── pesquisa ─────────
   function renderFiltros() {
-    var sa = $('p-ap'), atual = sa.value;
-    sa.innerHTML = '<option value="">Todos</option>' + D.aparelhos.map(function (a) { return '<option value="' + a.id + '">' + a.icone + ' ' + esc(a.nome) + '</option>'; }).join('');
-    if (atual && aparelho(atual)) sa.value = atual;
     opcoesMedidores($('p-med'), '<option value="">Todos</option>');
   }
   /* Modo da Pesquisa: com marca de ciclo, abre no CICLO ATUAL; datas preenchidas mandam. */
@@ -1126,7 +886,7 @@
     if (pModo === 'tudo' || !temCiclo()) return 'tudo';
     return 'ciclo';
   }
-  function filtroAtual() { var f = { ini: $('p-ini').value, fim: $('p-fim').value, ap: $('p-ap').value, md: $('p-med').value }; if (modoPesquisa() === 'ciclo') f.ciclo = true; return f; }
+  function filtroAtual() { var f = { ini: $('p-ini').value, fim: $('p-fim').value, md: $('p-med').value }; if (modoPesquisa() === 'ciclo') f.ciclo = true; return f; }
   $('p-modo').addEventListener('click', function (e) {
     var c = e.target.closest('.chip'); if (!c) return;
     pModo = c.dataset.modo; $('p-ini').value = $('p-fim').value = ''; pesquisar();
@@ -1137,7 +897,7 @@
     return ts.length === 1 || ts.every(function (t) { return t === ts[0]; }) ? 'desde ' + dt(ts[0]) : 'desde a marca de ciclo de cada medidor';
   }
   function pesquisar() {
-    var f = filtroAtual(), ini = f.ini, fim = f.fim, ap = f.ap, md = f.md;
+    var f = filtroAtual(), ini = f.ini, fim = f.fim, md = f.md;
     if (ini && fim && ini > fim) { toast('DATA INICIAL APÓS A FINAL'); return; }
     renderRelatorio(f);
     var modo = modoPesquisa();
@@ -1145,25 +905,16 @@
     $('p-modo').hidden = !temCiclo();
     var noPeriodo = function (x) { var k = diaKey(x.ts); return (!ini || k >= ini) && (!fim || k <= fim); };
     var L = ord(D.leituras.filter(function (l) { return noPeriodo(l) && (!md || l.medidorId === md) && (!f.ciclo || noCiclo(l.medidorId, l.ts)); })).reverse();
-    var U = ord(D.usos.filter(function (u) { return noPeriodo(u) && (!ap || u.aparelhoId === ap) && (!md || medDoUso(u) === md) && (!f.ciclo || noCiclo(medDoUso(u), u.ts)); })).reverse();
-    var tot = U.reduce(function (s, u) { return s + kwhUso(u); }, 0);
     $('p-filtro').textContent = 'Mostrando: ' + (modo === 'ciclo' ? 'ciclo atual (' + textoCiclo(md) + ') → hoje' : (ini ? dataBr(ini) : 'início') + ' → ' + (fim ? dataBr(fim) : 'hoje')) +
-      (ap && aparelho(ap) ? ' · ' + aparelho(ap).nome : '') + (md ? ' · ' + nomeMed(md) : '');
+      (md ? ' · ' + nomeMed(md) : '');
     $('p-res').innerHTML = '<h2 id="p-leituras">⚡ LEITURAS (' + L.length + ')</h2>' + (L.length ? '<div class="rolagem"><table class="tabela"><thead><tr><th>DATA/HORA</th><th>MEDIDOR</th><th class="n">KWH</th><th></th></tr></thead><tbody>' +
         L.map(function (l) { return '<tr><td class="num">' + dt(l.ts) + badgesLeitura(l) + obsLeitura(l) + '</td><td>' + esc(nomeMed(l.medidorId)) + '</td><td class="n">' + nf(l.kwh, 1) + '</td><td class="n">' + acoesLeitura(l) + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<p class="vazio">Nenhuma leitura.</p>') +
-      '<h2 style="margin-top:18px">📋 USOS (' + U.length + ')</h2>' + (U.length ? '<div class="rolagem"><table class="tabela larga"><thead><tr><th>DATA/HORA</th><th>APARELHO</th><th>POTÊNCIA</th><th class="n">TEMPO</th><th class="n">KWH</th><th class="n">CUSTO</th><th></th></tr></thead><tbody>' +
-        U.map(function (u) {
-          var k = kwhUso(u);
-          return '<tr><td class="num">' + dt(u.ts) + (u.inicio ? '<br><span class="dim">desde ' + hora(u.inicio) + '</span>' : '') + '</td><td>' + u.icone + ' ' + esc(u.nome) + '</td><td>' + esc(potTxt(u)) + '</td><td class="n">' + fmtDur(u.minutos) +
-            '</td><td class="n">' + nf(k, 3) + '</td><td class="n">' + brl(custo(k)) + '</td><td class="n"><button type="button" class="x" data-del-u="' + u.id + '" aria-label="Excluir uso">✕</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : '<p class="vazio">Nenhum uso.</p>') +
-      '<div class="total-box"><span>Total dos usos no período</span><b>' + kwh(tot) + ' · ' + brl(custo(tot)) + '</b></div>';
+        '</tbody></table></div>' : '<p class="vazio">Nenhuma leitura.</p>');
   }
   function primeiroDia() { var L = ord(D.leituras); return L.length ? diaKey(L[0].ts) : diaKey(new Date()); }
   function dataBr(k) { var p = k.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
   $('f-pesq').onsubmit = function (e) { e.preventDefault(); pesquisar(); };
-  function limparFiltros() { $('p-ini').value = $('p-fim').value = ''; $('p-ap').value = ''; $('p-med').value = ''; pModo = null; }
+  function limparFiltros() { $('p-ini').value = $('p-fim').value = ''; $('p-med').value = ''; pModo = null; }
   $('p-limpar').onclick = function () { limparFiltros(); pesquisar(); };
   // atalhos do Início para a Pesquisa
   function rolarPara(id) { setTimeout(function () { var el = $(id); if (el) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -110); } }, 30); }
@@ -1174,46 +925,8 @@
   };
   $('ult-int-ver').onclick = function () { limparFiltros(); irPara('pesquisa'); rolarPara('card-dias'); };
 
-  // ───────── atalho dos vilões no Início ─────────
-  var VIL_KEY = 've_viloes_periodo', VIL_ROT = { hoje: 'hoje', '7': 'nos últimos 7 dias', '30': 'nos últimos 30 dias', tudo: 'em todo o histórico' };
-  var vilPer = '30';
-  try { var vp = localStorage.getItem(VIL_KEY); if (VIL_ROT[vp]) vilPer = vp; } catch (er) {}
-  function vilInicioData() { // 1º dia do período (inclusive), ou '' para tudo
-    if (vilPer === 'tudo') return '';
-    var d = new Date(); if (vilPer !== 'hoje') d.setDate(d.getDate() - (Number(vilPer) - 1));
-    return diaKey(d);
-  }
-  function renderVilInicio() {
-    document.querySelectorAll('#vil-ini .chip').forEach(function (c) { var on = c.dataset.per === vilPer; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
-    var R = calcular({ ini: vilInicioData() }), top = R.ranking.slice(0, 3), max = top.length ? top[0].kwh : 0;
-    if (!top.length) {
-      $('vil-corpo').innerHTML = '<p class="vazio">Nenhum uso registrado ' + VIL_ROT[vilPer] + '.</p>';
-      $('vil-ver').hidden = true; return;
-    }
-    $('vil-ver').hidden = false;
-    var resto = R.ranking.slice(3), kResto = resto.reduce(function (s2, r) { return s2 + r.kwh; }, 0);
-    $('vil-corpo').innerHTML = top.map(function (r, i) {
-      var pct = R.usosTotalKwh ? r.kwh / R.usosTotalKwh * 100 : 0;
-      var cor = i === 0 ? 'var(--vermelho)' : 'var(--amarelo)';
-      return '<div class="rank"><div class="top"><span>' + (i + 1) + '. ' + r.icone + ' ' + esc(r.nome) + '</span>' +
-        '<span class="num">' + brl(custo(r.kwh)) + ' · ' + nf(pct, 0) + '%</span></div>' +
-        '<div class="barra"><i style="width:' + (max ? r.kwh / max * 100 : 0).toFixed(1) + '%;--c:' + cor + '"></i></div></div>';
-    }).join('') +
-      '<p class="vil-resumo num">' + kwh(R.usosTotalKwh) + ' · ' + brl(custo(R.usosTotalKwh)) + ' em usos registrados ' + VIL_ROT[vilPer] +
-      (resto.length ? ' · +' + resto.length + ' aparelho' + (resto.length === 1 ? '' : 's') + ' (' + nf(R.usosTotalKwh ? kResto / R.usosTotalKwh * 100 : 0, 0) + '%)' : '') + '</p>';
-  }
-  $('vil-ini').addEventListener('click', function (e) {
-    var c = e.target.closest('.chip'); if (!c) return;
-    vilPer = c.dataset.per; try { localStorage.setItem(VIL_KEY, vilPer); } catch (er) {}
-    renderVilInicio();
-  });
-  $('vil-ver').onclick = function () {
-    limparFiltros(); var ini = vilInicioData(); if (ini) $('p-ini').value = ini;
-    irPara('pesquisa'); rolarPara('card-rank');
-  };
-
   // ───────── navegação ─────────
-  var ABAS = ['inicio', 'medidor', 'aparelhos', 'calendario', 'pesquisa', 'config'];
+  var ABAS = ['inicio', 'medidor', 'calendario', 'pesquisa', 'config'];
   var abaAtual = 'inicio';
   function irPara(aba) {
     if (ABAS.indexOf(aba) < 0) aba = 'inicio';
@@ -1277,7 +990,7 @@
   }, { passive: true });
 
   /* Relatório do MÊS CORRENTE para o PDF do HUB (/pdf/relatorio.js). Mesmos cálculos da tela:
-   * consumo rateado entre leituras, custo pela tarifa configurada, ranking dos aparelhos. */
+   * consumo rateado entre leituras, custo pela tarifa configurada, consumo de cada dia. */
   window.vigiaRelatorio = function () {
     var hoje = new Date(), iniK = diaKey(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), fimK = diaKey(hoje);
     var r = consumoPeriodo(iniK, fimK, ''), itens = [];
@@ -1286,15 +999,18 @@
         ['Custo estimado até hoje', brl(custo(r.kwh)), true], ['Conta de 30 dias neste ritmo (estimativa)', brl(calcularCusto(r.media * 30))]);
     } else itens.push(['Consumo do mês', 'leituras insuficientes neste mês']);
     itens.push(['Bandeira tarifária', obterNomeBandeira().replace(/^Bandeira /, '')], ['Distribuidora', D.tarifaCfg.distribuidora || '—']);
-    var R = calcular({ ini: iniK });
+    var dias = [];
+    for (var d0 = new Date(hoje.getFullYear(), hoje.getMonth(), 1); diaKey(d0) <= fimK; d0.setDate(d0.getDate() + 1)) {
+      var kd = diaKey(d0), cd = consumoPeriodo(kd, kd, '');
+      if (cd.valido) dias.push([DIAS[d0.getDay()] + ' ' + dataBr(kd).slice(0, 5), nf(cd.kwh, 2), brl(custo(cd.kwh)), cd.cobertoDias < 0.99 ? 'parcial' : '']);
+    }
     var L = ord(D.leituras.filter(function (l) { return diaKey(l.ts) >= iniK; }));
     return {
       app: 'Vigia Energy', cor: '#00e5ff', periodo: MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear(),
       secoes: [
         { titulo: 'Resumo do mês', itens: itens },
-        { titulo: 'Aparelhos que mais gastaram', tabela: { cols: ['Aparelho', 'kWh', 'Custo', '% dos usos'], larg: [88, 28, 38, 28], alin: ['', 'd', 'd', 'd'],
-          linhas: R.ranking.slice(0, 10).map(function (x) { return [x.nome, nf(x.kwh, 2), brl(custo(x.kwh)), nf(R.usosTotalKwh ? x.kwh / R.usosTotalKwh * 100 : 0, 0) + '%']; }),
-          vazio: 'Nenhum uso de aparelho registrado neste mês.' } },
+        { titulo: 'Consumo por dia', tabela: { cols: ['Dia', 'kWh', 'Custo', ''], larg: [48, 40, 48, 46], alin: ['', 'd', 'd', ''],
+          linhas: dias, vazio: 'Leituras insuficientes para calcular o consumo de cada dia.' } },
         { titulo: 'Leituras do mês', tabela: { cols: ['Data', 'Medidor', 'Leitura'], larg: [48, 86, 48], alin: ['', '', 'd'],
           linhas: L.map(function (l) { return [dt(l.ts), nomeMed(l.medidorId), nf(l.kwh, 1) + ' kWh']; }), vazio: 'Nenhuma leitura neste mês.' } },
         { titulo: 'Sobre os valores', texto: 'Estimativas pela tarifa configurada no Vigia Energy (' + (D.tarifaCfg.distribuidora || '') + '), com o consumo rateado entre as leituras. Não substituem a conta da distribuidora.' }
@@ -1390,104 +1106,6 @@
     render(); toast('MEDIDOR ADICIONADO ✓');
   };
 
-  // aparelho: campos de múltiplas potências
-  $('a-pots').innerHTML = [1, 2, 3, 4].map(function (i) {
-    return '<div class="pot-linha"><input placeholder="Posição ' + i + '" maxlength="40" aria-label="Rótulo ' + i + '"><input class="num" inputmode="numeric" placeholder="W" aria-label="Potência ' + i + ' em watts"></div>';
-  }).join('');
-  function ajustaCadastro() {
-    var lamp = $('a-lamp').checked, multi = $('a-multi').checked;
-    $('a-toggle-multi').hidden = lamp;
-    $('a-uma').hidden = lamp || multi; $('a-varias').hidden = lamp || !multi;
-  }
-  $('a-multi').onchange = ajustaCadastro; $('a-lamp').onchange = ajustaCadastro;
-
-  var iconeSel = ICONES[0];
-  $('a-icones').innerHTML = ICONES.map(function (i) { return '<button type="button" data-ic="' + i + '">' + i + '</button>'; }).join('');
-  function marcarIcone() { document.querySelectorAll('#a-icones button').forEach(function (b) { b.classList.toggle('on', b.dataset.ic === iconeSel); }); }
-  $('a-icones').onclick = function (e) { var b = e.target.closest('button'); if (b) { iconeSel = b.dataset.ic; marcarIcone(); } };
-  marcarIcone();
-
-  $('f-aparelho').onsubmit = function (e) {
-    e.preventDefault();
-    var nome = $('a-nome').value.trim();
-    if (!nome) return toast('INFORME O NOME');
-    var pots = [], lamp = $('a-lamp').checked;
-    if (lamp) {
-      pots.push({ rotulo: 'Por lâmpada', watts: 9 });
-    } else if ($('a-multi').checked) {
-      var linhas = document.querySelectorAll('#a-pots .pot-linha');
-      for (var i = 0; i < linhas.length; i++) {
-        var ins = linhas[i].querySelectorAll('input'), wTxt = ins[1].value.trim();
-        if (wTxt === '') continue;
-        var w = numero(wTxt);
-        if (!(w >= 0 && w <= 50000)) return toast('POTÊNCIA ' + (i + 1) + ' INVÁLIDA');
-        pots.push({ rotulo: ins[0].value.trim() || 'Posição ' + (i + 1), watts: w });
-      }
-      if (pots.length < 2) return toast('PREENCHA AO MENOS 2 POTÊNCIAS');
-    } else {
-      var w1 = numero($('a-watts').value);
-      if (!(w1 > 0 && w1 <= 50000)) return toast('POTÊNCIA INVÁLIDA (1–50000 W)');
-      pots.push({ rotulo: 'Normal', watts: w1 });
-    }
-    D.aparelhos.push({ id: novoId(), nome: nome, icone: iconeSel, potencias: pots, tipo: lamp ? 'lampadas' : '', obs: $('a-obs').value.trim() || (lamp ? OBS_LED : ''),
-      medidorId: D.medidores.length > 1 ? $('a-med').value : '' });
-    salvar();
-    $('a-nome').value = $('a-watts').value = $('a-obs').value = '';
-    document.querySelectorAll('#a-pots input').forEach(function (x) { x.value = ''; });
-    $('a-multi').checked = false; $('a-lamp').checked = false; ajustaCadastro();
-    render(); toast('APARELHO CADASTRADO ✓');
-  };
-
-  $('a-lista').addEventListener('change', function (e) {
-    var sel = e.target.closest('select[data-ap-med]'); if (!sel) return;
-    var a = aparelho(sel.dataset.apMed); if (!a) return;
-    a.medidorId = sel.value; salvar(); toast('MEDIDOR DO APARELHO ATUALIZADO ✓');
-  });
-
-  $('lamp-w').innerHTML = LAMP_W.map(function (w) { return '<option value="' + w + '">' + w + ' W</option>'; }).join('');
-  $('u-lamps').addEventListener('input', previewUso);
-  $('u-lamps').addEventListener('click', function (e) {
-    var b = e.target.closest('.lamp-del'); if (!b) return;
-    e.stopPropagation();
-    if (document.querySelectorAll('#u-lamps .lamp-linha').length > 1) b.parentNode.remove();
-    else b.parentNode.querySelectorAll('input').forEach(function (i) { i.value = ''; });
-    previewUso();
-  });
-  $('u-lamp-add').onclick = function () {
-    if (document.querySelectorAll('#u-lamps .lamp-linha').length >= MAX_LAMP_LINHAS) return toast('MÁXIMO ' + MAX_LAMP_LINHAS + ' TIPOS');
-    $('u-lamps').insertAdjacentHTML('beforeend', linhaLamp('', '')); previewUso();
-  };
-
-  $('u-ap').onchange = atualizaPotencias;
-  $('u-pot').onchange = previewUso; $('u-qtd').oninput = previewUso;
-  ['u-h', 'u-m'].forEach(function (id) { $(id).oninput = function () { marcarChipDur(); previewUso(); }; });
-  $('u-chips').onclick = function (e) {
-    var c = e.target.closest('.chip'); if (!c) return;
-    var t = Number(c.dataset.min), h = Math.floor(t / 60), m = t - h * 60;
-    $('u-h').value = h ? h : ''; $('u-m').value = m ? m : '';
-    marcarChipDur(); previewUso();
-  };
-  $('f-uso').onsubmit = function (e) {
-    e.preventDefault();
-    var f = usoDoForm();
-    if (!f) return toast('CADASTRE UM APARELHO');
-    if (f.hor && f.hor.erro) return toast(f.hor.erro.toUpperCase());
-    if (!(f.m > 0)) { (usoModo === 'hor' ? $('u-ini') : $('u-h')).focus(); return toast(usoModo === 'hor' ? 'INFORME O INÍCIO E O FIM' : 'INFORME O TEMPO DE USO (HORAS E/OU MINUTOS)'); }
-    if (f.m > 1440 * 31) return toast('TEMPO INVÁLIDO (MÁXIMO 31 DIAS)');
-    if (!(f.q >= 1 && f.q <= 500 && f.q === Math.floor(f.q))) return toast('QUANTIDADE INVÁLIDA');
-    if (f.lampadas === null) return toast('CONFIRA AS LÂMPADAS');
-    if (f.lampadas && !f.lampadas.length) return toast('INFORME AS LÂMPADAS');
-    // guarda nome/potência/ícone no registro: excluir o aparelho não apaga o histórico
-    var novoUso = { id: novoId(), ts: f.hor ? f.hor.fim.toISOString() : lerTs($('u-ts')), aparelhoId: f.a.id, nome: f.a.nome, icone: f.a.icone,
-      watts: f.p.watts, potRotulo: f.lampadas ? f.p.rotulo : f.a.potencias.length > 1 ? f.p.rotulo : '', minutos: f.m, qtd: f.q,
-      lampadas: f.lampadas || undefined, medidorId: f.a.medidorId || '' };
-    if (f.hor) novoUso.inicio = f.hor.ini.toISOString();
-    D.usos.push(novoUso);
-    salvar(); $('u-h').value = ''; $('u-m').value = ''; marcarChipDur(); $('u-qtd').value = '1';
-    $('u-ini').value = ''; $('u-fim').value = hhmm(new Date()); $('u-dia').value = diaKey(new Date()); $('u-ts').value = ''; $('u-lamps').dataset.ap = '';
-    render(); toast('USO REGISTRADO ✓');
-  };
-
   /* Exclusão com confirmação inline no estilo do app (o confirm() nativo trava ou
    * some em alguns navegadores de celular e no app instalado). */
   function pedirConfirmacao(btn, texto, executar) {
@@ -1505,11 +1123,9 @@
     el.querySelector('.nao').focus();
   }
   document.body.addEventListener('click', function (e) {
-    var b = e.target.closest('button.x'); if (!b || b.id === 'cal-fechar' || b.closest('.lamp-linha')) return;
+    var b = e.target.closest('button.x'); if (!b || b.id === 'cal-fechar') return;
     var d = b.dataset, feito = function () { salvar(); render(); };
     if (d.delL) return pedirConfirmacao(b, 'Excluir esta leitura?', function () { D.leituras = D.leituras.filter(function (x) { return x.id !== d.delL; }); feito(); toast('LEITURA EXCLUÍDA'); });
-    if (d.delA) return pedirConfirmacao(b, 'Excluir este aparelho? O histórico de uso dele é mantido.', function () { D.aparelhos = D.aparelhos.filter(function (x) { return x.id !== d.delA; }); feito(); });
-    if (d.delU) return pedirConfirmacao(b, 'Excluir este registro de uso?', function () { D.usos = D.usos.filter(function (x) { return x.id !== d.delU; }); feito(); });
     if (d.delM && D.medidores.length > 1) {
       var n = D.leituras.filter(function (l) { return l.medidorId === d.delM; }).length;
       if (!confirm('Excluir este medidor?' + (n ? ' As ' + n + ' leituras dele são mantidas como "Medidor removido".' : '') +
@@ -1696,8 +1312,8 @@
     var f = this.files[0]; if (!f) return;
     f.text().then(function (txt) {
       var j = JSON.parse(txt), d = j && j.dados;
-      if (!d || !Array.isArray(d.leituras) || !Array.isArray(d.aparelhos) || !Array.isArray(d.usos)) throw new Error('formato');
-      if (!confirm('Substituir os dados atuais pelo backup (' + d.leituras.length + ' leituras, ' + d.usos.length + ' usos)?')) return;
+      if (!d || !Array.isArray(d.leituras)) throw new Error('formato');
+      if (!confirm('Substituir os dados atuais pelo backup (' + d.leituras.length + ' leituras)?')) return;
       d.seeded = true; // backup é a verdade: não pré-cadastra por cima
       D = migrar(d); salvar(); render(); toast('BACKUP IMPORTADO ✓');
     }).catch(function () { toast('ARQUIVO INVÁLIDO'); });
@@ -1731,7 +1347,7 @@
   });
 
 
-  // ═════════ ONBOARDING (4 passos; bloqueia o app até concluir) ═════════
+  // ═════════ ONBOARDING (3 passos: medidor, leitura inicial, tarifa; bloqueia o app até concluir) ═════════
   function precisaOnboarding() { return !D.onboarding || !D.medidores.length; }
   var onb = null, onbRelogio = null;
   var onbValida = {
@@ -1743,19 +1359,17 @@
       return '';
     },
     2: function () { return numero($('o-leitura').value) >= 0 ? '' : 'Digite a leitura do display (só números).'; },
-    3: function () { return onb.aps.some(function (x) { return x.on; }) ? '' : 'Mantenha pelo menos 1 aparelho marcado.'; },
-    4: function () { if (ehLightOnb()) return ''; var f = lerFaixas('of'); return typeof f === 'string' ? f : ''; }
+    3: function () { if (ehLightOnb()) return ''; var f = lerFaixas('of'); return typeof f === 'string' ? f : ''; }
   };
   function mostrarOnboarding() {
     document.body.classList.add('onb-on');
     $('onb').hidden = false;
     if (onb) return; // já aberto: não reinicia o que foi digitado
-    var base = D.aparelhos.length ? D.aparelhos : seeds();
-    onb = { passo: 1, ts: null, aps: base.map(function (a) { return { ap: a, on: true }; }) };
+    onb = { passo: 1, ts: null };
     $('o-codigo').value = ''; $('o-dist').value = ''; $('o-mult').value = '1';
     $('o-leitura').value = '';
     $('o-faixas').innerHTML = ''; $('o-band').innerHTML = '';
-    renderOnbAps(); irPasso(1);
+    irPasso(1);
     clearInterval(onbRelogio);
     onbRelogio = setInterval(function () { if (onb && onb.passo === 2) $('o-agora').textContent = agoraTxt(); }, 1000);
   }
@@ -1765,28 +1379,16 @@
     $('onb').hidden = true; document.body.classList.remove('onb-on');
   }
   function agoraTxt() { var d = new Date(); return DIAS[d.getDay()] + ', ' + d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR'); }
-  function potResumo(a) {
-    if (ehLamp(a)) return 'lâmpadas: qtd. × W';
-    return a.potencias.length > 1 ? 'múltiplas potências (' + faixaW(a) + ')' : nf(a.potencias[0].watts, 0) + ' W';
-  }
-  function renderOnbAps() {
-    $('o-aps').innerHTML = onb.aps.length ? onb.aps.map(function (x, i) {
-      return '<li data-i="' + i + '" class="' + (x.on ? '' : 'off') + '"><input type="checkbox" ' + (x.on ? 'checked' : '') + ' aria-label="Tenho ' + esc(x.ap.nome) + '">' +
-        '<span class="ic">' + x.ap.icone + '</span><span class="info"><b>' + esc(x.ap.nome) + '</b><small class="num">' + esc(potResumo(x.ap)) + '</small></span>' +
-        '<button type="button" class="x o-rem" aria-label="Remover da lista">✕</button></li>';
-    }).join('') : '<li class="vazio">Lista vazia — adicione ao menos um aparelho abaixo.</li>';
-    atualizaOnb();
-  }
   function irPasso(n) {
     onb.passo = n;
-    $('onb-trilho').style.transform = 'translateX(' + (-(n - 1) * 25) + '%)';
-    $('onb-passo').textContent = 'PASSO ' + n + ' DE 4';
+    $('onb-trilho').style.transform = 'translateX(' + (-(n - 1) * 100 / 3) + '%)';
+    $('onb-passo').textContent = 'PASSO ' + n + ' DE 3';
     document.querySelectorAll('.onb-barra i').forEach(function (b, i) { b.classList.toggle('on', i < n); });
     document.querySelectorAll('.onb-tela').forEach(function (t) { t.setAttribute('aria-hidden', t.dataset.passo == n ? 'false' : 'true'); t.inert = t.dataset.passo != n; });
     $('onb-voltar').style.visibility = n === 1 ? 'hidden' : 'visible';
-    $('onb-prox').textContent = n === 4 ? (ehLightOnb() ? '✓ CONFIRMAR E CONTINUAR' : '✓ COMEÇAR A USAR O VIGIA ENERGY') : 'PRÓXIMO →';
+    $('onb-prox').textContent = n === 3 ? (ehLightOnb() ? '✓ CONFIRMAR E CONTINUAR' : '✓ COMEÇAR A USAR O VIGIA ENERGY') : 'PRÓXIMO →';
     if (n === 2) $('o-agora').textContent = agoraTxt();
-    if (n === 4) prepararPasso4();
+    if (n === 3) prepararPassoTarifa();
     $('onb-erro').textContent = '';
     atualizaOnb();
     var tela = document.querySelector('.onb-tela[data-passo="' + n + '"]');
@@ -1805,38 +1407,22 @@
   $('onb').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox])')) {
       e.preventDefault();
-      if (e.target.id === 'o-ap-nome' || e.target.id === 'o-ap-w') $('o-ap-add').click(); else $('onb-prox').click();
+      $('onb-prox').click();
     }
   });
-  $('o-aps').addEventListener('click', function (e) {
-    var li = e.target.closest('li[data-i]'); if (!li) return;
-    var i = Number(li.dataset.i);
-    if (e.target.closest('.o-rem')) { e.stopPropagation(); onb.aps.splice(i, 1); }
-    else onb.aps[i].on = !onb.aps[i].on;
-    renderOnbAps();
-  });
-  $('o-ap-add').onclick = function () {
-    var nome = $('o-ap-nome').value.trim(), w = numero($('o-ap-w').value);
-    if (!nome) { $('onb-erro').textContent = 'Informe o nome do aparelho.'; return; }
-    if (!(w > 0 && w <= 50000)) { $('onb-erro').textContent = 'Potência inválida (1 a 50000 W).'; return; }
-    onb.aps.push({ on: true, ap: { id: novoId(), nome: nome, icone: '🔌', obs: '', medidorId: '', tipo: '', potencias: [{ rotulo: 'Normal', watts: w }] } });
-    $('o-ap-nome').value = ''; $('o-ap-w').value = ''; $('onb-erro').textContent = '';
-    renderOnbAps();
-    $('o-aps').lastElementChild.scrollIntoView({ block: 'nearest' });
-  };
   $('onb-voltar').onclick = function () { if (onb && onb.passo > 1) irPasso(onb.passo - 1); };
   $('onb-prox').onclick = function () {
     if (!onb) return;
     var msg = onbValida[onb.passo]();
     if (msg) { $('onb-erro').textContent = msg; return; }
     if (onb.passo === 2) onb.ts = new Date().toISOString(); // momento em que confirmou a leitura
-    if (onb.passo < 4) { irPasso(onb.passo + 1); return; }
+    if (onb.passo < 3) { irPasso(onb.passo + 1); return; }
     concluirOnboarding();
   };
   $('o-imp').onclick = function () { $('c-arq').click(); };
 
   function ehLightOnb() { return $('o-dist').value === 'Light'; }
-  function prepararPasso4() {
+  function prepararPassoTarifa() {
     var d = $('o-dist').value, light = d === 'Light';
     $('o-dist-txt').textContent = d || '—';
     $('o-tar-light').hidden = !light; $('o-tar-edit').hidden = light;
@@ -1861,7 +1447,6 @@
     // só grava no final (nada é salvo se o usuário sair no meio)
     D.medidores.push(m);
     D.leituras.push({ id: novoId(), ts: onb.ts || new Date().toISOString(), kwh: numero($('o-leitura').value), medidorId: m.id, criadoEm: new Date().toISOString() });
-    D.aparelhos = onb.aps.filter(function (x) { return x.on; }).map(function (x) { return x.ap; });
     D.seeded = true;
     var cfgN = tarifaPadrao();
     if (dist === 'Light') {
@@ -2072,7 +1657,6 @@
 
   atualizaTsLeitura();
   aplicarAtalhoPeriodo('30');
-  aplicarModoUso(usoModo);
   if (ADIAR_SEED) {
     $('nuvem-espera').hidden = false;
     var liberar = function () {

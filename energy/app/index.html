@@ -57,7 +57,7 @@
   main{max-width:640px; margin:0 auto; padding:16px 16px 110px}
   body.nav-lateral main{padding-bottom:24px}
   nav{position:fixed; bottom:0; left:0; right:0; z-index:5; background:var(--card); border-top:2px solid var(--borda);
-    display:grid; grid-template-columns:repeat(6,1fr); padding-bottom:env(safe-area-inset-bottom)}
+    display:grid; grid-template-columns:repeat(5,1fr); padding-bottom:env(safe-area-inset-bottom)}
   nav button{background:none; border:0; color:var(--dim); padding:10px 0 12px; cursor:pointer; font-family:var(--pixel);
     font-size:clamp(5.5px, 1.6vw, 8px); line-height:1.4; border-top:3px solid transparent; white-space:nowrap; overflow:hidden}
   nav button .e{display:block; font-size:20px; margin-bottom:5px; font-family:initial}
@@ -139,7 +139,12 @@
   .cal .dia.sel{background:var(--ciano); color:var(--bg); border-color:var(--ciano)}
   .cal .marcas{display:flex; gap:3px; min-height:10px}
   .cal .m{min-width:10px; height:10px; font-size:8px; line-height:10px; color:var(--bg); text-align:center; padding:0 1px; font-family:var(--mono)}
-  .cal .m.l{background:#3d8bff} .cal .m.u{background:#ff8a3d}
+  .cal .m.l{background:#3d8bff}
+  .cal .kd{font-size:9px; line-height:1; color:var(--ciano); letter-spacing:-.3px; white-space:nowrap}
+  .cal .dia.sel .kd{color:var(--bg)}
+  .cal .dia.alto .kd{color:var(--vermelho)}
+  .cal .dia.est .kd{color:var(--dim); opacity:.75}
+  .leg-kwh{font-family:var(--mono); font-size:10px; color:var(--ciano); font-weight:normal}
   .legenda{display:flex; gap:14px; font-size:12px; color:var(--dim); margin-top:10px; flex-wrap:wrap}
   .legenda i{display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px}
   .painel{border:2px solid var(--ciano); background:var(--bg); padding:12px; margin-top:12px; animation:desliza .18s steps(3)}
@@ -195,14 +200,14 @@
   body.onb-on{overflow:hidden}
   body.onb-on header, body.onb-on nav, body.onb-on main{visibility:hidden}
   .onb-top{padding:14px 16px 0; max-width:560px; width:100%; margin:0 auto}
-  .onb-barra{display:grid; grid-template-columns:repeat(4,1fr); gap:4px}
+  .onb-barra{display:grid; grid-template-columns:repeat(3,1fr); gap:4px}
   .onb-barra i{height:6px; background:var(--borda)}
   .onb-barra i.on{background:var(--ciano)}
   .onb-meta{display:flex; justify-content:space-between; align-items:center; margin-top:10px}
   .onb-meta .pixel{font-size:9px; color:var(--dim)}
-  .onb-trilho{flex:1; display:flex; width:400%; transition:transform .25s steps(5); min-height:0}
+  .onb-trilho{flex:1; display:flex; width:300%; transition:transform .25s steps(5); min-height:0}
   @media (prefers-reduced-motion:reduce){.onb-trilho{transition:none}}
-  .onb-tela{width:25%; overflow-y:auto; padding:18px 16px 24px}
+  .onb-tela{width:33.3334%; overflow-y:auto; padding:18px 16px 24px}
   .onb-tela > *{max-width:528px; margin-left:auto; margin-right:auto}
   .onb-tela h2{font-size:13px; line-height:1.7}
   .onb-inst{font-size:15px; margin-bottom:6px}
@@ -256,9 +261,6 @@
   .compacta .m{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dim)}
   .compacta .v{flex:none; color:var(--amarelo)}
   .compacta .x{width:28px; height:28px; font-size:12px}
-  .compacta.usos li{align-items:flex-start}
-  .compacta.usos .m{white-space:normal; color:var(--txt); font-family:Arial, sans-serif; font-size:13px}
-  .compacta.usos .m small{display:block; color:var(--dim); font-family:var(--mono); font-size:12px}
   .compacta .vazio{justify-content:center; font-family:Arial, sans-serif; border-top:0}
   .link.mais{display:block; margin:10px 0 0 auto; font-size:13px}
   .repetir{border:2px solid var(--amarelo); padding:10px; margin:4px 0 6px}
@@ -372,8 +374,8 @@
 <!-- ═══ ONBOARDING (bloqueia o app até concluir) ═══ -->
 <div id="onb" class="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-titulo">
   <div class="onb-top">
-    <div class="onb-barra" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="onb-meta"><span class="pixel" id="onb-passo">PASSO 1 DE 4</span><a class="link" href="/hub/">‹ hub</a></div>
+    <div class="onb-barra" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="onb-meta"><span class="pixel" id="onb-passo">PASSO 1 DE 3</span><a class="link" href="/hub/">‹ hub</a></div>
   </div>
   <div class="onb-trilho" id="onb-trilho">
     <!-- PASSO 1 -->
@@ -404,20 +406,6 @@
     </section>
     <!-- PASSO 3 -->
     <section class="onb-tela" data-passo="3">
-      <h2>🔌 SEUS APARELHOS</h2>
-      <p class="onb-inst">Já pré-carregamos os aparelhos mais comuns. Confirme os que você tem em casa e remova os que não usa. Você pode adicionar mais depois.</p>
-      <ul class="lista onb-aps" id="o-aps"></ul>
-      <div class="sep"></div>
-      <label>+ Adicionar aparelho personalizado</label>
-      <div class="linha">
-        <div><input id="o-ap-nome" maxlength="60" placeholder="Nome" aria-label="Nome do aparelho"></div>
-        <div class="estreito"><input id="o-ap-w" class="num" inputmode="numeric" placeholder="W" aria-label="Potência em watts"></div>
-      </div>
-      <button type="button" class="btn full" id="o-ap-add">ADICIONAR</button>
-      <p class="dim" style="font-size:13px;margin-top:10px">Não se preocupe — você pode editar tudo isso depois.</p>
-    </section>
-    <!-- PASSO 4 -->
-    <section class="onb-tela" data-passo="4">
       <h2>💰 TARIFA DE ENERGIA</h2>
       <p class="onb-dist">Distribuidora: <b id="o-dist-txt"></b></p>
       <div id="o-tar-light" hidden>
@@ -511,84 +499,6 @@
       <button type="button" class="link mais" id="l-ver-todas">Ver todas →</button>
     </form>
 
-    <form class="card" id="f-uso">
-      <h2>🔌 REGISTRAR USO</h2>
-      <div class="repetir" id="u-repetir-card" hidden>
-        <div class="dim pixel" style="font-size:8px;line-height:1.6">ÚLTIMO USO</div>
-        <div id="u-repetir-desc" style="margin:6px 0 2px;font-size:14px"></div>
-        <button type="button" class="btn full amarelo" id="u-repetir">↻ REPETIR AGORA</button>
-      </div>
-      <label for="u-ap">Aparelho</label>
-      <select id="u-ap" required></select>
-      <div id="u-obs" class="obs" hidden></div>
-      <div id="u-campo-pot" hidden>
-        <label for="u-pot">Qual potência usada?</label>
-        <select id="u-pot"></select>
-      </div>
-      <div id="u-campo-lamp" hidden>
-        <label>Lâmpadas acesas — quantidade × potência de cada (W)</label>
-        <div id="u-lamps"></div>
-        <datalist id="lamp-w"></datalist>
-        <button type="button" class="btn mini" id="u-lamp-add" style="margin-top:8px">+ OUTRO TIPO DE LÂMPADA</button>
-        <div class="dim" id="u-lamp-dica" style="font-size:12px;margin-top:6px"></div>
-      </div>
-      <div class="card-top" style="align-items:flex-end"><label style="margin-bottom:6px">Tempo de uso</label>
-        <div class="chips modo-uso" id="u-modo" role="radiogroup" aria-label="Como informar o tempo">
-          <button type="button" class="chip" role="radio" data-modo="dur">DURAÇÃO</button>
-          <button type="button" class="chip" role="radio" data-modo="hor">INÍCIO E FIM</button>
-        </div>
-      </div>
-      <div id="u-bloco-hor" hidden>
-        <div class="linha dur">
-          <div><label for="u-ini" class="sub-l">Início</label><input id="u-ini" type="time"></div>
-          <div><label for="u-fim" class="sub-l">Fim</label><input id="u-fim" type="time"></div>
-        </div>
-        <div class="linha dur" id="u-hor-l2">
-          <div><label for="u-dia" class="sub-l">Dia do início</label><input id="u-dia" type="date"></div>
-        </div>
-        <small class="dim" style="font-size:12px;display:block;margin-top:4px">Se o fim for menor que o início, termina no dia seguinte (ex.: 22:00 → 06:00).</small>
-      </div>
-      <div id="u-bloco-dur">
-      <div class="linha dur">
-        <div><label for="u-h" class="sub-l">Horas</label><input id="u-h" class="num" inputmode="decimal" placeholder="0" autocomplete="off"></div>
-        <div><label for="u-m" class="sub-l">Minutos</label><input id="u-m" class="num" inputmode="numeric" placeholder="0" autocomplete="off"></div>
-        <div class="estreito" id="u-campo-qtd"><label for="u-qtd" class="sub-l">Qtd.</label><input id="u-qtd" class="num" inputmode="numeric" value="1"></div>
-      </div>
-      <div class="chips dur" id="u-chips" role="group" aria-label="Atalhos de tempo">
-        <button type="button" class="chip" data-min="15">15 MIN</button>
-        <button type="button" class="chip" data-min="30">30 MIN</button>
-        <button type="button" class="chip" data-min="60">1 H</button>
-        <button type="button" class="chip" data-min="120">2 H</button>
-        <button type="button" class="chip" data-min="240">4 H</button>
-        <button type="button" class="chip" data-min="480">8 H</button>
-      </div>
-      <details id="u-det-ts"><summary>Ajustar horário do fim do uso (padrão: agora)</summary>
-        <input id="u-ts" type="datetime-local" style="margin-top:6px">
-      </details>
-      </div>
-      <div class="prev" id="u-prev"></div>
-      <button class="btn full" type="submit">REGISTRAR</button>
-    </form>
-
-    <div class="card">
-      <h2>📋 USO HOJE</h2>
-      <ul class="compacta usos" id="u-hoje"></ul>
-      <div class="total-box" id="u-hoje-total"></div>
-    </div>
-
-    <div class="card" id="vil-ini">
-      <div class="vil-top"><h2>🏆 VILÕES</h2>
-        <div class="chips" role="radiogroup" aria-label="Período dos vilões">
-          <button type="button" class="chip" role="radio" data-per="hoje">HOJE</button>
-          <button type="button" class="chip" role="radio" data-per="7">7D</button>
-          <button type="button" class="chip" role="radio" data-per="30">30D</button>
-          <button type="button" class="chip" role="radio" data-per="tudo">TUDO</button>
-        </div>
-      </div>
-      <div id="vil-corpo"></div>
-      <button type="button" class="link mais" id="vil-ver">Ver ranking completo →</button>
-    </div>
-
     <div class="card" id="ult-int" hidden>
       <h2>📊 SEU CONSUMO</h2>
       <div id="ult-int-corpo"></div>
@@ -644,38 +554,6 @@
     </form>
   </section>
 
-  <!-- 🔌 APARELHOS -->
-  <section class="aba" id="aba-aparelhos">
-    <form class="card" id="f-aparelho">
-      <h2>🔌 NOVO APARELHO</h2>
-      <label for="a-nome">Nome</label>
-      <input id="a-nome" maxlength="60" placeholder="ex: Chuveiro Lorenzetti" required>
-      <label class="toggle"><input type="checkbox" id="a-lamp"> É um conjunto de lâmpadas? (quantidade e W de cada no uso)</label>
-      <label class="toggle" id="a-toggle-multi"><input type="checkbox" id="a-multi"> Tem mais de uma potência?</label>
-      <div id="a-uma">
-        <label for="a-watts">Potência (W)</label>
-        <input id="a-watts" class="num" inputmode="numeric" placeholder="ex: 7500">
-      </div>
-      <div id="a-varias" hidden>
-        <label>Rótulo e potência (W) — preencha de 2 a 4</label>
-        <div id="a-pots"></div>
-      </div>
-      <div id="a-campo-med" hidden>
-        <label for="a-med">Ligado em qual medidor?</label>
-        <select id="a-med"></select>
-      </div>
-      <label for="a-obs">Observação (opcional)</label>
-      <input id="a-obs" maxlength="120" placeholder="ex: registrar como 24h de uso">
-      <label>Ícone</label>
-      <div class="icones" id="a-icones"></div>
-      <button class="btn full" type="submit">CADASTRAR</button>
-    </form>
-    <div class="card">
-      <h2>CADASTRADOS</h2>
-      <ul class="lista" id="a-lista"></ul>
-    </div>
-  </section>
-
   <!-- 📅 CALENDÁRIO -->
   <section class="aba" id="aba-calendario">
     <div class="card">
@@ -685,7 +563,7 @@
         <button class="btn" id="cal-prox" aria-label="Próximo mês">›</button>
       </div>
       <div class="cal" id="cal"></div>
-      <div class="legenda"><span><i style="background:#3d8bff"></i>leituras</span><span><i style="background:#ff8a3d"></i>usos</span><span><i style="border:2px solid var(--amarelo)"></i>hoje</span></div>
+      <div class="legenda"><span><i style="background:#3d8bff"></i>leituras</span><span><b class="leg-kwh">kWh</b> consumo do dia</span><span><b class="leg-kwh" style="color:var(--dim)">kWh</b> média (dias sem leitura por perto)</span><span><i style="border:2px solid var(--amarelo)"></i>hoje</span></div>
       <div id="cal-resumo" class="dim" style="font-size:12px;margin-top:8px"></div>
       <div id="cal-painel"></div>
     </div>
@@ -703,7 +581,6 @@
         <div><label for="p-ini">De</label><input id="p-ini" type="date"></div>
         <div><label for="p-fim">Até</label><input id="p-fim" type="date"></div>
       </div>
-      <label for="p-ap">Aparelho</label><select id="p-ap"></select>
       <label for="p-med">Medidor</label><select id="p-med"></select>
       <div class="linha" style="margin-top:4px">
         <button class="btn full" type="submit">PESQUISAR</button>
@@ -723,10 +600,6 @@
     <div class="card">
       <h2>🧾 SIMULAÇÃO DA CONTA</h2>
       <div id="r-sim"></div>
-    </div>
-    <div class="card" id="card-rank">
-      <h2>🏆 VILÕES</h2>
-      <div id="r-rank"></div>
     </div>
     <div class="card" id="card-int">
       <div class="card-top"><h2>⏱ ENTRE UMA LEITURA E OUTRA</h2><button type="button" class="btn-ordem" id="btn-ordem-intervalos" aria-label="Alternar ordem dos intervalos">↓ RECENTE</button></div>
@@ -837,7 +710,7 @@
     <div class="card">
       <h2>📄 RELATÓRIO</h2>
       <button class="btn full amarelo" id="c-pdf">EXPORTAR PDF</button>
-      <p class="dim" style="font-size:12px;margin-top:6px">Imprime a pesquisa atual (resumo, simulação, vilões, intervalos, leituras e usos) e o calendário do mês exibido. Escolha "Salvar como PDF".</p>
+      <p class="dim" style="font-size:12px;margin-top:6px">Imprime a pesquisa atual (resumo, consumo por dia, simulação, trechos entre leituras e leituras) e o calendário do mês exibido. Escolha "Salvar como PDF".</p>
     </div>
     <div class="card">
       <h2>💾 BACKUP</h2>
@@ -856,7 +729,7 @@
     <div class="card">
       <h2>⚠️ ZONA DE PERIGO</h2>
       <button class="btn full perigo" id="c-limpar">LIMPAR DADOS DESTA CONTA</button>
-      <p class="dim" style="font-size:12px;margin-top:6px">Apaga medidores, leituras, aparelhos e usos — aqui e na nuvem. O cadastro inicial aparece de novo.</p>
+      <p class="dim" style="font-size:12px;margin-top:6px">Apaga medidores, leituras e todos os dados desta conta — aqui e na nuvem. O cadastro inicial aparece de novo.</p>
       <button class="btn full perigo" id="c-reset">REDEFINIR APP (APAGAR TUDO)</button>
       <p class="dim" style="font-size:12px;margin-top:6px">Apaga todas as contas e dados do Vigia Energy neste aparelho e sai. A nuvem é mantida. Não mexe no Vigia Financeiro nem no Auto-Vigia.</p>
     </div>
@@ -872,7 +745,6 @@
 <nav id="nav" aria-label="Navegação principal">
   <button data-aba="inicio" class="on"><span class="e">🏠</span><span class="t">INÍCIO</span></button>
   <button data-aba="medidor"><span class="e">⚡</span><span class="t">MEDIDOR</span></button>
-  <button data-aba="aparelhos"><span class="e">🔌</span><span class="t">APARELHOS</span></button>
   <button data-aba="calendario"><span class="e">📅</span><span class="t">CALENDÁRIO</span></button>
   <button data-aba="pesquisa"><span class="e">🔍</span><span class="t">PESQUISA</span></button>
   <button data-aba="config"><span class="e">⚙️</span><span class="t">CONFIG</span></button>
