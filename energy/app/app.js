@@ -98,6 +98,7 @@
     }
     var impV2 = d.tarifaCfg.impostosV >= 2;
     d.tarifaCfg = Object.assign(tarifaPadrao(), d.tarifaCfg);
+    if (!d.tarifaCfg.bandeiraMes || typeof d.tarifaCfg.bandeiraMes !== 'object' || Array.isArray(d.tarifaCfg.bandeiraMes)) d.tarifaCfg.bandeiraMes = {};
     if (!impV2) {   // v2.12: padrões das NF3e reais (PIS/COFINS efetivos, ICMS 20% em 221–300, tabela da COSIP)
       var tc = d.tarifaCfg;
       if (tc.pis === 0.0165 && tc.cofins === 0.076) { tc.pis = 0.0097; tc.cofins = 0.0445; }
@@ -208,6 +209,7 @@
       cosip: { ativa: true, faixas: COSIP_RIO.map(function (f) { return { ate: f.ate, valor: f.valor }; }) },
       faixas: [{ ate: 50, tarifa: 1.00844 }, { ate: 300, tarifa: 1.22980 }, { ate: null, tarifa: 1.32689 }],
       bandeira: 'verde',
+      bandeiraMes: {},   // v2.19: { 'AAAA-MM': 'amarela', ... } — a ANEEL define uma bandeira por mês
       bandeiras: {
         verde: { label: 'Verde', acrescimo: 0 }, amarela: { label: 'Amarela', acrescimo: 0.01885 },
         vermelha1: { label: 'Vermelha Patamar 1', acrescimo: 0.04463 }, vermelha2: { label: 'Vermelha Patamar 2', acrescimo: 0.07877 }
@@ -223,7 +225,15 @@
     var f = (cfg.icmsFaixas || []).find(function (x) { return x.ate == null || k <= x.ate; });
     return f ? f.aliq : 0;
   }
+  /* bandeira: chave ('amarela'), objeto de bandeiraPeriodo() (rateio por dias) ou vazio:
+   * vazio = a do ciclo atual (TAR.band) quando o cálculo é da própria conta. */
+  function resolverBand(cfg, bandeira) {
+    if (bandeira && typeof bandeira === 'object') return bandeira;
+    var b = cfg.bandeiras[bandeira] || { label: bandeira, acrescimo: 0 };
+    return { chave: bandeira, label: b.label, acrescimo: b.acrescimo };
+  }
   function detalharCusto(kwhTotal, cfg, bandeira) {
+    if (!bandeira && (!cfg || cfg === D.tarifaCfg) && TAR.band) bandeira = TAR.band;
     cfg = cfg || D.tarifaCfg; bandeira = bandeira || cfg.bandeira;
     if (cfg.calculo === 'tributos') return detalharTributos(kwhTotal, cfg, bandeira);
     var k = Math.max(0, Number(kwhTotal) || 0), linhas = [], ini = 0;
@@ -239,9 +249,9 @@
       });
     }
     var base = linhas.reduce(function (s2, l) { return s2 + l.valor; }, 0);
-    var b = cfg.bandeiras[bandeira] || { label: bandeira, acrescimo: 0 };
+    var b = resolverBand(cfg, bandeira);
     var vb = cent(k * b.acrescimo);
-    return { kwh: k, linhas: linhas, base: cent(base), bandeira: { chave: bandeira, label: b.label, acrescimo: b.acrescimo, valor: vb }, total: cent(base + vb) };
+    return { kwh: k, linhas: linhas, base: cent(base), bandeira: Object.assign({}, b, { valor: vb }), total: cent(base + vb) };
   }
   /* Conta do mês no modelo com tributos ("por dentro", como na fatura):
    *   líquido = kWh × (tarifa base + bandeira)
@@ -249,7 +259,7 @@
    *   tributos = bruto × alíquota (cada linha arredondada a centavos)
    *   total   = líquido + tributos + COSIP (fixa, se passar da isenção) */
   function detalharTributos(kwhTotal, cfg, bandeira) {
-    var k = Math.max(0, Number(kwhTotal) || 0), b = cfg.bandeiras[bandeira] || { label: bandeira, acrescimo: 0 };
+    var k = Math.max(0, Number(kwhTotal) || 0), b = resolverBand(cfg, bandeira);
     var energia = cent(k * cfg.tarifaBase), vb = cent(k * b.acrescimo), liquido = energia + vb;
     var icms = aliqIcms(k, cfg), div = 1 - cfg.pis - cfg.cofins - icms;
     var bruto = div > 0 ? liquido / div : liquido;
@@ -262,7 +272,7 @@
     var c = cfg.cosip || {}, vCosip = cent(valorCosip(k, c));
     return { kwh: k, calculo: 'tributos', aliqIcms: icms,
       linhas: [{ rotulo: 'Energia (TE+TUSD)', kwh: k, tarifa: cfg.tarifaBase, valor: energia }],
-      bandeira: { chave: bandeira, label: b.label, acrescimo: b.acrescimo, valor: vb },
+      bandeira: Object.assign({}, b, { valor: vb }),
       liquido: cent(liquido), tributos: tributos, cosip: vCosip, cosipIsento: !!c.ativa && vCosip === 0, cosipAtiva: !!c.ativa,
       vTributos: cent(vTrib), semCosip: cent(liquido + vTrib), total: cent(liquido + vTrib + vCosip) };
   }
@@ -297,24 +307,109 @@
   /* Tarifa por faixa só faz sentido sobre o total do MÊS. Para itens isolados (um uso,
    * um dia, um intervalo) usamos a tarifa média efetiva do mês projetado — assim a soma
    * das partes bate com a conta do mês. Sem projeção ainda: faixa 2 + bandeira. */
-  var TAR = { efetiva: 1, ref: null, base: 'tudo' };
+  var TAR = { efetiva: 1, ref: null, base: 'tudo', band: null };
+
+  /* ───────── bandeira por mês (v2.19) ─────────
+   * A ANEEL anuncia a bandeira de cada mês no fim do mês anterior. Guardamos a de cada mês em
+   * tarifaCfg.bandeiraMes; mês sem registro usa a bandeira atual (tarifaCfg.bandeira).
+   * Quando o ciclo atravessa dois meses, a distribuidora aplica cada bandeira pelos dias de
+   * consumo em cada mês (pro rata die) — bandeiraPeriodo() faz esse rateio. */
+  function mesKey(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1); }
+  function mesAtual() { return mesKey(new Date()); }
+  function nomeMes(ym) { return MESES[+ym.slice(5) - 1]; }
+  function bandeiraDoMes(ym) {
+    var m = D.tarifaCfg.bandeiraMes || {};
+    return m[ym] && D.tarifaCfg.bandeiras[m[ym]] ? { b: m[ym], conf: true } : { b: D.tarifaCfg.bandeira, conf: false };
+  }
+  function definirBandeiraMes(ym, b) {
+    D.tarifaCfg.bandeiraMes[ym] = b;
+    if (ym === mesAtual()) D.tarifaCfg.bandeira = b;
+  }
+  /* Rateio da bandeira pelos dias de [ini, fim) — datas/ISO. Devolve o objeto aceito por detalharCusto. */
+  function bandeiraPeriodo(ini, fim) {
+    var c = D.tarifaCfg, d = new Date(ini), f = new Date(fim), partes = [], idx = {};
+    d.setHours(12, 0, 0, 0); f.setHours(12, 0, 0, 0);
+    if (!(f > d)) f = new Date(d.getTime() + 864e5);
+    for (; d < f; d.setDate(d.getDate() + 1)) {
+      var ym = mesKey(d);
+      if (!(ym in idx)) { var bm = bandeiraDoMes(ym); idx[ym] = partes.length; partes.push({ ym: ym, b: bm.b, conf: bm.conf, dias: 0 }); }
+      partes[idx[ym]].dias++;
+    }
+    var total = partes.reduce(function (t, x) { return t + x.dias; }, 0);
+    var acr = partes.reduce(function (t, x) { return t + x.dias * (c.bandeiras[x.b].acrescimo || 0); }, 0) / total;
+    var unica = partes.every(function (x) { return x.b === partes[0].b; });
+    var pred = partes.slice().sort(function (a, b) { return b.dias - a.dias; })[0].b;
+    return { chave: unica ? partes[0].b : pred, misto: !unica, acrescimo: acr, partes: partes,
+      label: unica ? c.bandeiras[partes[0].b].label : partes.map(function (x) { return c.bandeiras[x.b].label.replace('Patamar ', 'P') + ' ' + x.dias + ' d'; }).join(' + ') };
+  }
+  /* Bandeira da conta em andamento: do início do ciclo atual até 30 dias depois
+   * (sem marca de ciclo: só a do mês atual). */
+  function bandeiraCicloAtual() {
+    var ini = null;
+    D.medidores.forEach(function (m) { var t = inicioCiclo(m.id); if (t && (!ini || t < ini)) ini = t; });
+    if (!ini) return bandeiraPeriodo(new Date(), new Date(Date.now() + 864e5));
+    var a = new Date(ini); return bandeiraPeriodo(a, new Date(a.getTime() + 30 * 864e5));
+  }
+  /* Notas sob a linha da bandeira: rateio entre meses e meses ainda não confirmados. */
+  function notaBandeira(b) {
+    if (!b || !b.partes) return '';
+    var c = D.tarifaCfg, h = '';
+    if (b.misto) h += '<p class="rp-nota">🚦 Este ciclo passa por ' + b.partes.length + ' meses: cada bandeira vale pelos dias de cada mês (' +
+      b.partes.map(function (x) { return x.dias + ' d de ' + nomeMes(x.ym).toLowerCase() + ' ' + BAND_UI[x.b].emoji; }).join(', ') + '), como faz a distribuidora.</p>';
+    var falta = b.partes.filter(function (x) { return !x.conf; });
+    if (falta.length) h += '<p class="rp-nota">Bandeira de ' + falta.map(function (x) { return nomeMes(x.ym).toLowerCase(); }).join(' e ') +
+      ' ainda não informada: usando ' + BAND_UI[c.bandeira].emoji + ' ' + esc(c.bandeiras[c.bandeira].label) + '. Ajuste em Configurações → Bandeira de cada mês.</p>';
+    return h;
+  }
+
   function atualizaTarifa() {
-    var c = D.tarifaCfg, R = temCiclo() ? calcular({ ciclo: true }) : null;
+    var c = D.tarifaCfg, bm = c.bandeiraMes && c.bandeiraMes[mesAtual()];
+    if (bm && c.bandeiras[bm] && c.bandeira !== bm) c.bandeira = bm;   // virou o mês e a bandeira dele já estava informada
+    TAR.band = null; TAR.band = bandeiraCicloAtual();
+    var R = temCiclo() ? calcular({ ciclo: true }) : null;
     TAR.base = 'ciclo';
     if (!R || R.porDia === null) { R = calcular(); TAR.base = 'tudo'; }   // ciclo recém-aberto: ainda sem meio dia de dados
     var ref = R.porDia !== null && R.porDia > 0 ? R.porDia * 30 : null;
     TAR.ref = ref;
-    var acr = (c.bandeiras[c.bandeira] || {}).acrescimo || 0;
+    var acr = TAR.band.acrescimo;
     if (c.calculo === 'tributos') {
       // a COSIP é taxa fixa do mês: fica fora do custo por kWh de cada uso/dia/intervalo
       TAR.efetiva = ref ? detalharCusto(ref).semCosip / ref : (c.tarifaBase + acr) / (1 - c.pis - c.cofins - aliqIcms(150, c));
     } else {
       TAR.efetiva = ref ? calcularCusto(ref) / ref : c.faixas[1].tarifa + acr;
     }
-    renderBadge();
+    renderBadge(); renderLembreteBandeira();
   }
   var custo = function (k) { return k * TAR.efetiva; };
   function rs5(v) { return 'R$ ' + nf(v, 5); }
+  /* Lembrete no Início: o mês atual ainda não tem bandeira informada. "Depois" esconde até fechar o app. */
+  function renderLembreteBandeira() {
+    var box = $('lemb-band'), ym = mesAtual(), c = D.tarifaCfg;
+    var pend = D.onboarding && !(c.bandeiraMes && c.bandeiraMes[ym]) && sessionStorage.getItem('ve_lemb_band') !== ym;
+    box.hidden = !pend; if (!pend) return;
+    box.innerHTML = '<h2>🚦 BANDEIRA DE ' + nomeMes(ym).toUpperCase() + '</h2>' +
+      '<p>Qual é a bandeira de ' + nomeMes(ym).toLowerCase() + '? A ANEEL anuncia no fim do mês anterior (aneel.gov.br ou na sua conta de luz). ' +
+      'Até você informar, o app usa ' + BAND_UI[c.bandeira].emoji + ' ' + esc(c.bandeiras[c.bandeira].label) + '.</p>' +
+      '<div class="bandeiras" role="radiogroup" aria-label="Bandeira de ' + nomeMes(ym) + '">' + htmlBandeiras('lemb', null, c) + '</div>' +
+      '<div class="lemb-acoes"><button type="button" id="lemb-depois">Lembrar depois</button></div>';
+    $('lemb-depois').onclick = function () { sessionStorage.setItem('ve_lemb_band', ym); box.hidden = true; };
+  }
+  function renderBandMeses() {
+    var c = D.tarifaCfg, hojeD = new Date(), meses = [];
+    for (var i = -3; i <= 1; i++) meses.push(mesKey(new Date(hojeD.getFullYear(), hojeD.getMonth() + i, 1)));
+    $('t-band-tit').textContent = 'BANDEIRA DE ' + nomeMes(mesAtual()).toUpperCase() + ' (ATUAL)';
+    $('t-band-meses').innerHTML = meses.map(function (ym) {
+      var v = (c.bandeiraMes || {})[ym] || '', atual = ym === mesAtual();
+      return '<tr' + (atual ? ' class="atual"' : '') + '><td>' + nomeMes(ym) + ' ' + ym.slice(0, 4) + (atual ? ' ◀' : '') + '</td><td><select data-band-mes="' + ym + '" aria-label="Bandeira de ' + nomeMes(ym) + '">' +
+        '<option value="">— não informada —</option>' + BANDS.map(function (b) { return '<option value="' + b + '"' + (b === v ? ' selected' : '') + '>' + BAND_UI[b].emoji + ' ' + esc(c.bandeiras[b].label) + '</option>'; }).join('') +
+        '</select></td></tr>';
+    }).join('');
+  }
+  $('t-band-meses').addEventListener('change', function (e) {
+    var ym = e.target.dataset.bandMes; if (!ym) return;
+    if (e.target.value) definirBandeiraMes(ym, e.target.value); else delete D.tarifaCfg.bandeiraMes[ym];
+    salvarTarifa('BANDEIRA DE ' + nomeMes(ym).toUpperCase() + (e.target.value ? ': ' + BAND_UI[e.target.value].curto : ' APAGADA') + ' ✓');
+  });
   function renderBadge() {
     var b = D.tarifaCfg.bandeira, u = BAND_UI[b] || BAND_UI.verde;
     $('hdr-band').textContent = u.emoji + ' ' + u.curto;
@@ -517,7 +612,7 @@
       '); já inclui ICMS e PIS/COFINS. "Equivalente a 30 dias" monta a conta de um mês nesse ritmo, com a faixa de ICMS e a COSIP desse mês. Estimativa: não inclui ajustes de faturamento da distribuidora.</p>';
     return h;
   }
-  function obterNomeBandeira() { var b = D.tarifaCfg.bandeira; return 'Bandeira ' + ((D.tarifaCfg.bandeiras[b] || {}).label || b); }
+  function obterNomeBandeira() { return 'Bandeira ' + (TAR.band ? TAR.band.label : (D.tarifaCfg.bandeiras[D.tarifaCfg.bandeira] || {}).label); }
   function diaMenos(n) { var d = new Date(); d.setDate(d.getDate() - n); return diaKey(d); }
   var rpPeriodo = '30';
   function aplicarAtalhoPeriodo(per) {
@@ -590,14 +685,16 @@
       if (multi) html += '<h3>📟 ' + esc(m.nome) + '</h3>';
       html += ciclos.map(function (c) {
         var aberto = !c.fechado, neg = c.kwh < 0, proj = aberto && !neg && c.dias >= 3 ? c.kwh / c.dias * 30 : null;
+        var bc = aberto ? bandeiraPeriodo(c.a.ts, new Date(new Date(c.a.ts).getTime() + 30 * 864e5)) : bandeiraPeriodo(c.a.ts, c.fim.ts);
         return '<div class="ciclo-box' + (aberto ? ' aberto' : '') + '"><div class="per">' + dt(c.a.ts).slice(0, 8) + ' → ' + (aberto ? 'hoje' : dt(c.fim.ts).slice(0, 8)) +
           ' <span class="dim">(' + nf(c.dias, 0) + ' dias' + (aberto ? ', em andamento' : '') + ')</span></div><table class="tab">' +
           '<tr><td>Leitura inicial</td><td class="n">' + nf(c.a.kwh, 1) + ' kWh</td></tr>' +
           '<tr><td>' + (aberto ? 'Última leitura' : 'Leitura final') + '</td><td class="n">' + nf(c.fim.kwh, 1) + ' kWh</td></tr>' +
           '<tr><td>Consumo' + (m.mult && m.mult !== 1 ? ' (×' + nf(m.mult, 2) + ')' : '') + '</td><td class="n">' + kwh(c.kwh) + '</td></tr>' +
-          (neg ? '' : '<tr><td style="color:var(--amarelo)">Custo estimado</td><td class="n" style="color:var(--amarelo)">' + brl(calcularCusto(c.kwh)) + '</td></tr>') +
-          (proj !== null ? '<tr><td class="dim">Projeção do ciclo (30 dias)</td><td class="n dim">' + kwh(proj) + ' · ' + brl(calcularCusto(proj)) + '</td></tr>' : '') +
-          '</table>' + (!neg && D.tarifaCfg.calculo === 'tributos' && c.kwh > 0 ? '<details class="det-imp"><summary>▶ Ver com impostos</summary>' + htmlContaTributos(detalharCusto(c.kwh)) + '</details>' : '') +
+          (neg ? '' : '<tr><td style="color:var(--amarelo)">Custo estimado</td><td class="n" style="color:var(--amarelo)">' + brl(calcularCusto(c.kwh, null, bc)) + '</td></tr>') +
+          (proj !== null ? '<tr><td class="dim">Projeção do ciclo (30 dias)</td><td class="n dim">' + kwh(proj) + ' · ' + brl(calcularCusto(proj, null, bc)) + '</td></tr>' : '') +
+          '</table>' + (!neg && D.tarifaCfg.calculo === 'tributos' && c.kwh > 0 ? '<details class="det-imp"><summary>▶ Ver com impostos</summary>' + htmlContaTributos(detalharCusto(c.kwh, null, bc)) + '</details>' : '') +
+          '<p class="rp-nota" style="margin-top:4px">' + (BAND_UI[bc.chave] || {}).emoji + ' Bandeira: ' + esc(bc.label) + '</p>' +
           (neg ? '<div class="alerta">⚠ Consumo negativo: houve troca de medidor ou leitura errada no meio do ciclo. Corrija a leitura (✏️) ou marque a primeira leitura do medidor novo como início de ciclo.</div>' : '') + '</div>';
       }).join('');
     });
@@ -710,7 +807,8 @@
       }).join('') +
       '<tr><td>' + (BAND_UI[det.bandeira.chave] || {}).emoji + ' Bandeira ' + esc(det.bandeira.label) + ' <span class="dim num">' + nf(det.kwh, 1) + ' × ' + nf(det.bandeira.acrescimo, 5) + '</span></td><td class="n">' + brl(det.bandeira.valor) + '</td></tr>' +
       '<tr><td style="color:var(--amarelo)">Total estimado</td><td class="n" style="color:var(--amarelo)">' + brl(det.total) + '</td></tr></table>' +
-      '<p class="dim num" style="font-size:12px;margin-top:6px">Tarifa média efetiva: ' + rs5(det.total / det.kwh) + '/kWh — usada no custo de cada uso, dia e intervalo.</p>';
+      notaBandeira(det.bandeira) +
+      '<p class="dim num" style="font-size:12px;margin-top:6px">Tarifa média efetiva: ' + rs5(det.total / det.kwh) + '/kWh — usada no custo de cada dia e trecho.</p>';
   }
 
   /* Um trecho entre duas leituras: leitura inicial, final, tempo, consumo e ritmo.
@@ -778,8 +876,9 @@
       det.tributos.map(function (x) { return tr(x.rotulo, brl(x.valor)); }).join('') +
       (det.cosipAtiva ? tr('Iluminação pública (COSIP)' + (det.cosipIsento ? ' <span class="dim">isento</span>' : ''), brl(det.cosip)) : '') +
       '<tr><td style="color:var(--amarelo)">Total estimado</td><td class="n" style="color:var(--amarelo)">' + brl(det.total) + '</td></tr></table>' +
+      notaBandeira(det.bandeira) +
       (det.total > 0 ? '<div class="pct-imp">' + nf((det.vTributos + det.cosip) / det.total * 100, 1) + '% da conta são tributos e COSIP (' + brl(det.vTributos + det.cosip) + ')</div>' : '') +
-      '<p class="dim num" style="font-size:12px;margin-top:6px">Custo por kWh (com tributos, sem COSIP): ' + rs5(det.kwh ? det.semCosip / det.kwh : 0) + ' — usado em cada uso, dia e intervalo.</p>';
+      '<p class="dim num" style="font-size:12px;margin-top:6px">Custo por kWh (com tributos, sem COSIP): ' + rs5(det.kwh ? det.semCosip / det.kwh : 0) + ' — usado em cada dia e trecho.</p>';
     alertasFaixa(det.kwh).forEach(function (a) { h += '<div class="faixa-alerta">⚠ ' + a + '</div>'; });
     return h;
   }
@@ -1173,7 +1272,7 @@
     if (document.activeElement && $('cfg-tarifa').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // não atropela edição
     var c = D.tarifaCfg;
     $('t-dist').value = c.distribuidora || 'Outra';
-    $('t-band').innerHTML = htmlBandeiras('cfg', c.bandeira, c);
+    $('t-band').innerHTML = htmlBandeiras('cfg', c.bandeira, c); renderBandMeses();
     $('t-faixas').innerHTML = htmlFaixas('tf', c); ligaFaixas('tf');
     $('t-modo').value = c.modo || 'progressivo';
     $('t-calc').value = c.calculo || 'tributos'; mostrarSecaoCalc();
@@ -1204,9 +1303,9 @@
   document.body.addEventListener('click', function (e) {
     var b = e.target.closest('.band-op'); if (!b) return;
     b.parentNode.querySelectorAll('.band-op').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
-    if (b.dataset.grupo === 'cfg' || b.dataset.grupo === 'pop') {
+    if (b.dataset.grupo === 'cfg' || b.dataset.grupo === 'pop' || b.dataset.grupo === 'lemb') {
       if (b.dataset.grupo === 'pop') fecharPopupBandeira();
-      D.tarifaCfg.bandeira = b.dataset.band; salvarTarifa('BANDEIRA ' + BAND_UI[b.dataset.band].curto + ' ✓');
+      definirBandeiraMes(mesAtual(), b.dataset.band); salvarTarifa('BANDEIRA DE ' + nomeMes(mesAtual()).toUpperCase() + ': ' + BAND_UI[b.dataset.band].curto + ' ✓');
     }
   });
   function mostrarSecaoCalc() { var t = $('t-calc').value === 'tributos'; $('t-sec-trib').hidden = !t; $('t-sec-emb').hidden = t; }
@@ -1458,6 +1557,7 @@
       var bsel = document.querySelector('#o-band .band-op.on'); cfgN.bandeira = bsel ? bsel.dataset.band : 'verde';
     }
     cfgN.distribuidora = dist; cfgN.ultimaAtualizacao = hoje();
+    if (dist !== 'Light') cfgN.bandeiraMes[mesAtual()] = cfgN.bandeira;   // escolhida no cadastro (na Light o lembrete pergunta)
     D.tarifaCfg = cfgN;
     D.onboarding = true;
     salvar();

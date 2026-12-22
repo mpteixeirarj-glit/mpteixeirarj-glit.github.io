@@ -176,6 +176,13 @@
     font-size:7px; padding:4px 6px; cursor:pointer; white-space:nowrap; line-height:1.2}
   .badge-band:hover{background:var(--c); color:var(--bg)}
   .bandeiras{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .lemb-band{border-color:var(--amarelo)}
+  .lemb-band h2{color:var(--amarelo)}
+  .lemb-band p{font-size:13px; margin:0 0 10px}
+  .lemb-band .lemb-acoes{display:flex; justify-content:flex-end; margin-top:8px}
+  .lemb-band .lemb-acoes button{background:none; border:0; color:var(--dim); font-size:12px; text-decoration:underline; cursor:pointer; padding:6px}
+  .band-meses td{padding:6px 4px} .band-meses select{width:100%; margin:0}
+  .band-meses tr.atual td:first-child{color:var(--amarelo)}
   .band-op{display:flex; align-items:center; gap:8px; text-align:left; background:var(--bg); color:var(--txt); border:2px solid var(--borda);
     padding:10px 8px; cursor:pointer; min-height:56px; font-family:inherit}
   .band-op .be{font-size:18px; flex:none}
@@ -474,6 +481,7 @@
 
   <!-- 🏠 INÍCIO — dashboard do dia -->
   <section class="aba on" id="aba-inicio">
+    <div class="card lemb-band" id="lemb-band" hidden></div>
     <form class="card" id="f-leitura">
       <h2>⚡ LANÇAR LEITURA DO MEDIDOR</h2>
       <div id="l-campo-med">
@@ -631,9 +639,12 @@
       <label for="t-dist">Distribuidora</label>
       <select id="t-dist"><option>Light</option><option>Enel</option><option>Cemig</option><option>Copel</option><option>Elektro</option><option>Outra</option></select>
 
-      <h3>BANDEIRA ATUAL</h3>
+      <h3 id="t-band-tit">BANDEIRA ATUAL</h3>
       <div class="bandeiras" id="t-band" role="radiogroup" aria-label="Bandeira tarifária"></div>
-      <p class="dim" style="font-size:12px;margin-top:8px">A bandeira é definida mensalmente pela ANEEL. Verifique em aneel.gov.br</p>
+      <p class="dim" style="font-size:12px;margin-top:8px">A bandeira é definida mensalmente pela ANEEL e anunciada no fim do mês anterior. Verifique em aneel.gov.br</p>
+      <h3 style="margin-top:14px">BANDEIRA DE CADA MÊS</h3>
+      <p class="dim" style="font-size:12px">Quando o ciclo da conta passa por dois meses, cada bandeira vale pelos dias de cada mês — como a distribuidora faz.</p>
+      <table class="tab band-meses" id="t-band-meses"></table>
 
       <div class="sep"></div>
       <label for="t-calc">Como calcular a conta</label>
