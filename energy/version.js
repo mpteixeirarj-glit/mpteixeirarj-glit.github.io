@@ -1,8 +1,13 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.20.0';
+self.VE_VERSAO = '2.21.0';
 self.VE_NOVIDADES = [
+  { v: '2.21.0', itens: [
+    'Calendário: ao tocar num dia com usos, aparece "Não anotado" — o que o relógio mediu menos o que os aparelhos anotados explicam (geladeira, standby e o que não foi registrado)',
+    'Se os aparelhos anotados passarem do que o relógio mediu, o dia avisa para conferir potência, tempo ou horário',
+    'Em dia sem leituras cobrindo as 24 horas, o app explica por que não dá para fazer essa conta'
+  ] },
   { v: '2.20.0', itens: [
     'Os aparelhos voltaram: aba Aparelhos, registro de uso, "Uso hoje", Vilões, filtro e ranking na Pesquisa e o passo dos aparelhos no cadastro inicial',
     'Os aparelhos e usos que você já tinha reaparecem como estavam (nada foi apagado na versão anterior)',

@@ -1211,7 +1211,19 @@
         return '<li><span class="ic">⚡</span><span class="info"><b class="num">' + nf(l.kwh, 1) + ' kWh</b><small>' + esc(nomeMed(l.medidorId)) + ' · ' + hora(l.ts) + '</small></span></li>';
       }).join('') + '</ul>' : '<p class="vazio">Nenhuma leitura neste dia.</p>') +
       '<h3>USOS</h3>' + (U.length ? '<ul class="lista">' + U.map(function (u) { return linhaUso(u, true); }).join('') + '</ul>' : '<p class="vazio">Nenhum uso.</p>') +
-      (U.length ? '<div class="total-box"><span>Estimado nos aparelhos</span><b>' + kwh(tot) + ' · ' + brl(custo(tot)) + '</b></div>' : '') + '</div>';
+      (U.length ? '<div class="total-box"><span>Estimado nos aparelhos</span><b>' + kwh(tot) + ' · ' + brl(custo(tot)) + '</b></div>' + linhaNaoAnotado(c, tot) : '') + '</div>';
+  }
+  /* "Não anotado" = medido pelo relógio − estimado nos usos do dia. Só compara dia inteiro medido
+   * de verdade: dia parcial cobre só parte das horas; dia "média" (trecho > 48 h) não é o consumo real. */
+  function linhaNaoAnotado(c, tot) {
+    if (!c) return '';
+    if (c.absurdos) return '';
+    if (c.cobertoDias < 0.99 || c.maxTrechoH > 48)
+      return '<p class="rp-nota">Não anotado: sem conta neste dia — ' + (c.maxTrechoH > 48 ? 'o consumo do relógio aqui é uma média de vários dias' : 'as leituras cobrem só ' + nf(c.cobertoDias * 24, 1) + ' h do dia') + '. Precisa de leituras antes e depois do dia inteiro.</p>';
+    var resto = c.kwh - tot;
+    if (resto < 0) return '<div class="alerta">⚠ Os aparelhos anotados somam ' + kwh(-resto) + ' a mais do que o relógio mediu neste dia — confira potência, tempo ou horário de algum uso.</div>';
+    var pct = c.kwh > 0 ? resto / c.kwh * 100 : 0;
+    return '<div class="total-box nao-anot"><span>Não anotado <small class="dim">(' + nf(pct, 0) + '% do dia: geladeira, standby e o que não foi registrado)</small></span><b>' + kwh(resto) + ' · ' + brl(custo(resto)) + '</b></div>';
   }
   $('cal').onclick = function (e) {
     var b = e.target.closest('button.dia'); if (!b) return;
