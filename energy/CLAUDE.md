@@ -32,7 +32,7 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
 - Sessão do Energy em sessionStorage (`ve_session`): acaba ao fechar o app. `ve_ultima_conta` guarda o
   e-mail para "Continuar sem internet" e para oferecer levar os dados se o login trouxer outro e-mail.
 - Não alterar os repositórios do Vigia Financeiro (`vigia`) sem pedido explícito.
-- **Escopo desde a v2.18.0 (pedido do dono, 21/12/2026): só controle de consumo pelo medidor** (leituras, ciclos,
-  consumo por dia, conta estimada). Saíram a aba Aparelhos, o registro de uso, "Uso hoje" e Vilões.
-  `D.aparelhos` e `D.usos` continuam no formato de dados, na sincronização e no backup (registros antigos
-  guardados, sem tela e fora dos cálculos) — não apagar essas coleções sem pedido explícito.
+- Histórico de escopo: a v2.18.0 tirou aparelhos/usos (pedido de 21/12/2026) e a v2.20.0 os trouxe de volta
+  (pedido de 23/12/2026), mantendo o consumo por dia do medidor e a bandeira de cada mês. Lição: ao tirar um
+  recurso, esconder a tela e manter os dados (`D.aparelhos`/`D.usos`) — foi isso que permitiu voltar sem perda.
+  Não apagar coleções de dados sem pedido explícito.

@@ -1,8 +1,14 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.19.0';
+self.VE_VERSAO = '2.20.0';
 self.VE_NOVIDADES = [
+  { v: '2.20.0', itens: [
+    'Os aparelhos voltaram: aba Aparelhos, registro de uso, "Uso hoje", Vilões, filtro e ranking na Pesquisa e o passo dos aparelhos no cadastro inicial',
+    'Os aparelhos e usos que você já tinha reaparecem como estavam (nada foi apagado na versão anterior)',
+    'Continuam: consumo de cada dia no calendário (agora junto com os usos), consumo por dia no PDF e a bandeira de cada mês',
+    'No dia tocado do calendário: o consumo medido pelo relógio e, separado, o estimado nos aparelhos'
+  ] },
   { v: '2.19.0', itens: [
     'Bandeira de cada mês: em Configurações → Tarifa você informa a bandeira de cada mês (até 3 meses atrás e o próximo)',
     'Quando o ciclo da conta passa por dois meses, cada bandeira vale pelos dias de cada mês, como a distribuidora faz (ex.: 4 dias verde + 26 dias amarela)',

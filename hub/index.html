@@ -323,7 +323,7 @@ if (n) {
   const destino = VOLTAS[volta] ? volta : null;
   if (destino) { $('volta-msg').hidden = false; $('volta-msg').textContent = 'Entre para abrir o ' + VOLTAS[destino] + '.'; }
   const CURIOS = ['Acordando o olho do Vigia…', 'Calibrando o medidor do Vigia Energy…', 'Contando os quilowatts da geladeira…',
-    'Somando o consumo de cada dia…', 'Separando os boletos do mês…', 'Conferindo o teto dos cartões…', 'Alimentando os cofrinhos…',
+    'Caçando os vilões da conta de luz…', 'Separando os boletos do mês…', 'Conferindo o teto dos cartões…', 'Alimentando os cofrinhos…',
     'Verificando o nível do óleo…', 'Calibrando os pneus do Vigia Auto…', 'Lustrando o painel…', 'Abrindo a garagem…', 'Sincronizando com a nuvem…'];
   const comPrazo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
   const carregarScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });

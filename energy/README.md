@@ -1,6 +1,6 @@
 # Vigia Energy ⚡
 
-Versão atual: **2.19.0** (exibida no app: topo e ⚙️ → Configurações → Sobre).
+Versão atual: **2.20.0** (exibida no app: topo e ⚙️ → Configurações → Sobre).
 
 PWA offline-first para controle de consumo de energia elétrica residencial. HTML/CSS/JS puro, sem frameworks, sem backend.
 
@@ -16,7 +16,7 @@ nuvem.js          Acesso ao Firebase (carregado sob demanda)
 firebase-config.js Config do projeto Firebase do Energy (null = modo local)
 version.js        Versão do app + lista de novidades
 energy/index.html App Vigia Energy
-energy/app.js     Lógica: medidores, leituras, ciclos, consumo por dia, calendário, pesquisa, relatório, config
+energy/app.js     Lógica: medidores, leituras, ciclos, consumo por dia, aparelhos multipotência, uso, calendário, pesquisa, relatório, config
 sw.js             Service worker único (cobre / e /energy/)
 manifest.json     Manifest PWA (start_url relativo)
 fonts/            Vigia Pixel (Press Start 2P com maiúsculas acentuadas redesenhadas; OFL) — funciona offline
@@ -40,8 +40,8 @@ Chave `ve_data_<uid>` (uma por conta):
 { versao: 2, tarifa, seeded,
   medidores: [{id, nome, mult}],
   leituras:  [{id, ts, kwh, medidorId}],
-  aparelhos: [{id, nome, icone, obs, medidorId, potencias:[{rotulo, watts}]}],   // legado: sem tela desde a v2.18
-  usos:      [{id, ts, aparelhoId, nome, icone, watts, potRotulo, minutos, qtd, medidorId}] }   // legado: sem tela desde a v2.18
+  aparelhos: [{id, nome, icone, obs, medidorId, potencias:[{rotulo, watts}]}],
+  usos:      [{id, ts, aparelhoId, nome, icone, watts, potRotulo, minutos, qtd, medidorId}] }
 ```
 
 Migração v1→v2 automática ao abrir: leituras sem medidor vão para "Medidor principal"
