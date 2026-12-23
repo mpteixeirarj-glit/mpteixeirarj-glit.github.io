@@ -1,6 +1,6 @@
 # Vigia Energy ⚡
 
-Versão atual: **2.21.0** (exibida no app: topo e ⚙️ → Configurações → Sobre).
+Versão atual: **2.22.0** (exibida no app: topo e ⚙️ → Configurações → Sobre).
 
 PWA offline-first para controle de consumo de energia elétrica residencial. HTML/CSS/JS puro, sem frameworks, sem backend.
 
@@ -40,7 +40,7 @@ Chave `ve_data_<uid>` (uma por conta):
 { versao: 2, tarifa, seeded,
   medidores: [{id, nome, mult}],
   leituras:  [{id, ts, kwh, medidorId}],
-  aparelhos: [{id, nome, icone, obs, medidorId, potencias:[{rotulo, watts}]}],
+  aparelhos: [{id, nome, icone, obs, medidorId, tipo, sempre, potencias:[{rotulo, watts}]}],   // sempre: conta 24 h/dia (v2.22)
   usos:      [{id, ts, aparelhoId, nome, icone, watts, potRotulo, minutos, qtd, medidorId}] }
 ```
 

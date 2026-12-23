@@ -1,8 +1,16 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.21.0';
+self.VE_VERSAO = '2.22.0';
 self.VE_NOVIDADES = [
+  { v: '2.22.0', itens: [
+    'Aparelho "Sempre ligado" (geladeira, roteador, standby): marque no cadastro ou na lista de aparelhos e ele conta 24 h por dia sozinho, sem registrar uso',
+    'No calendário, o dia mostra o medidor, os usos anotados, os sempre ligados e o que sobra como "Não anotado"',
+    'Entre uma leitura e outra, os sempre ligados aparecem em linha própria',
+    'Vilões e ranking incluem os sempre ligados pelo tempo do período (a geladeira costuma aparecer entre os primeiros)',
+    'Aparelho sempre ligado sai da lista do "Registrar uso"; usos antigos dele deixam de ser somados, para não contar duas vezes',
+    'A geladeira pré-cadastrada em contas novas já vem como sempre ligada'
+  ] },
   { v: '2.21.0', itens: [
     'Calendário: ao tocar num dia com usos, aparece "Não anotado" — o que o relógio mediu menos o que os aparelhos anotados explicam (geladeira, standby e o que não foi registrado)',
     'Se os aparelhos anotados passarem do que o relógio mediu, o dia avisa para conferir potência, tempo ou horário',

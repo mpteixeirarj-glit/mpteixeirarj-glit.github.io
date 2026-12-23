@@ -26,8 +26,8 @@
     { nome: 'Chuveiro Lorenzetti Fashion', emoji: '🚿', potencias: [
       { rotulo: 'Posição 1 (desligado)', watts: 0 }, { rotulo: 'Posição 2 (morno)', watts: 2600 },
       { rotulo: 'Posição 3 (quente)', watts: 5000 }, { rotulo: 'Posição 4 (máximo)', watts: 6800 }] },
-    { nome: 'Geladeira LG Inverter', emoji: '🧊', potencias: [{ rotulo: 'Consumo diário fixo', watts: 50 }],
-      observacao: 'Equivale a ~1,2 kWh/dia; registrar como 24h de uso' },
+    { nome: 'Geladeira LG Inverter', emoji: '🧊', potencias: [{ rotulo: 'Consumo diário fixo', watts: 50 }], sempre: true,
+      observacao: 'Equivale a ~1,2 kWh/dia' },
     { nome: 'Máquina de Lavar Brastemp', emoji: '🌀', potencias: [{ rotulo: 'Ciclo completo', watts: 1500 }],
       observacao: '0,37 kWh por ciclo (~15 min equivalentes)' },
     { nome: 'Ferro a Vapor Philips', emoji: '👕', potencias: [{ rotulo: 'Baixo', watts: 1400 }, { rotulo: 'Alto', watts: 2000 }] },
@@ -53,7 +53,7 @@
   function seeds() {
     // ids fixos: dois aparelhos que fazem o cadastro inicial não duplicam a lista ao sincronizar
     return PRE.map(function (p, i) {
-      return { id: 'pre_' + i, nome: p.nome, icone: p.emoji, obs: p.observacao || '', medidorId: '', tipo: p.tipo || '',
+      return { id: 'pre_' + i, nome: p.nome, icone: p.emoji, obs: p.observacao || '', medidorId: '', tipo: p.tipo || '', sempre: !!p.sempre,
         potencias: p.potencias.map(function (x) { return { rotulo: x.rotulo, watts: x.watts }; }) };
     });
   }
@@ -251,6 +251,22 @@
     var mn = Math.min.apply(null, ws), mx = Math.max.apply(null, ws);
     return mn === mx ? nf(mx, 0) + ' W' : nf(mn, 0) + '–' + nf(mx, 0) + ' W';
   }
+  /* ───────── sempre ligado (v2.22) ─────────
+   * Aparelho marcado "sempre ligado" (geladeira, roteador, standby) conta 24 h por dia sem
+   * registrar uso, pela 1ª potência > 0. Usos antigos desse aparelho saem das somas (senão contaria duas vezes). */
+  function wSempre(a) {
+    if (!a || !a.sempre || ehLamp(a)) return 0;
+    var pt = a.potencias.find(function (x) { return x.watts > 0; });
+    return pt ? pt.watts : 0;
+  }
+  function medDoAparelho(a) {
+    var id = a.medidorId || '';
+    if (!id && D.medidores.length === 1) id = D.medidores[0].id;
+    return id;
+  }
+  function sempreLigados(medId) { return D.aparelhos.filter(function (a) { return wSempre(a) > 0 && (!medId || medDoAparelho(a) === medId); }); }
+  function kwhSempre(horas, medId) { return sempreLigados(medId).reduce(function (t, a) { return t + wSempre(a) * horas / 1000; }, 0); }
+  function usoConta(u) { return !wSempre(aparelho(u.aparelhoId)); }
   /* Em qual medidor um uso entra: o do aparelho (atual), senão o gravado no uso;
    * sem definição e com um único medidor → esse medidor. */
   function medDoUso(u) {
@@ -526,7 +542,7 @@
     var f = filtro || {}, t = null;
     var noP = function (x) { var k = diaKey(x.ts); return (!f.ini || k >= f.ini) && (!f.fim || k <= f.fim); };
     var L = ord(D.leituras.filter(function (l) { return noP(l) && (!f.md || l.medidorId === f.md) && (!f.ciclo || noCiclo(l.medidorId, l.ts)); }));
-    var U = ord(D.usos.filter(function (u) { return noP(u) && (!f.md || medDoUso(u) === f.md) && (!f.ciclo || noCiclo(medDoUso(u), u.ts)); }));
+    var U = ord(D.usos.filter(function (u) { return usoConta(u) && noP(u) && (!f.md || medDoUso(u) === f.md) && (!f.ciclo || noCiclo(medDoUso(u), u.ts)); }));
     var Urank = f.ap ? U.filter(function (u) { return u.aparelhoId === f.ap; }) : U;
     var ids = [];
     L.forEach(function (l) { if (ids.indexOf(l.medidorId) < 0) ids.push(l.medidorId); });
@@ -541,8 +557,8 @@
         var dentro = Um.filter(function (u) { return u.ts > a.ts && u.ts <= b.ts; });
         var est = dentro.reduce(function (s, u) { return s + kwhUso(u); }, 0);
         var med = (b.kwh - a.kwh) * mult;
-        var horas = (new Date(b.ts) - new Date(a.ts)) / 36e5;
-        intervalos.push({ de: a.ts, ate: b.ts, horas: horas, medido: med, estimado: est, fundo: med - est,
+        var horas = (new Date(b.ts) - new Date(a.ts)) / 36e5, sem = horas > 0 ? kwhSempre(horas, id) : 0;
+        intervalos.push({ de: a.ts, ate: b.ts, horas: horas, medido: med, estimado: est, sempre: sem, fundo: med - est - sem,
           nUsos: dentro.length, wFundo: horas > 0 ? (med - est) / horas * 1000 : 0,
           lIni: a.kwh, lFim: b.kwh, idIni: a.id, idFim: b.id, absurdo: impossivel(med, horas) });
       }
@@ -556,6 +572,17 @@
       var k = u.aparelhoId;
       if (!rank[k]) rank[k] = { nome: u.nome, icone: u.icone, kwh: 0, min: 0 };
       rank[k].kwh += kwhUso(u); rank[k].min += u.minutos;
+    });
+    // sempre ligados: 24 h por dia no período (do início pedido — ou do ciclo / 1ª leitura — até agora)
+    var agoraT = Date.now(), iniT = null, fimT = agoraT;
+    if (f.ini) iniT = new Date(f.ini + 'T00:00:00').getTime();
+    else if (f.ciclo) D.medidores.forEach(function (m) { var c = inicioCiclo(m.id); if (c && (!f.md || m.id === f.md)) iniT = iniT === null ? new Date(c).getTime() : Math.min(iniT, new Date(c).getTime()); });
+    if (iniT === null && D.leituras.length) iniT = Math.min.apply(null, D.leituras.map(function (l) { return new Date(l.ts).getTime(); }));
+    if (f.fim) fimT = Math.min(agoraT, new Date(f.fim + 'T00:00:00').getTime() + 864e5);
+    var horasP = iniT !== null ? Math.max(0, (fimT - iniT) / 36e5) : 0;
+    if (horasP > 0) sempreLigados(f.md || '').forEach(function (a) {
+      if (f.ap && a.id !== f.ap) return;
+      rank['s_' + a.id] = { nome: a.nome, icone: a.icone, kwh: wSempre(a) * horasP / 1000, min: horasP * 60, sempre: true };
     });
     var ranking = Object.keys(rank).map(function (k) { return rank[k]; }).sort(function (x, y) { return y.kwh - x.kwh; });
     var semMed = D.medidores.length > 1 ? U.filter(function (u) { return !medDoUso(u); }).length : 0;
@@ -913,16 +940,18 @@
       return '<li><span class="ic">' + a.icone + '</span><span class="info"><b>' + esc(a.nome) + '</b><small class="num">' + faixaW(a) +
         (ehLamp(a) ? ' · ' + brl(custo(kwhDe(10, 60))) + '/h por 10 W' :
           (a.potencias.length > 1 ? ' · ' + a.potencias.length + ' potências' : '') + ' · até ' + brl(custo(kwhDe(mx, 60))) + '/h') +
-        '</small>' + (D.medidores.length > 1 ? '<select class="sel-med" data-ap-med="' + a.id + '" aria-label="Medidor do aparelho">' +
+        '</small>' + (ehLamp(a) ? '' : '<label class="toggle sempre-t"><input type="checkbox" data-ap-sempre="' + a.id + '"' + (a.sempre ? ' checked' : '') + '> 🔌 Sempre ligado</label>' +
+          (wSempre(a) ? '<small class="num" style="display:block;color:var(--ciano)">24 h/dia: ' + kwh(wSempre(a) * 24 / 1000) + '/dia · ' + brl(custo(wSempre(a) * 24 * 30 / 1000)) + '/mês</small>' : '')) +
+        (D.medidores.length > 1 ? '<select class="sel-med" data-ap-med="' + a.id + '" aria-label="Medidor do aparelho">' +
           '<option value="">— medidor não definido —</option>' + D.medidores.map(function (m) {
             return '<option value="' + m.id + '"' + (m.id === a.medidorId ? ' selected' : '') + '>📟 ' + esc(m.nome) + '</option>';
           }).join('') + '</select>' : '') + (a.obs ? '<small style="display:block;color:var(--amarelo)">' + esc(a.obs) + '</small>' : '') +
         '</span><button type="button" class="x" data-del-a="' + a.id + '" aria-label="Excluir">✕</button></li>';
     }).join('') : '<li class="vazio">Cadastre seus aparelhos. A potência fica na etiqueta.</li>';
-    var sel = $('u-ap'), atual = sel.value;
-    sel.innerHTML = A.length ? A.map(function (a) { return '<option value="' + a.id + '">' + a.icone + ' ' + esc(a.nome) + ' (' + faixaW(a) + ')</option>'; }).join('')
+    var sel = $('u-ap'), atual = sel.value, AU = A.filter(function (a) { return !wSempre(a); });
+    sel.innerHTML = AU.length ? AU.map(function (a) { return '<option value="' + a.id + '">' + a.icone + ' ' + esc(a.nome) + ' (' + faixaW(a) + ')</option>'; }).join('')
       : '<option value="">— cadastre um aparelho primeiro —</option>';
-    if (atual && aparelho(atual)) sel.value = atual;
+    if (atual && aparelho(atual) && !wSempre(aparelho(atual))) sel.value = atual;
     atualizaPotencias();
   }
 
@@ -1047,16 +1076,17 @@
       '<tr><td>Leitura final</td><td class="n">' + nf(x.lFim, 1) + ' kWh<small>' + dt(x.ate) + '</small></td></tr>' +
       '<tr class="consumo"><td>Consumo' + (mult && mult !== 1 ? ' (×' + nf(mult, 2) + ')' : '') + '</td><td class="n">' + kwh(x.medido) + '<small>' + brl(custo(x.medido)) + '</small></td></tr>';
     if (x.horas > 0 && x.medido >= 0) h += '<tr><td class="dim">Ritmo</td><td class="n dim">≈ ' + kwh(x.medido / x.horas * 24) + '/dia<small>' + nf(x.medido / x.horas * 1000, 0) + ' W em média</small></td></tr>';
-    if (x.nUsos) {
+    if (x.nUsos || x.sempre) {
       var fcls = x.fundo >= 0 ? 'pos' : 'neg';
-      h += '<tr><td>Aparelhos anotados (' + x.nUsos + ')</td><td class="n">' + kwh(x.estimado) + '</td></tr>' +
-        '<tr><td class="' + fcls + '">Resto (geladeira, standby…)</td><td class="n ' + fcls + '">' + kwh(x.fundo) + '</td></tr>';
+      if (x.sempre) h += '<tr><td>🔌 Sempre ligados</td><td class="n">' + kwh(x.sempre) + '</td></tr>';
+      if (x.nUsos) h += '<tr><td>Aparelhos anotados (' + x.nUsos + ')</td><td class="n">' + kwh(x.estimado) + '</td></tr>';
+      h += '<tr><td class="' + fcls + '">' + (x.sempre ? 'Não anotado' : 'Resto (geladeira, standby…)') + '</td><td class="n ' + fcls + '">' + kwh(x.fundo) + '</td></tr>';
     }
     h += '</table>';
     if (x.medido < 0) h += '<div class="alerta">⚠ A leitura final é menor que a inicial — erro de digitação ou troca de medidor.' + botoesCorrigir(x) + '</div>';
     else if (x.absurdo) h += '<div class="alerta">⚠ ' + nf(x.medido, 0) + ' kWh em ' + fmtHoras(x.horas) + ' = ≈ ' + nf(kwMedio(x.medido, x.horas), 0) +
       ' kW ligados sem parar. Uma casa não chega a isso: quase certamente uma leitura foi digitada errada (dígito a mais ou trocado). Ela distorce o consumo, a média e a conta.' + botoesCorrigir(x) + '</div>';
-    else if (x.nUsos && x.fundo < 0) h += '<div class="alerta">⚠ Os aparelhos anotados somam mais do que o relógio mediu — potência, minutos ou horário errados.</div>';
+    else if ((x.nUsos || x.sempre) && x.fundo < 0) h += '<div class="alerta">⚠ Os aparelhos ' + (x.sempre ? '(sempre ligados + anotados) ' : 'anotados ') + 'somam mais do que o relógio mediu — potência, minutos ou horário errados.</div>';
     return h + '</div>';
   }
   function botoesCorrigir(x) {
@@ -1145,7 +1175,7 @@
     $('r-rank').innerHTML = R.ranking.length ? R.ranking.map(function (r, i) {
       var pct = R.usosTotalKwh ? r.kwh / R.usosTotalKwh * 100 : 0;
       var cor = i === 0 ? 'var(--vermelho)' : i < 3 ? 'var(--amarelo)' : 'var(--ciano)';
-      return '<div class="rank"><div class="top"><span>' + (i + 1) + '. ' + r.icone + ' ' + esc(r.nome) + ' <span class="dim">(' + nf(r.min / 60, 1) + ' h)</span></span>' +
+      return '<div class="rank"><div class="top"><span>' + (i + 1) + '. ' + r.icone + ' ' + esc(r.nome) + ' <span class="dim">(' + (r.sempre ? '🔌 sempre ligado' : nf(r.min / 60, 1) + ' h') + ')</span></span>' +
         '<span class="num">' + kwh(r.kwh) + ' · ' + brl(custo(r.kwh)) + '</span></div>' +
         '<div class="barra"><i style="width:' + (max ? r.kwh / max * 100 : 0).toFixed(1) + '%;--c:' + cor + '"></i></div>' +
         '<div class="dim num" style="font-size:11px;margin-top:2px">' + nf(pct, 0) + '% do uso registrado</div></div>';
@@ -1200,7 +1230,7 @@
     if (!k || k.slice(0, 7) !== cal.ano + '-' + p2(cal.mes + 1)) { box.innerHTML = ''; return; }
     var L = ord(D.leituras.filter(function (x) { return diaKey(x.ts) === k; })), c = k <= diaKey(new Date()) ? consumoDia(k) : null;
     var U = ord(D.usos.filter(function (x) { return diaKey(x.ts) === k; }));
-    var tot = U.reduce(function (s, u) { return s + kwhUso(u); }, 0);
+    var tot = U.filter(usoConta).reduce(function (s, u) { return s + kwhUso(u); }, 0), SL = sempreLigados(''), sem = kwhSempre(24, '');
     var p = k.split('-'), titulo = DIAS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ', ' + p[2] + '/' + p[1] + '/' + p[0];
     box.innerHTML = '<div class="painel"><div class="painel-top"><h3>' + titulo + '</h3><button type="button" class="x" id="cal-fechar" aria-label="Fechar">✕</button></div>' +
       (c ? '<div class="total-box"><span>Consumo do dia (medidor)' + (c.cobertoDias < 0.99 ? ' <small class="dim">(parcial: ' + nf(c.cobertoDias * 24, 1) + ' h com leituras)</small>' : '') + '</span><b>' + kwh(c.kwh) + ' · ' + brl(custo(c.kwh)) + '</b></div>' +
@@ -1211,19 +1241,21 @@
         return '<li><span class="ic">⚡</span><span class="info"><b class="num">' + nf(l.kwh, 1) + ' kWh</b><small>' + esc(nomeMed(l.medidorId)) + ' · ' + hora(l.ts) + '</small></span></li>';
       }).join('') + '</ul>' : '<p class="vazio">Nenhuma leitura neste dia.</p>') +
       '<h3>USOS</h3>' + (U.length ? '<ul class="lista">' + U.map(function (u) { return linhaUso(u, true); }).join('') + '</ul>' : '<p class="vazio">Nenhum uso.</p>') +
-      (U.length ? '<div class="total-box"><span>Estimado nos aparelhos</span><b>' + kwh(tot) + ' · ' + brl(custo(tot)) + '</b></div>' + linhaNaoAnotado(c, tot) : '') + '</div>';
+      (U.length ? '<div class="total-box"><span>Estimado nos aparelhos</span><b>' + kwh(tot) + ' · ' + brl(custo(tot)) + '</b></div>' : '') +
+      (SL.length ? '<div class="total-box sempre"><span>🔌 Sempre ligados <small class="dim">(' + SL.map(function (a) { return esc(a.nome); }).join(', ') + ')</small></span><b>' + kwh(sem) + ' · ' + brl(custo(sem)) + '</b></div>' : '') +
+      (U.length || SL.length ? linhaNaoAnotado(c, tot + sem, SL.length) : '') + '</div>';
   }
   /* "Não anotado" = medido pelo relógio − estimado nos usos do dia. Só compara dia inteiro medido
    * de verdade: dia parcial cobre só parte das horas; dia "média" (trecho > 48 h) não é o consumo real. */
-  function linhaNaoAnotado(c, tot) {
+  function linhaNaoAnotado(c, tot, temSempre) {
     if (!c) return '';
     if (c.absurdos) return '';
     if (c.cobertoDias < 0.99 || c.maxTrechoH > 48)
       return '<p class="rp-nota">Não anotado: sem conta neste dia — ' + (c.maxTrechoH > 48 ? 'o consumo do relógio aqui é uma média de vários dias' : 'as leituras cobrem só ' + nf(c.cobertoDias * 24, 1) + ' h do dia') + '. Precisa de leituras antes e depois do dia inteiro.</p>';
     var resto = c.kwh - tot;
-    if (resto < 0) return '<div class="alerta">⚠ Os aparelhos anotados somam ' + kwh(-resto) + ' a mais do que o relógio mediu neste dia — confira potência, tempo ou horário de algum uso.</div>';
+    if (resto < 0) return '<div class="alerta">⚠ Os aparelhos ' + (temSempre ? '(sempre ligados + anotados) ' : 'anotados ') + 'somam ' + kwh(-resto) + ' a mais do que o relógio mediu neste dia — confira potência, tempo ou horário.</div>';
     var pct = c.kwh > 0 ? resto / c.kwh * 100 : 0;
-    return '<div class="total-box nao-anot"><span>Não anotado <small class="dim">(' + nf(pct, 0) + '% do dia: geladeira, standby e o que não foi registrado)</small></span><b>' + kwh(resto) + ' · ' + brl(custo(resto)) + '</b></div>';
+    return '<div class="total-box nao-anot"><span>Não anotado <small class="dim">(' + nf(pct, 0) + '% do dia: ' + (temSempre ? 'o que não foi registrado' : 'geladeira, standby e o que não foi registrado') + ')</small></span><b>' + kwh(resto) + ' · ' + brl(custo(resto)) + '</b></div>';
   }
   $('cal').onclick = function (e) {
     var b = e.target.closest('button.dia'); if (!b) return;
@@ -1323,7 +1355,7 @@
         '<span class="num">' + brl(custo(r.kwh)) + ' · ' + nf(pct, 0) + '%</span></div>' +
         '<div class="barra"><i style="width:' + (max ? r.kwh / max * 100 : 0).toFixed(1) + '%;--c:' + cor + '"></i></div></div>';
     }).join('') +
-      '<p class="vil-resumo num">' + kwh(R.usosTotalKwh) + ' · ' + brl(custo(R.usosTotalKwh)) + ' em usos registrados ' + VIL_ROT[vilPer] +
+      '<p class="vil-resumo num">' + kwh(R.usosTotalKwh) + ' · ' + brl(custo(R.usosTotalKwh)) + ' nos aparelhos (usos + sempre ligados) ' + VIL_ROT[vilPer] +
       (resto.length ? ' · +' + resto.length + ' aparelho' + (resto.length === 1 ? '' : 's') + ' (' + nf(R.usosTotalKwh ? kResto / R.usosTotalKwh * 100 : 0, 0) + '%)' : '') + '</p>';
   }
   $('vil-ini').addEventListener('click', function (e) {
@@ -1527,7 +1559,7 @@
   }).join('');
   function ajustaCadastro() {
     var lamp = $('a-lamp').checked, multi = $('a-multi').checked;
-    $('a-toggle-multi').hidden = lamp;
+    $('a-toggle-multi').hidden = lamp; $('a-toggle-sempre').hidden = lamp;
     $('a-uma').hidden = lamp || multi; $('a-varias').hidden = lamp || !multi;
   }
   $('a-multi').onchange = ajustaCadastro; $('a-lamp').onchange = ajustaCadastro;
@@ -1560,16 +1592,26 @@
       if (!(w1 > 0 && w1 <= 50000)) return toast('POTÊNCIA INVÁLIDA (1–50000 W)');
       pots.push({ rotulo: 'Normal', watts: w1 });
     }
-    D.aparelhos.push({ id: novoId(), nome: nome, icone: iconeSel, potencias: pots, tipo: lamp ? 'lampadas' : '', obs: $('a-obs').value.trim() || (lamp ? OBS_LED : ''),
+    var wMax = Math.max.apply(null, pots.map(function (x) { return x.watts; }));
+    if (!lamp && $('a-sempre').checked && wMax > 500 && !confirm(nome + ' com ' + nf(wMax, 0) + ' W sempre ligado somaria ' + kwh(wMax * 24 / 1000) + ' por dia. É isso mesmo?')) return;
+    D.aparelhos.push({ id: novoId(), nome: nome, icone: iconeSel, potencias: pots, tipo: lamp ? 'lampadas' : '', sempre: !lamp && $('a-sempre').checked, obs: $('a-obs').value.trim() || (lamp ? OBS_LED : ''),
       medidorId: D.medidores.length > 1 ? $('a-med').value : '' });
     salvar();
     $('a-nome').value = $('a-watts').value = $('a-obs').value = '';
     document.querySelectorAll('#a-pots input').forEach(function (x) { x.value = ''; });
-    $('a-multi').checked = false; $('a-lamp').checked = false; ajustaCadastro();
+    $('a-multi').checked = false; $('a-lamp').checked = false; $('a-sempre').checked = false; ajustaCadastro();
     render(); toast('APARELHO CADASTRADO ✓');
   };
 
   $('a-lista').addEventListener('change', function (e) {
+    var cs = e.target.closest('input[data-ap-sempre]');
+    if (cs) {
+      var as = aparelho(cs.dataset.apSempre); if (!as) return;
+      var wq = Math.max.apply(null, as.potencias.map(function (x) { return x.watts; }));
+      if (cs.checked && wq > 500 && !confirm(as.nome + ' tem ' + nf(wq, 0) + ' W. Sempre ligado somaria ' + kwh(wSempre(Object.assign({}, as, { sempre: true })) * 24 / 1000) + ' por dia. É isso mesmo?')) { cs.checked = false; return; }
+      as.sempre = cs.checked; salvar(); render();
+      return toast(cs.checked ? as.nome.toUpperCase() + ': SEMPRE LIGADO ✓' : as.nome.toUpperCase() + ': SÓ PELOS USOS ✓');
+    }
     var sel = e.target.closest('select[data-ap-med]'); if (!sel) return;
     var a = aparelho(sel.dataset.apMed); if (!a) return;
     a.medidorId = sel.value; salvar(); toast('MEDIDOR DO APARELHO ATUALIZADO ✓');

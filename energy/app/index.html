@@ -144,6 +144,8 @@
   .cal .dia.sel .kd{color:var(--bg)}
   .cal .dia.alto .kd{color:var(--vermelho)}
   .cal .dia.est .kd{color:var(--dim); opacity:.75}
+  .total-box.sempre{border-color:var(--ciano)} .total-box.sempre b{color:var(--ciano)}
+  .sempre-t{margin:6px 0 0; font-size:13px}
   .total-box.nao-anot{border-style:dashed; border-color:var(--dim)} .total-box.nao-anot b{color:var(--txt)}
   .leg-kwh{font-family:var(--mono); font-size:10px; color:var(--ciano); font-weight:normal}
   .legenda{display:flex; gap:14px; font-size:12px; color:var(--dim); margin-top:10px; flex-wrap:wrap}
@@ -666,6 +668,7 @@
       <input id="a-nome" maxlength="60" placeholder="ex: Chuveiro Lorenzetti" required>
       <label class="toggle"><input type="checkbox" id="a-lamp"> É um conjunto de lâmpadas? (quantidade e W de cada no uso)</label>
       <label class="toggle" id="a-toggle-multi"><input type="checkbox" id="a-multi"> Tem mais de uma potência?</label>
+      <label class="toggle" id="a-toggle-sempre"><input type="checkbox" id="a-sempre"> 🔌 Sempre ligado (geladeira, roteador, standby): conta 24 h por dia, sem registrar uso</label>
       <div id="a-uma">
         <label for="a-watts">Potência (W)</label>
         <input id="a-watts" class="num" inputmode="numeric" placeholder="ex: 7500">
@@ -679,7 +682,7 @@
         <select id="a-med"></select>
       </div>
       <label for="a-obs">Observação (opcional)</label>
-      <input id="a-obs" maxlength="120" placeholder="ex: registrar como 24h de uso">
+      <input id="a-obs" maxlength="120" placeholder="ex: etiqueta Procel 35 kWh/mês">
       <label>Ícone</label>
       <div class="icones" id="a-icones"></div>
       <button class="btn full" type="submit">CADASTRAR</button>
