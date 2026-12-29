@@ -663,7 +663,7 @@
     // leituras de hoje: as 5 mais recentes, em ordem cronológica
     var LH = ord(D.leituras.filter(ehHoje)), ult5 = LH.slice(-5);
     $('l-hoje').innerHTML = ult5.length ? ult5.map(function (l) {
-      return '<li><span class="h">' + hora(l.ts) + '</span><span class="m-col"><span class="m">' + esc(nomeMed(l.medidorId)) + badgesLeitura(l) + '</span>' + obsLeitura(l) + '</span>' +
+      return '<li><span class="h">' + hora(l.ts) + '</span><span class="m-col"><span class="m">' + esc(nomeMed(l.medidorId)) + badgesLeitura(l) + '</span>' + htmlDelta(l) + obsLeitura(l) + '</span>' +
         '<span class="v">' + nf(l.kwh, 1) + ' kWh</span>' + acoesLeitura(l) + '</li>';
     }).join('') : '<li class="vazio">Nenhuma leitura hoje.</li>';
     $('l-ver-todas').textContent = LH.length > 5 ? 'Ver todas (' + LH.length + ') →' : 'Ver todas →';
@@ -798,7 +798,7 @@
         // a marca separa a leitura que abre o ciclo das leituras do ciclo ANTERIOR:
         // abaixo dela na ordem recente→antiga, acima dela na ordem antiga→recente
         var sep = l.inicioCiclo ? '<tr class="sep-ciclo"><td colspan="4">── ' + (ordemLeiturasDesc ? '▲' : '▼') + ' INÍCIO DE CICLO · ' + dt(l.ts).slice(0, 8) + ' ──</td></tr>' : '';
-        var linha = '<tr><td class="num">' + dt(l.ts) + badgesLeitura(l) + obsLeitura(l) + '</td><td>' + esc(nomeMed(l.medidorId)) + '</td><td class="n">' + nf(l.kwh, 1) + '</td>' +
+        var linha = '<tr><td class="num">' + dt(l.ts) + badgesLeitura(l) + obsLeitura(l) + '</td><td>' + esc(nomeMed(l.medidorId)) + '</td><td class="n">' + nf(l.kwh, 1) + htmlDelta(l, true) + '</td>' +
           '<td class="n">' + acoesLeitura(l) + '</td></tr>';
         return ordemLeiturasDesc ? linha + sep : sep + linha;
       }).join('') + '</tbody></table>' : '<p class="vazio">Nenhuma leitura.</p>';
@@ -885,6 +885,34 @@
     return (l.inicioCiclo ? '<span class="bdg ciclo" title="Início de ciclo de faturamento">CICLO</span>' : '') +
       (ehRetro(l) ? '<span class="bdg retro" title="Lançada em ' + dt(l.criadoEm) + '">RETRO</span>' : '') +
       (l.editada ? '<span class="bdg edit" title="Editada' + (l.editadaEm ? ' em ' + dt(l.editadaEm) : '') + '">EDIT</span>' : '');
+  }
+  /* Consumo desde a leitura ANTERIOR do mesmo medidor (v2.23): "+3,2 kWh em 8 h 25 min".
+   * É o que se faz de cabeça com a calculadora: leitura − anterior. */
+  function anteriorDe(l) {
+    var ant = null;
+    D.leituras.forEach(function (x) { if (x.medidorId === l.medidorId && x.id !== l.id && x.ts < l.ts && (!ant || x.ts > ant.ts)) ant = x; });
+    return ant;
+  }
+  function fmtHM(h) {
+    if (h >= 48) return nf(h / 24, 1) + ' dias';
+    var m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60;
+    return hh ? hh + ' h' + (mm ? ' ' + mm + ' min' : '') : mm + ' min';
+  }
+  function deltaLeitura(l) {
+    var a = anteriorDe(l); if (!a) return null;
+    var m = medidor(l.medidorId), k = (l.kwh - a.kwh) * (m ? m.mult || 1 : 1), h = (new Date(l.ts) - new Date(a.ts)) / 36e5;
+    return { kwh: k, horas: h, ant: a, absurdo: impossivel(k, h) };
+  }
+  function txtDelta(d, curto) {
+    if (!d) return curto ? '' : 'primeira leitura deste medidor';
+    if (d.kwh < 0) return '⚠ menor que a anterior (' + nf(d.ant.kwh, 1) + ')';
+    var desde = diaKey(d.ant.ts) === diaKey(new Date()) ? hora(d.ant.ts) : diaKey(d.ant.ts) === diaMenos(1) ? hora(d.ant.ts) + ' de ontem' : dt(d.ant.ts);
+    return '+' + kwh(d.kwh) + ' em ' + fmtHM(d.horas) + (curto ? '' : ' · desde ' + desde) + (d.absurdo ? ' ⚠ impossível' : '');
+  }
+  function htmlDelta(l, curto) {
+    var d = deltaLeitura(l), t = txtDelta(d, curto); if (!t) return '';
+    return '<span class="delta-l' + (d && (d.kwh < 0 || d.absurdo) ? ' ruim' : '') + '">' + t +
+      (d && d.kwh >= 0 && !d.absurdo && !curto ? ' · ' + brl(custo(d.kwh)) : '') + '</span>';
   }
   function obsLeitura(l) { return l.obs ? '<span class="obs-l">"' + esc(l.obs) + '"</span>' : ''; }
   function acoesLeitura(l) {
@@ -1497,7 +1525,9 @@
     if ($('l-ciclo').checked) l.inicioCiclo = true;
     D.leituras.push(l); salvar();
     $('l-kwh').value = ''; $('l-obs').value = ''; $('l-ciclo').checked = false; lTsTocado = false; atualizaTsLeitura();
-    render(); toast(r.aviso ? r.aviso.toUpperCase() : ehRetro(l) ? 'LEITURA RETROATIVA REGISTRADA ✓' : 'LEITURA REGISTRADA ✓');
+    var dl = deltaLeitura(l);
+    render(); toast(r.aviso ? r.aviso.toUpperCase() : (ehRetro(l) ? 'LEITURA RETROATIVA REGISTRADA ✓' : 'LEITURA REGISTRADA ✓') +
+      (dl && dl.kwh >= 0 ? ' · +' + kwh(dl.kwh).toUpperCase() + ' EM ' + fmtHM(dl.horas).toUpperCase() : ''));
   }
   $('l-forcar').onclick = function () { var mid = medLeituraAtual(); if (mid) lancarLeitura(mid, true); };
   $('l-kwh').addEventListener('input', function () { mostrarErroLeitura('l', null); });

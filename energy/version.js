@@ -1,8 +1,13 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.22.0';
+self.VE_VERSAO = '2.23.0';
 self.VE_NOVIDADES = [
+  { v: '2.23.0', itens: [
+    'Cada leitura mostra quanto foi gasto desde a anterior e em quanto tempo (ex.: +3,2 kWh em 8 h 25 min · desde 22:10 de ontem · R$ 4,20) — sem calculadora',
+    'Ao registrar uma leitura, o aviso já diz o consumo desde a última (ex.: LEITURA REGISTRADA ✓ · +3,2 KWH EM 8 H 25 MIN)',
+    'No histórico do Medidor, cada leitura traz o consumo e o tempo desde a anterior; leitura menor que a anterior ou impossível fica em vermelho'
+  ] },
   { v: '2.22.0', itens: [
     'Aparelho "Sempre ligado" (geladeira, roteador, standby): marque no cadastro ou na lista de aparelhos e ele conta 24 h por dia sozinho, sem registrar uso',
     'No calendário, o dia mostra o medidor, os usos anotados, os sempre ligados e o que sobra como "Não anotado"',
