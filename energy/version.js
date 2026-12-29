@@ -1,8 +1,12 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.23.0';
+self.VE_VERSAO = '2.24.0';
 self.VE_NOVIDADES = [
+  { v: '2.24.0', itens: [
+    'Novo card no Início: "Consumo entre as medições de hoje" — junta todas as medições do dia num número só, em destaque (kWh e R$)',
+    'A primeira medição do dia conta desde a última de ontem; medição menor que a anterior ou impossível fica de fora, com aviso'
+  ] },
   { v: '2.23.0', itens: [
     'Cada leitura mostra quanto foi gasto desde a anterior e em quanto tempo (ex.: +3,2 kWh em 8 h 25 min · desde 22:10 de ontem · R$ 4,20) — sem calculadora',
     'Ao registrar uma leitura, o aviso já diz o consumo desde a última (ex.: LEITURA REGISTRADA ✓ · +3,2 KWH EM 8 H 25 MIN)',

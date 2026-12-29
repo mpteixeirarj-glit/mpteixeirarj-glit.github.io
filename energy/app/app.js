@@ -666,6 +666,7 @@
       return '<li><span class="h">' + hora(l.ts) + '</span><span class="m-col"><span class="m">' + esc(nomeMed(l.medidorId)) + badgesLeitura(l) + '</span>' + htmlDelta(l) + obsLeitura(l) + '</span>' +
         '<span class="v">' + nf(l.kwh, 1) + ' kWh</span>' + acoesLeitura(l) + '</li>';
     }).join('') : '<li class="vazio">Nenhuma leitura hoje.</li>';
+    renderMedicoesDia(LH);
     $('l-ver-todas').textContent = LH.length > 5 ? 'Ver todas (' + LH.length + ') →' : 'Ver todas →';
     atualizaPrevLeitura();
     // usos de hoje: mais recente primeiro
@@ -913,6 +914,22 @@
     var d = deltaLeitura(l), t = txtDelta(d, curto); if (!t) return '';
     return '<span class="delta-l' + (d && (d.kwh < 0 || d.absurdo) ? ' ruim' : '') + '">' + t +
       (d && d.kwh >= 0 && !d.absurdo && !curto ? ' · ' + brl(custo(d.kwh)) : '') + '</span>';
+  }
+  /* Card "Consumo entre as medições de hoje" (v2.24): todas as medições do dia viram uma só —
+   * soma do consumo de cada uma desde a anterior (a 1ª do dia conta desde a última de ontem). */
+  function renderMedicoesDia(LH) {
+    var tot = 0, n = 0, ruins = 0;
+    LH.forEach(function (l) {
+      var d = deltaLeitura(l); if (!d) return;
+      if (d.kwh < 0 || d.absurdo) { ruins++; return; }
+      tot += d.kwh; n++;
+    });
+    $('card-med-dia').hidden = !n && !ruins;
+    if (!n && !ruins) return;
+    $('med-dia').innerHTML = '<div class="grande">' + nf(tot, tot < 100 ? 1 : 0) + ' <small>kWh</small></div>' +
+      '<div class="rs">' + brl(custo(tot)) + '</div>' +
+      '<div class="det">' + (LH.length === 1 ? '1 medição hoje' : LH.length + ' medições hoje, somadas') + '</div>' +
+      (ruins ? '<div class="alerta" style="text-align:left">⚠ ' + (ruins === 1 ? 'Uma medição ficou' : ruins + ' medições ficaram') + ' de fora: menor que a anterior ou impossível. Confira em "Leituras de hoje".</div>' : '');
   }
   function obsLeitura(l) { return l.obs ? '<span class="obs-l">"' + esc(l.obs) + '"</span>' : ''; }
   function acoesLeitura(l) {
