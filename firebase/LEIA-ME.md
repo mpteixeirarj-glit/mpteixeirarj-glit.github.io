@@ -7,6 +7,7 @@ Projeto único dos três Vigias. Configuração em `config.js`, regras em `fires
 |---|---|
 | Energy | `usuarios/{uid}/energia/{mês}` |
 | Auto | `usuarios/{uid}/autovigia/dados` |
+| Plantão | `usuarios/{uid}/plantao/dados` (desde 30/12/2026 — publicar as regras no Console) |
 | Financeiro | `usuarios/{uid}/dados/principal`, `usuarios/{uid}/config/notificacoes`, `usuarios/{uid}/alertas/{id}` |
 | Bot (adiado) | `assinaturas/{uid}`, `vinculos_pendentes/{código}`, `whatsapp_usuarios/{número}` |
 

@@ -1,4 +1,4 @@
-/* Os três Vigias — lista ÚNICA usada pelo HUB e pela página de apresentação.
+/* Os Vigias — lista ÚNICA usada pelo HUB e pela página de apresentação.
  * Desde a v1.1.0 os apps moram neste repositório: /energy/ (login) → /energy/app/,
  * /financeiro/ e /auto/. Os endereços antigos redirecionam para cá. */
 self.VIGIA_APPS = [
@@ -40,6 +40,18 @@ self.VIGIA_APPS = [
       'Lembretes por km ou por data, com aviso antes de vencer',
       'Histórico completo, gasto do ano e relatório em PDF',
       'Backup e nuvem opcional com a conta Google'
+    ]
+  },
+  {
+    id: 'plantao', nome: 'PLANTÃO', cor: '#b388ff',
+    url: '/plantao/',
+    icone: '/img/plantao.png',
+    resumo: 'Cada plantão no lugar, cada real no dia certo',
+    recursos: [
+      'Plantões de dia, de noite, de 24 h e diárias, lançados em poucos toques',
+      'Locais Homecare ou CLT, cada um com o valor do plantão, a regra de pagamento e a forma (Pix, contracheque…)',
+      'Semana de domingo a sábado e o mês com calendário e totais',
+      'A receber: quanto cada local paga e quando, com atrasados em destaque e o botão "Recebi"'
     ]
   }
 ];

@@ -1,0 +1,43 @@
+# Vigia Plantão
+
+Versão atual: **1.0.0** (Mais → Sobre e versões).
+
+**Cada plantão no lugar, cada real no dia certo.**
+
+App da Família Vigia para quem dá plantão: lança os plantões de dia, de noite, de 24 h e as diárias,
+mostra a semana (domingo a sábado) e o mês, e controla quanto cada local paga, quando e como.
+Endereço: https://mpteixeirarj-glit.github.io/plantao/ (aberto pelo HUB).
+
+```
+index.html      Estrutura da página (topo com o olho, navegação, folha de lançamento, modal)
+app.js          Todo o app (dados, telas, regras de pagamento, nuvem)
+styles.css      Visual da família Vigia (base do Vigia Auto) + telas do Plantão
+version.js      VP_VERSAO + histórico (Mais → Sobre e versões)
+sw.js           Service worker (escopo /plantao/, caches "vp-*")
+nuvem.js        Nuvem no projeto único familia-vigia: usuarios/{uid}/plantao/dados
+manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que abre no HUB)
+```
+
+## Como funciona
+- **Perfil:** Homecare, CLT ou os dois — define os padrões dos locais novos.
+- **Local:** nome, tipo (Homecare / CLT), valor do plantão de dia, noite, 24 h e da diária, regra de
+  pagamento (escolhida pela pessoa) e forma (Pix, transferência, depósito, dinheiro, contracheque, outro).
+- **Regras de pagamento:** no dia; N dias depois; toda semana num dia fixo; dia fixo do mês seguinte;
+  dia fixo do mesmo mês; fechamento mensal (fecha no dia F, paga no dia P do mês seguinte); N-ésimo dia
+  útil do mês seguinte (segunda a sexta, sem feriados). Mudar a regra recalcula os plantões ainda não recebidos.
+- **CLT:** ao lançar, "Escala" (já no salário, valor zero) ou "Extra" (pago à parte).
+- **Plantão noturno** conta no dia em que começou.
+- **A receber:** plantões feitos (até hoje), sem "Recebi", agrupados por data de pagamento + local + forma.
+  "Recebi" aceita valor diferente (glosa, desconto): reparte na proporção de cada plantão.
+- Valores **brutos** (decisão do dono, 30/12/2026).
+
+## Dados
+localStorage `vp_dados` (e `vp_sync` para a nuvem). Formato no topo de `app.js`.
+Nuvem: mescla item a item pelo id (vence o `mod` maior); exclusões viajam como lápides (`apagados`).
+Regra do Firestore: `match /plantao/{doc}` em `../firebase/firestore.rules` — **publicar no Console**.
+
+## Próxima etapa (combinada com o dono)
+- Enviar as receitas para o Vigia Financeiro. Atenção: o Financeiro grava `dados/principal` INTEIRO
+  (regra 2.1 do `financeiro/docs/REFERENCIA.md`), então o Plantão NÃO pode escrever lá: usar um documento
+  separado (caixa de entrada) que o Financeiro lê e importa com confirmação.
+- Entrar no Relatório do mês em PDF do HUB (`window.vigiaRelatorio`).

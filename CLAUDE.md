@@ -16,14 +16,14 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
 
 ## Regras do ecossistema
 - Mesma origem dos outros Vigias. Este site só usa chaves `hub_` no localStorage e caches `hub-`.
-  Nunca `localStorage.clear()`, nunca apagar caches de outro prefixo (`ve-`, `vigia-v`, `av-`).
+  Nunca `localStorage.clear()`, nunca apagar caches de outro prefixo (`ve-`, `vigia-v`, `av-`, `vp-`).
 - O service worker tem escopo `/` e por isso "enxerga" os outros apps: ele SÓ responde pelos
   arquivos deste site (função `proprio()` em `sw.js`). Arquivo novo na raiz → incluir lá e em `ARQUIVOS`.
 - Pastas `/vigia/`, `/Vigia-energy-/` e `/AUTO-VIGIA-/` NÃO podem ser criadas aqui: são os
   repositórios de cada app e têm prioridade sobre pastas com o mesmo nome.
 
 ## Onde fica cada app
-- `energy/` (login em `/energy/`, app em `/energy/app/`), `financeiro/`, `auto/`: cada pasta tem o próprio
+- `energy/` (login em `/energy/`, app em `/energy/app/`), `financeiro/`, `auto/`, `plantao/` (desde 30/12/2026): cada pasta tem o próprio
   `CLAUDE.md`, versão, histórico no "Sobre" e service worker. Siga as regras da pasta ao mexer nela.
 - O bot do WhatsApp do Financeiro NÃO está aqui: continua no repositório `vigia` (Railway publica de lá).
 

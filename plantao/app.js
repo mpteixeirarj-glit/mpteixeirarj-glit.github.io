@@ -1,0 +1,815 @@
+/* Vigia Plantão — app (v1.0.0). JavaScript puro, sem build.
+ *
+ * Modelo de dados (localStorage 'vp_dados'; nuvem usuarios/{uid}/plantao/dados):
+ *   cfg      { perfil: 'homecare'|'clt'|'ambos', mod }
+ *   locais   [{ id, nome, tipo: 'homecare'|'clt', valores: { dia, noite, h24, diaria },
+ *               regra: { tipo, n, dia, dow, fecha }, forma, arquivado, mod }]
+ *   plantoes [{ id, localId, data 'AAAA-MM-DD' (dia em que COMEÇOU), turno, valor, extra (CLT),
+ *               pagarEm 'AAAA-MM-DD' | null, forma, status 'ok'|'cancelado',
+ *               recebido: { data, valor, forma } | null, obs, mod }]
+ *   apagados { id: ms }   ← lápides: exclusões viajam pela nuvem
+ * Toda alteração de item carimba x.mod = Date.now(); a nuvem mescla item a item (vence o mod maior).
+ * Valores BRUTOS (decisão do dono, 30/12/2026). Só chaves vp_ no localStorage; nunca localStorage.clear(). */
+'use strict';
+(function () {
+  const VERSAO = self.VP_VERSAO || '?';
+  const LS = 'vp_dados', LS_SYNC = 'vp_sync';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const novoId = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); return a[0].toString(36) + a[1].toString(36); };
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const dt = (s) => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 12); };
+  const hoje = () => iso(new Date());
+  const somaDias = (s, n) => { const d = dt(s); d.setDate(d.getDate() + n); return iso(d); };
+  const dataBr = (s, ano) => { const p = s.split('-'); return p[2] + '/' + p[1] + (ano ? '/' + p[0] : ''); };
+  const diasEntre = (a, b) => Math.round((dt(b) - dt(a)) / 864e5);
+  const DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  const DOW_L = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function numero(t) {
+    t = String(t == null ? '' : t).trim().replace(/\s|R\$/g, '');
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    const v = parseFloat(t); return isNaN(v) ? NaN : v;
+  }
+  const fmtNum = (v) => (v || v === 0) ? String(v).replace('.', ',') : '';
+
+  const TURNOS = {
+    dia: { e: '☀️', n: 'Dia', d: 'plantão diurno' },
+    noite: { e: '🌙', n: 'Noite', d: 'plantão noturno' },
+    h24: { e: '🔁', n: '24 h', d: 'plantão de 24 horas' },
+    diaria: { e: '📅', n: 'Diária', d: 'diária' }
+  };
+  const ORDEM_T = ['dia', 'noite', 'h24', 'diaria'];
+  const FORMAS = { pix: 'Pix', transferencia: 'Transferência', deposito: 'Depósito', dinheiro: 'Dinheiro', contracheque: 'Contracheque', outro: 'Outro' };
+  const TIPOS = {
+    homecare: { e: '🏠', n: 'Homecare', d: 'Atendimento domiciliar ou avulso: recebe por plantão ou diária' },
+    clt: { e: '🏥', n: 'CLT', d: 'Emprego com carteira: plantões da escala (no salário) e extras no contracheque' }
+  };
+  /* Regras de pagamento: a pessoa escolhe e define (pedido do dono). Feriados não entram na conta. */
+  const REGRAS = {
+    nodia: { n: 'No dia do plantão' },
+    dias: { n: 'Alguns dias depois do plantão' },
+    semana: { n: 'Toda semana, num dia fixo' },
+    mesSeg: { n: 'Dia fixo do mês seguinte' },
+    mesmo: { n: 'Dia fixo do mesmo mês' },
+    fecha: { n: 'Fechamento mensal (fecha num dia, paga em outro)' },
+    util: { n: 'Dia útil do mês seguinte (ex.: 5º dia útil)' }
+  };
+  /* Feriados nacionais (fixos + Sexta-feira Santa). Estaduais/municipais não entram: a data pode ser ajustada no plantão. */
+  function pascoa(a) {
+    const b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3);
+    const i = (19 * b + c - e - h + 15) % 30, k = Math.floor(d / 4), l = d % 4, m = (32 + 2 * f + 2 * k - i - l) % 7, n = Math.floor((b + 11 * i + 22 * m) / 451);
+    const mes = Math.floor((i + m - 7 * n + 114) / 31), dia = ((i + m - 7 * n + 114) % 31) + 1;
+    return new Date(a, mes - 1, dia, 12);
+  }
+  function feriado(d) {
+    const md = pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].indexOf(md) >= 0) return true;
+    const sf = pascoa(d.getFullYear()); sf.setDate(sf.getDate() - 2);
+    return iso(sf) === iso(d);
+  }
+  function diaDoMes(ano, mes, dia) { const ult = new Date(ano, mes + 1, 0).getDate(); return iso(new Date(ano, mes, Math.min(dia, ult), 12)); }
+  /** Data do pagamento de um plantão feito em `data`, pela regra do local. */
+  function calcPagamento(data, r) {
+    if (!r || !r.tipo) return null;
+    const d = dt(data), a = d.getFullYear(), m = d.getMonth();
+    switch (r.tipo) {
+      case 'nodia': return data;
+      case 'dias': return somaDias(data, Math.max(0, r.n | 0));
+      case 'semana': { let k = ((r.dow | 0) - d.getDay() + 7) % 7; if (k === 0) k = 7; return somaDias(data, k); }
+      case 'mesSeg': return diaDoMes(a, m + 1, r.dia | 0 || 1);
+      case 'mesmo': return (r.dia | 0) >= d.getDate() ? diaDoMes(a, m, r.dia | 0) : diaDoMes(a, m + 1, r.dia | 0 || 1);
+      case 'fecha': return diaDoMes(a, m + ((d.getDate() <= (r.fecha | 0)) ? 1 : 2), r.dia | 0 || 1);
+      case 'util': {
+        // CLT (salário): sábado conta como dia útil; domingos e feriados não. Sem "sab": segunda a sexta.
+        let x = new Date(a, m + 1, 1, 12), c = 0;
+        for (let i = 0; i < 45; i++) { const w = x.getDay(); if (w > 0 && (w < 6 || r.sab) && !feriado(x) && ++c >= Math.max(1, r.n | 0)) return iso(x); x.setDate(x.getDate() + 1); }
+        return iso(x);
+      }
+    }
+    return null;
+  }
+  function textoRegra(r) {
+    if (!r || !r.tipo) return 'sem regra de pagamento';
+    switch (r.tipo) {
+      case 'nodia': return 'paga no dia do plantão';
+      case 'dias': return 'paga ' + (r.n | 0) + ' dia(s) depois do plantão';
+      case 'semana': return 'paga toda ' + DOW_L[r.dow | 0] + ' (os plantões da semana anterior)';
+      case 'mesSeg': return 'paga dia ' + (r.dia | 0) + ' do mês seguinte';
+      case 'mesmo': return 'paga dia ' + (r.dia | 0) + ' do mesmo mês (se já passou, no mês seguinte)';
+      case 'fecha': return 'fecha dia ' + (r.fecha | 0) + ' e paga dia ' + (r.dia | 0) + ' do mês seguinte';
+      case 'util': return 'paga no ' + (r.n | 0) + 'º dia útil do mês seguinte' + (r.sab ? ' (sábado conta)' : '');
+    }
+    return '';
+  }
+
+  // ═════════ dados ═════════
+  function vazio() { return { v: 1, cfg: { perfil: null, mod: 0 }, locais: [], plantoes: [], apagados: {} }; }
+  function normalizar(d) {
+    const v = vazio(); d = d && typeof d === 'object' ? d : {};
+    v.cfg = Object.assign(v.cfg, d.cfg || {});
+    v.locais = Array.isArray(d.locais) ? d.locais.filter((x) => x && x.id) : [];
+    v.plantoes = Array.isArray(d.plantoes) ? d.plantoes.filter((x) => x && x.id && x.data) : [];
+    v.apagados = d.apagados && typeof d.apagados === 'object' ? d.apagados : {};
+    return v;
+  }
+  let D = (() => { try { return normalizar(JSON.parse(localStorage.getItem(LS))); } catch (e) { return vazio(); } })();
+  function persistir() { try { localStorage.setItem(LS, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste aparelho', 'erro'); } }
+  function salvar() { persistir(); agendarEnvio(); }
+  const toque = (x) => { x.mod = Date.now(); return x; };
+  const local = (id) => D.locais.find((l) => l.id === id);
+  const nomeLocal = (id) => (local(id) || {}).nome || 'Local apagado';
+  const locaisAtivos = () => D.locais.filter((l) => !l.arquivado);
+  const valido = (p) => p.status !== 'cancelado';
+  const plantoesDe = (de, ate) => D.plantoes.filter((p) => p.data >= de && p.data <= ate).sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : ORDEM_T.indexOf(a.turno) - ORDEM_T.indexOf(b.turno));
+  const valorRecebido = (p) => p.recebido ? (p.recebido.valor != null ? p.recebido.valor : p.valor) : 0;
+
+  // ═════════ interface: utilidades ═════════
+  let toastT = null;
+  function toast(msg, tipo) {
+    const t = $('toast'); t.textContent = msg; t.className = tipo || ''; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200);
+  }
+  /** Caixa de confirmação. campos: HTML extra (inputs) — devolve true/false. */
+  function confirmar(msg, o) {
+    o = o || {};
+    return new Promise((res) => {
+      $('modal-msg').textContent = msg;
+      const cp = $('modal-campos'); cp.innerHTML = o.campos || ''; cp.hidden = !o.campos;
+      const sim = $('modal-sim'), nao = $('modal-nao');
+      sim.textContent = o.sim || 'Confirmar'; nao.textContent = o.nao || 'Cancelar';
+      sim.className = 'btn ' + (o.perigo ? 'perigo' : 'amarelo');
+      $('modal').hidden = false;
+      const fim = (v) => {
+        if (v && o.validar) { const e = o.validar(); if (e) { toast(e, 'erro'); return; } }
+        $('modal').hidden = true; sim.onclick = nao.onclick = null; res(v);
+      };
+      sim.onclick = () => fim(true); nao.onclick = () => fim(false);
+      setTimeout(() => (cp.querySelector('input') || sim).focus(), 30);
+    });
+  }
+  function atualizarRelogio() {
+    const a = new Date(), dia = a.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    $('relogio').textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + a.toLocaleDateString('pt-BR') + '   ' + a.toLocaleTimeString('pt-BR');
+  }
+
+  // ═════════ navegação ═════════
+  let tela = 'inicio', telaArg = null;
+  const TELAS_FAB = ['inicio', 'semana', 'mes', 'receber'];
+  function mostrar(t, arg) {
+    if (!D.cfg.perfil && t !== 'perfil') { t = 'perfil'; arg = { primeira: true }; }
+    tela = t; telaArg = arg === undefined ? null : arg;
+    document.querySelectorAll('#bottom-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tela === t ||
+      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre'].indexOf(t) >= 0 && D.cfg.perfil)));
+    $('fab').hidden = TELAS_FAB.indexOf(t) < 0;
+    const fn = { inicio: telaInicio, semana: telaSemana, mes: telaMes, receber: telaReceber, mais: telaMais, locais: telaLocais,
+      local: telaLocal, perfil: telaPerfil, conta: telaConta, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
+    $('app').innerHTML = fn(telaArg) || '';
+    if (t === 'local') ligarFormLocal();
+    window.scrollTo(0, 0);
+  }
+  const redesenhar = () => { const y = window.scrollY; mostrar(tela, telaArg); window.scrollTo(0, y); };
+
+  // ═════════ pedaços de tela ═════════
+  function linhaPlantao(p, comData) {
+    const T = TURNOS[p.turno] || TURNOS.dia, fut = p.data > hoje();
+    const pag = p.recebido ? '✓ recebido ' + dataBr(p.recebido.data) : p.valor > 0 && p.pagarEm ? (fut ? 'previsto ' : 'paga ') + dataBr(p.pagarEm) + ' · ' + (FORMAS[p.forma] || '') :
+      local(p.localId) && local(p.localId).tipo === 'clt' && !p.extra ? 'escala (no salário)' : '';
+    return '<div class="pl' + (p.status === 'cancelado' ? ' cancelado' : '') + (fut ? ' futuro' : '') + '" data-edit="' + p.id + '" role="button" tabindex="0">' +
+      '<span class="e" aria-hidden="true">' + T.e + '</span><div class="meio"><b>' + esc(nomeLocal(p.localId)) + '</b><small>' +
+      (comData ? DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data) + ' · ' : '') + T.n + (p.status === 'cancelado' ? ' · cancelado' : pag ? ' · ' + esc(pag) : '') +
+      '</small></div><span class="v">' + (p.valor > 0 ? brl(p.valor) : '—') + '</span></div>';
+  }
+  function contagem(L) {
+    const c = { dia: 0, noite: 0, h24: 0, diaria: 0 };
+    L.filter(valido).forEach((p) => { c[p.turno] = (c[p.turno] || 0) + 1; });
+    return ORDEM_T.filter((t) => c[t]).map((t) => TURNOS[t].e + ' ' + c[t] + ' ' + TURNOS[t].n.toLowerCase()).join(' · ') || 'nenhum plantão';
+  }
+  const somaV = (L) => L.filter(valido).reduce((s, p) => s + (p.valor || 0), 0);
+  function iconesDia(L) { return L.filter(valido).map((p) => (TURNOS[p.turno] || {}).e).join(''); }
+  function inicioSemana(s) { const d = dt(s); return somaDias(s, -d.getDay()); }
+
+  /* Atalhos: as combinações local + turno mais lançadas nos últimos 90 dias. */
+  function atalhos() {
+    const de = somaDias(hoje(), -90), cnt = {};
+    D.plantoes.filter((p) => p.data >= de && local(p.localId) && !local(p.localId).arquivado).forEach((p) => {
+      const k = p.localId + '|' + p.turno; cnt[k] = (cnt[k] || 0) + 1;
+    });
+    return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4).map((k) => k.split('|'));
+  }
+
+  // ═════════ INÍCIO ═════════
+  function telaInicio() {
+    const h = hoje(), H = plantoesDe(h, h), ini = inicioSemana(h), fim = somaDias(ini, 6), S = plantoesDe(ini, fim);
+    const mesIni = h.slice(0, 8) + '01', mesFim = diaDoMes(+h.slice(0, 4), +h.slice(5, 7) - 1, 31), M = plantoesDe(mesIni, mesFim);
+    const at = atalhos();
+    let tira = '';
+    for (let i = 0; i < 7; i++) {
+      const k = somaDias(ini, i), L = S.filter((p) => p.data === k);
+      tira += '<button type="button" class="' + (k === h ? 'hoje' : '') + '" data-dia="' + k + '">' + DOW[i] + '<b>' + k.slice(8) + '</b><span class="ic">' + iconesDia(L) + '</span></button>';
+    }
+    const grupos = gruposAReceber().slice(0, 3);
+    const aRec = gruposAReceber().reduce((s, g) => s + g.total, 0);
+    return '<p class="saudacao">' + saudacao() + '</p>' +
+      '<button type="button" class="btn roxo cheio grande full" data-novo="' + h + '" style="margin-top:0">+ LANÇAR PLANTÃO</button>' +
+      (at.length ? '<div class="atalhos-pl">' + at.map((a) => '<button type="button" class="chip" data-atalho="' + a[0] + '|' + a[1] + '">' + TURNOS[a[1]].e + ' ' + esc(nomeLocal(a[0])) + '<small>hoje · ' + TURNOS[a[1]].n + '</small></button>').join('') + '</div>' : '') +
+      '<div class="card" style="margin-top:14px"><h2>📍 HOJE · ' + DOW_L[new Date().getDay()].toUpperCase() + '</h2>' +
+      (H.length ? H.map((p) => linhaPlantao(p)).join('') : '<p class="vazio">Nenhum plantão lançado hoje.</p>') + '</div>' +
+      '<div class="card"><h2>🗓️ ESTA SEMANA</h2><div class="tira">' + tira + '</div>' +
+      '<div class="total"><span>' + contagem(S) + '</span><span class="num">' + brl(somaV(S)) + '</span></div></div>' +
+      '<div class="card"><h2>📅 ' + MESES[new Date().getMonth()].toUpperCase() + '</h2><div class="stats">' +
+      '<div class="stat"><div class="v roxo">' + M.filter((p) => valido(p) && p.data <= h).length + '</div><div class="r">plantões feitos</div></div>' +
+      '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto do mês' + (M.some((p) => valido(p) && p.data > h) ? ' (com a escala)' : '') + '</div></div>' +
+      '</div><p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p></div>' +
+      '<div class="card"><h2>💰 PRÓXIMOS RECEBIMENTOS</h2>' +
+      (grupos.length ? grupos.map(htmlGrupo).join('') + '<div class="total"><span>Total a receber</span><span class="num">' + brl(aRec) + '</span></div>' +
+        '<button type="button" class="btn full" data-ir="receber">VER TUDO A RECEBER</button>' : '<p class="vazio">Nada a receber agora.</p>') + '</div>';
+  }
+  function saudacao() {
+    const hr = new Date().getHours();
+    return (hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite') + (hr >= 19 || hr < 6 ? ' — bom plantão! 🌙' : '! ☀️');
+  }
+
+  // ═════════ SEMANA ═════════
+  function telaSemana(arg) {
+    const ini = (arg && arg.ini) || inicioSemana(hoje()), fim = somaDias(ini, 6), S = plantoesDe(ini, fim), h = hoje();
+    let dias = '';
+    for (let i = 0; i < 7; i++) {
+      const k = somaDias(ini, i), L = S.filter((p) => p.data === k);
+      dias += '<div class="dia' + (k === h ? ' hoje' : '') + '"><div class="rot">' + DOW[i] + '<b>' + dataBr(k) + '</b></div><div class="blocos">' +
+        L.map((p) => '<button type="button" class="bloco ' + p.turno + (p.status === 'cancelado' ? ' cancelado' : '') + '" data-edit="' + p.id + '">' +
+          '<span aria-hidden="true">' + TURNOS[p.turno].e + '</span><span class="nm">' + esc(nomeLocal(p.localId)) + '</span><span class="v">' + (p.valor > 0 ? brl(p.valor) : TURNOS[p.turno].n) + '</span></button>').join('') +
+        '<button type="button" class="mais-dia" data-novo="' + k + '">+ plantão em ' + DOW_L[i] + '</button></div></div>';
+    }
+    return '<div class="navper"><button type="button" class="btn" data-sem="' + somaDias(ini, -7) + '" aria-label="Semana anterior">‹</button>' +
+      '<span class="t">' + dataBr(ini) + ' – ' + dataBr(fim, true) + '</span>' +
+      '<button type="button" class="btn" data-sem="' + somaDias(ini, 7) + '" aria-label="Próxima semana">›</button></div>' +
+      (ini !== inicioSemana(h) ? '<button type="button" class="btn mini" data-sem="' + inicioSemana(h) + '" style="margin-bottom:12px">VOLTAR PARA ESTA SEMANA</button>' : '') +
+      '<div class="card semana">' + dias + '<div class="total"><span>' + contagem(S) + '</span><span class="num">' + brl(somaV(S)) + '</span></div></div>' +
+      '<p class="dim" style="font-size:12px">O plantão noturno conta no dia em que começou (ex.: noite de domingo para segunda fica no domingo).</p>';
+  }
+
+  // ═════════ MÊS ═════════
+  function telaMes(arg) {
+    const h = hoje(), ref = (arg && arg.mes) || h.slice(0, 7), a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1;
+    const ini = ref + '-01', fim = diaDoMes(a, m, 31), M = plantoesDe(ini, fim), sel = arg && arg.dia;
+    const ant = iso(new Date(a, m - 1, 1, 12)).slice(0, 7), prox = iso(new Date(a, m + 1, 1, 12)).slice(0, 7);
+    let cal = DOW.map((d) => '<span class="cab">' + d + '</span>').join('');
+    const pri = new Date(a, m, 1).getDay();
+    for (let i = 0; i < pri; i++) cal += '<button type="button" class="vazio" tabindex="-1" aria-hidden="true"></button>';
+    const ult = +fim.slice(8);
+    for (let d = 1; d <= ult; d++) {
+      const k = ref + '-' + pad(d), L = M.filter((p) => p.data === k);
+      cal += '<button type="button" class="' + (k === h ? 'hoje ' : '') + (k === sel ? 'sel' : '') + '" data-cal="' + k + '">' + d + '<span class="ic">' + iconesDia(L) + '</span></button>';
+    }
+    const V = M.filter(valido), feitos = V.filter((p) => p.data <= h), escala = V.filter((p) => p.data > h);
+    const rec = V.reduce((s, p) => s + valorRecebido(p), 0), falta = V.filter((p) => !p.recebido && p.valor > 0).reduce((s, p) => s + p.valor, 0);
+    const porLocal = {};
+    V.forEach((p) => { const o = porLocal[p.localId] = porLocal[p.localId] || { n: 0, v: 0 }; o.n++; o.v += p.valor || 0; });
+    const lista = sel ? M.filter((p) => p.data === sel) : M;
+    return '<div class="navper"><button type="button" class="btn" data-mes="' + ant + '" aria-label="Mês anterior">‹</button>' +
+      '<span class="t">' + MESES[m] + ' ' + a + '</span><button type="button" class="btn" data-mes="' + prox + '" aria-label="Próximo mês">›</button></div>' +
+      '<div class="card"><div class="cal">' + cal + '</div></div>' +
+      '<div class="card"><h2>📊 RESUMO DO MÊS</h2><div class="stats">' +
+      '<div class="stat"><div class="v roxo">' + feitos.length + '</div><div class="r">plantões feitos' + (escala.length ? ' · +' + escala.length + ' na escala' : '') + '</div></div>' +
+      '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto (plantões do mês)</div></div>' +
+      '<div class="stat"><div class="v">' + brl(rec) + '</div><div class="r">já recebido</div></div>' +
+      '<div class="stat"><div class="v amarelo">' + brl(falta) + '</div><div class="r">falta receber</div></div></div>' +
+      '<p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p>' +
+      (Object.keys(porLocal).length ? '<h3>POR LOCAL</h3>' + Object.keys(porLocal).sort((x, y) => porLocal[y].v - porLocal[x].v).map((id) =>
+        '<div class="total" style="margin-top:6px;padding-top:6px;border-top-style:dashed"><span>' + esc(nomeLocal(id)) + ' · ' + porLocal[id].n + ' plantão(ões)</span><span class="num">' + brl(porLocal[id].v) + '</span></div>').join('') : '') + '</div>' +
+      '<div class="card"><h2>' + (sel ? '📍 ' + DOW_L[dt(sel).getDay()].toUpperCase() + ' ' + dataBr(sel) : '📋 PLANTÕES DO MÊS') + '</h2>' +
+      (lista.length ? lista.map((p) => linhaPlantao(p, !sel)).join('') : '<p class="vazio">Nenhum plantão' + (sel ? ' neste dia' : ' neste mês') + '.</p>') +
+      (sel ? '<button type="button" class="btn roxo full" data-novo="' + sel + '">+ PLANTÃO EM ' + dataBr(sel) + '</button>' : '') + '</div>';
+  }
+
+  // ═════════ RECEBER ═════════
+  /* A receber = plantões feitos (até hoje), não cancelados, com valor e sem "recebi",
+   * agrupados por data de pagamento + local + forma (um "Recebi" para o grupo todo). */
+  function gruposAReceber() {
+    const h = hoje(), G = {};
+    D.plantoes.filter((p) => valido(p) && !p.recebido && p.valor > 0 && p.data <= h).forEach((p) => {
+      const k = (p.pagarEm || '9999-12-31') + '|' + p.localId + '|' + (p.forma || '');
+      const g = G[k] = G[k] || { k: k, pagarEm: p.pagarEm, localId: p.localId, forma: p.forma, itens: [], total: 0 };
+      g.itens.push(p); g.total += p.valor;
+    });
+    return Object.values(G).sort((a, b) => (a.pagarEm || '9') < (b.pagarEm || '9') ? -1 : 1);
+  }
+  function htmlGrupo(g) {
+    const h = hoje(), d = g.pagarEm ? diasEntre(h, g.pagarEm) : null;
+    const tag = d === null ? '<span class="tag">sem data</span>' : d < 0 ? '<span class="tag atraso">atrasado ' + (-d) + 'd</span>' : d === 0 ? '<span class="tag hoje">hoje</span>' : '<span class="tag">em ' + d + ' dia(s)</span>';
+    g.itens.sort((a, b) => a.data < b.data ? -1 : 1);
+    return '<div class="grupo' + (d !== null && d < 0 ? ' atraso' : '') + '"><div class="cab"><b>' + esc(nomeLocal(g.localId)) + '</b>' + tag + '</div>' +
+      '<div class="lista">' + (g.pagarEm ? 'Pagamento ' + DOW_L[dt(g.pagarEm).getDay()] + ', ' + dataBr(g.pagarEm, true) : 'Sem data de pagamento') + ' · ' + esc(FORMAS[g.forma] || 'forma não definida') + '<br>' +
+      g.itens.map((p) => DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data) + ' ' + TURNOS[p.turno].e + ' ' + brl(p.valor)).join(' · ') + '</div>' +
+      '<div class="tot"><span class="num">' + brl(g.total) + '</span><button type="button" class="btn mini roxo" data-recebi="' + esc(g.k) + '">✓ RECEBI</button></div></div>';
+  }
+  function telaReceber() {
+    const G = gruposAReceber(), h = hoje(), total = G.reduce((s, g) => s + g.total, 0), atras = G.filter((g) => g.pagarEm && g.pagarEm < h);
+    const futuros = D.plantoes.filter((p) => valido(p) && !p.recebido && p.valor > 0 && p.data > h);
+    const recentes = D.plantoes.filter((p) => p.recebido && p.recebido.data >= somaDias(h, -45)).sort((a, b) => a.recebido.data > b.recebido.data ? -1 : 1);
+    const RG = {};
+    recentes.forEach((p) => { const k = p.recebido.data + '|' + p.localId; const g = RG[k] = RG[k] || { data: p.recebido.data, localId: p.localId, forma: p.recebido.forma, ids: [], v: 0, esperado: 0 }; g.ids.push(p.id); g.v += valorRecebido(p); g.esperado += p.valor; });
+    return '<div class="card"><h2>💰 A RECEBER</h2><div class="grande-v">' + brl(total) + '</div>' +
+      '<p class="dim" style="font-size:13px">' + G.reduce((s, g) => s + g.itens.length, 0) + ' plantão(ões) já feitos' +
+      (atras.length ? ' · <b style="color:var(--vermelho)">' + brl(atras.reduce((s, g) => s + g.total, 0)) + ' atrasado</b>' : '') + '</p>' +
+      (G.length ? G.map(htmlGrupo).join('') : '<p class="vazio">Nada a receber. 🎉</p>') + '</div>' +
+      (futuros.length ? '<div class="card"><h2>🗓️ NA ESCALA (AINDA NÃO FEITOS)</h2><p>' + futuros.length + ' plantão(ões) · <b class="num">' + brl(somaV(futuros)) + '</b> previstos</p>' +
+        '<p class="dim" style="font-size:12px;margin-top:4px">Entram em "A receber" no dia do plantão.</p></div>' : '') +
+      '<div class="card"><h2>✓ RECEBIDOS (ÚLTIMOS 45 DIAS)</h2>' + (Object.keys(RG).length ? Object.values(RG).map((g) =>
+        '<div class="grupo"><div class="cab"><b>' + esc(nomeLocal(g.localId)) + '</b><span class="tag ok">' + dataBr(g.data) + '</span></div>' +
+        '<div class="tot"><span><span class="num" style="color:var(--verde)">' + brl(g.v) + '</span> <small class="dim">' + g.ids.length + ' plantão(ões) · ' + esc(FORMAS[g.forma] || '') +
+        (Math.abs(g.v - g.esperado) > 0.005 ? ' · esperado ' + brl(g.esperado) : '') + '</small></span>' +
+        '<button type="button" class="btn mini" data-desfazer="' + g.ids.join(',') + '">DESFAZER</button></div></div>').join('') : '<p class="vazio">Nenhum recebimento registrado.</p>') + '</div>';
+  }
+  async function receberGrupo(k) {
+    const g = gruposAReceber().find((x) => x.k === k); if (!g) return;
+    const formas = Object.keys(FORMAS).map((f) => '<option value="' + f + '"' + (f === g.forma ? ' selected' : '') + '>' + FORMAS[f] + '</option>').join('');
+    const ok = await confirmar('Recebeu de ' + nomeLocal(g.localId) + '?\n' + g.itens.length + ' plantão(ões) · esperado ' + brl(g.total), {
+      sim: 'Recebi', campos: '<label for="rc-v">Valor recebido (R$)</label><input id="rc-v" class="num" inputmode="decimal" value="' + fmtNum(Math.round(g.total * 100) / 100) + '">' +
+        '<div class="linha"><div><label for="rc-d">Data</label><input type="date" id="rc-d" value="' + hoje() + '"></div><div><label for="rc-f">Forma</label><select id="rc-f">' + formas + '</select></div></div>',
+      validar: () => !(numero($('rc-v').value) >= 0) ? 'Valor inválido' : !$('rc-d').value ? 'Informe a data' : ''
+    });
+    if (!ok) return;
+    const v = numero($('rc-v').value), data = $('rc-d').value, forma = $('rc-f').value;
+    // valor diferente (glosa, desconto, adicional): reparte na proporção de cada plantão, sobra no último
+    let resto = Math.round(v * 100);
+    g.itens.forEach((p, i) => {
+      const parte = i === g.itens.length - 1 ? resto : Math.round(v * 100 * (p.valor / g.total));
+      resto -= parte; p.recebido = { data: data, valor: parte / 100, forma: forma }; toque(p);
+    });
+    salvar(); redesenhar();
+    toast('RECEBIDO ✓ ' + brl(v) + (Math.abs(v - g.total) > 0.005 ? ' (esperado ' + brl(g.total) + ')' : ''));
+  }
+
+  // ═════════ MAIS ═════════
+  function telaMais() {
+    const it = (e, t, ir) => '<button type="button" class="mais-item" data-ir="' + ir + '"><span class="e" aria-hidden="true">' + e + '</span>' + t + '<span class="seta">›</span></button>';
+    return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + it(TIPOS[D.cfg.perfil] ? TIPOS[D.cfg.perfil].e : '👤', 'Como eu trabalho (Homecare / CLT)', 'perfil') +
+      it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
+      '<a class="mais-item" href="/hub/"><span class="e" aria-hidden="true">👁️</span>Outros Vigias (HUB)<span class="seta">›</span></a></div>';
+  }
+  function telaPerfil(arg) {
+    const p = D.cfg.perfil, op = (k, e, n, d) => '<button type="button" class="chip' + (p === k ? ' on' : '') + '" data-perfil="' + k + '"><span class="e" aria-hidden="true">' + e + '</span>' + n + '<small>' + d + '</small></button>';
+    return '<div class="card"><h2>' + (arg && arg.primeira ? '👋 BEM-VINDO AO VIGIA PLANTÃO' : '👤 COMO EU TRABALHO') + '</h2>' +
+      '<p style="margin-bottom:12px">Como você dá plantão? Isso define os padrões de cada local novo (dá para mudar depois e misturar locais dos dois tipos).</p>' +
+      '<div class="perfis">' + op('homecare', TIPOS.homecare.e, 'Homecare', TIPOS.homecare.d) + op('clt', TIPOS.clt.e, 'CLT', TIPOS.clt.d) +
+      op('ambos', '🔀', 'Os dois', 'Tenho locais Homecare e emprego CLT') + '</div>' +
+      '<p class="dim" style="font-size:12px;margin-top:12px">Os valores são lançados como você recebe (bruto).</p></div>' +
+      (arg && arg.primeira ? '' : '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>');
+  }
+
+  // ═════════ LOCAIS ═════════
+  function telaLocais() {
+    const at = locaisAtivos(), arq = D.locais.filter((l) => l.arquivado);
+    const linha = (l) => {
+      const vs = ORDEM_T.filter((t) => l.valores && l.valores[t] > 0).map((t) => TURNOS[t].e + ' ' + brl(l.valores[t])).join(' · ') || 'sem valor fixo';
+      return '<div class="pl" data-local="' + l.id + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (TIPOS[l.tipo] || TIPOS.homecare).e + '</span><div class="meio"><b>' + esc(l.nome) +
+        ' <span class="tag ' + l.tipo + '">' + (TIPOS[l.tipo] || TIPOS.homecare).n + '</span></b><small>' + vs + '<br>' + esc(textoRegra(l.regra)) + ' · ' + esc(FORMAS[l.forma] || '') + '</small></div><span class="v">›</span></div>';
+    };
+    return '<div class="card"><h2>📍 LOCAIS E VALORES</h2>' + (at.length ? at.map(linha).join('') : '<p class="vazio">Nenhum local ainda. Cadastre onde você dá plantão.</p>') +
+      '<button type="button" class="btn roxo full" data-local="novo">+ NOVO LOCAL</button></div>' +
+      (arq.length ? '<div class="card"><h2>🗄️ ARQUIVADOS</h2><p class="dim" style="font-size:12px;margin-bottom:6px">Não aparecem ao lançar plantão; o histórico continua.</p>' + arq.map(linha).join('') + '</div>' : '') +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+  function telaLocal(arg) {
+    const novo = !arg || arg.id === 'novo';
+    const tipoPadrao = D.cfg.perfil === 'clt' ? 'clt' : 'homecare';
+    const l = novo ? { nome: '', tipo: tipoPadrao, valores: {}, regra: tipoPadrao === 'clt' ? { tipo: 'util', n: 5, sab: true } : {}, forma: tipoPadrao === 'clt' ? 'contracheque' : 'pix' } : local(arg.id);
+    if (!l) return telaLocais();
+    const r = l.regra || {};
+    const regras = '<option value="">— escolha como este local paga —</option>' + Object.keys(REGRAS).map((k) => '<option value="' + k + '"' + (r.tipo === k ? ' selected' : '') + '>' + REGRAS[k].n + '</option>').join('');
+    const formas = Object.keys(FORMAS).map((f) => '<option value="' + f + '"' + (l.forma === f ? ' selected' : '') + '>' + FORMAS[f] + '</option>').join('');
+    const dows = DOW_L.map((d, i) => '<option value="' + i + '"' + ((r.dow | 0) === i ? ' selected' : '') + '>' + d + '</option>').join('');
+    const v = l.valores || {};
+    return '<div class="card"><h2>' + (novo ? '➕ NOVO LOCAL' : '✏️ ' + esc(l.nome)) + '</h2>' +
+      (arg && arg.primeiro ? '<p class="dica">Cadastre o primeiro local onde você dá plantão. Depois, lançar um plantão leva poucos toques.</p>' : '') +
+      '<input type="hidden" id="lf-id" value="' + (novo ? '' : l.id) + '">' +
+      '<label for="lf-nome">Nome (hospital, clínica, paciente, empresa)</label><input id="lf-nome" maxlength="40" value="' + esc(l.nome) + '" placeholder="ex: Hospital Central">' +
+      '<label>Tipo</label><div class="chips" id="lf-tipo">' + Object.keys(TIPOS).map((k) => '<button type="button" class="chip' + (l.tipo === k ? ' on' : '') + '" data-tipo="' + k + '">' + TIPOS[k].e + ' ' + TIPOS[k].n + '</button>').join('') + '</div>' +
+      '<p class="dim" id="lf-tipo-d" style="font-size:12px;margin-top:6px"></p>' +
+      '<h3>VALOR DE CADA PLANTÃO (R$)</h3><p class="dim" style="font-size:12px" id="lf-val-d">Preencha só os que você faz neste local.</p>' +
+      '<div class="linha"><div><label for="lf-dia">☀️ Dia</label><input id="lf-dia" class="num" inputmode="decimal" value="' + fmtNum(v.dia) + '"></div>' +
+      '<div><label for="lf-noite">🌙 Noite</label><input id="lf-noite" class="num" inputmode="decimal" value="' + fmtNum(v.noite) + '"></div></div>' +
+      '<div class="linha"><div><label for="lf-h24">🔁 24 horas</label><input id="lf-h24" class="num" inputmode="decimal" value="' + fmtNum(v.h24) + '"></div>' +
+      '<div><label for="lf-diaria">📅 Diária</label><input id="lf-diaria" class="num" inputmode="decimal" value="' + fmtNum(v.diaria) + '"></div></div>' +
+      '<h3>PAGAMENTO</h3><label for="lf-regra">Quando paga</label><select id="lf-regra">' + regras + '</select>' +
+      '<div id="lf-c-n" hidden><label for="lf-n" id="lf-n-l">Quantos dias</label><input id="lf-n" class="num" inputmode="numeric" value="' + (r.n || '') + '"></div>' +
+      '<label id="lf-c-sab" hidden style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="lf-sab" style="width:auto"' + (r.sab ? ' checked' : '') + '> Contar sábado como dia útil (regra da CLT para o salário)</label>' +
+      '<div id="lf-c-dow" hidden><label for="lf-dow">Dia da semana</label><select id="lf-dow">' + dows + '</select></div>' +
+      '<div id="lf-c-fecha" hidden><label for="lf-fecha">Fecha no dia</label><input id="lf-fecha" class="num" inputmode="numeric" value="' + (r.fecha || '') + '"></div>' +
+      '<div id="lf-c-dia" hidden><label for="lf-dia-pag" id="lf-dia-l">Paga no dia</label><input id="lf-dia-pag" class="num" inputmode="numeric" value="' + (r.dia || '') + '"></div>' +
+      '<label for="lf-forma">Forma de pagamento</label><select id="lf-forma">' + formas + '</select>' +
+      '<p class="prev-pag" id="lf-prev"></p>' +
+      '<button type="button" class="btn roxo cheio full" id="lf-salvar">SALVAR LOCAL</button>' +
+      (novo ? '' : '<div class="acoes-folha"><button type="button" class="btn" id="lf-arq">' + (l.arquivado ? 'DESARQUIVAR' : 'ARQUIVAR') + '</button><button type="button" class="btn perigo" id="lf-del">EXCLUIR</button></div>') +
+      '</div><button type="button" class="btn full" data-ir="' + (arg && arg.primeiro ? 'inicio' : 'locais') + '">‹ VOLTAR</button>';
+  }
+  function lerRegra() {
+    const t = $('lf-regra').value, r = { tipo: t };
+    if (t === 'dias' || t === 'util') r.n = numero($('lf-n').value);
+    if (t === 'util') r.sab = $('lf-sab').checked;
+    if (t === 'semana') r.dow = +$('lf-dow').value;
+    if (t === 'mesSeg' || t === 'mesmo' || t === 'fecha') r.dia = numero($('lf-dia-pag').value);
+    if (t === 'fecha') r.fecha = numero($('lf-fecha').value);
+    return r;
+  }
+  function erroRegra(r) {
+    if (!r.tipo) return 'Escolha quando este local paga.';
+    if (r.tipo === 'dias' && !(r.n >= 0 && r.n <= 120)) return 'Informe quantos dias depois (0 a 120).';
+    if (r.tipo === 'util' && !(r.n >= 1 && r.n <= 22)) return 'Informe qual dia útil (1 a 22).';
+    if ((r.tipo === 'mesSeg' || r.tipo === 'mesmo' || r.tipo === 'fecha') && !(r.dia >= 1 && r.dia <= 31)) return 'Informe o dia do pagamento (1 a 31).';
+    if (r.tipo === 'fecha' && !(r.fecha >= 1 && r.fecha <= 31)) return 'Informe o dia do fechamento (1 a 31).';
+    return '';
+  }
+  function ligarFormLocal() {
+    let tipo = document.querySelector('#lf-tipo .chip.on').dataset.tipo;
+    const atual = () => {
+      $('lf-tipo-d').textContent = TIPOS[tipo].d;
+      $('lf-val-d').textContent = tipo === 'clt' ? 'Valor do plantão EXTRA (pago à parte). Os da escala normal já estão no salário: ao lançar, escolha "Escala" e o valor fica zero.' : 'Preencha só os que você faz neste local.';
+      const t = $('lf-regra').value;
+      $('lf-c-n').hidden = !(t === 'dias' || t === 'util'); $('lf-n-l').textContent = t === 'util' ? 'Qual dia útil (ex.: 5)' : 'Quantos dias depois';
+      $('lf-c-dow').hidden = t !== 'semana'; $('lf-c-sab').hidden = t !== 'util'; $('lf-c-fecha').hidden = t !== 'fecha';
+      $('lf-c-dia').hidden = !(t === 'mesSeg' || t === 'mesmo' || t === 'fecha'); $('lf-dia-l').textContent = t === 'fecha' ? 'Paga no dia (do mês seguinte ao fechamento)' : 'Paga no dia';
+      const r = lerRegra(), e = erroRegra(r), h = hoje();
+      $('lf-prev').innerHTML = e ? esc(e) : 'Exemplo: plantão hoje (' + dataBr(h) + ') → pago em <b>' + dataBr(calcPagamento(h, r), true) + '</b> por ' + esc(FORMAS[$('lf-forma').value]) +
+        (t === 'util' ? '<br><small class="dim">Sem domingos e feriados nacionais' + ($('lf-sab').checked ? '; sábado conta' : ' e sem sábados') + '. Feriado da sua cidade: ajuste a data no plantão.</small>' : '');
+    };
+    $('lf-tipo').onclick = (e) => {
+      const b = e.target.closest('[data-tipo]'); if (!b) return;
+      tipo = b.dataset.tipo; document.querySelectorAll('#lf-tipo .chip').forEach((x) => x.classList.toggle('on', x === b));
+      if (!$('lf-id').value) {   // local novo: muda os padrões junto com o tipo
+        if (tipo === 'clt') { $('lf-regra').value = 'util'; $('lf-n').value = '5'; $('lf-sab').checked = true; $('lf-forma').value = 'contracheque'; }
+        else { if ($('lf-regra').value === 'util') $('lf-regra').value = ''; if ($('lf-forma').value === 'contracheque') $('lf-forma').value = 'pix'; }
+      }
+      atual();
+    };
+    ['lf-regra', 'lf-n', 'lf-sab', 'lf-dow', 'lf-fecha', 'lf-dia-pag', 'lf-forma'].forEach((id) => { $(id).addEventListener('input', atual); $(id).addEventListener('change', atual); });
+    atual();
+    $('lf-salvar').onclick = () => {
+      const nome = $('lf-nome').value.trim(); if (!nome) { toast('Dê um nome ao local', 'erro'); $('lf-nome').focus(); return; }
+      const valores = {};
+      for (const t of ORDEM_T) {
+        const txt = $('lf-' + t).value.trim(); if (!txt) continue;
+        const v = numero(txt); if (!(v >= 0 && v < 100000)) { toast('Valor de ' + TURNOS[t].n + ' inválido', 'erro'); $('lf-' + t).focus(); return; }
+        if (v > 0) valores[t] = Math.round(v * 100) / 100;
+      }
+      const regra = lerRegra(), e = erroRegra(regra); if (e) { toast(e, 'erro'); $('lf-regra').focus(); return; }
+      const id = $('lf-id').value;
+      let l = id && local(id);
+      if (!l) { l = { id: novoId(), criadoEm: new Date().toISOString() }; D.locais.push(l); }
+      const regraMudou = id && JSON.stringify(l.regra) !== JSON.stringify(regra);
+      Object.assign(l, { nome: nome, tipo: tipo, valores: valores, regra: regra, forma: $('lf-forma').value }); toque(l);
+      // regra nova vale para os plantões AINDA NÃO RECEBIDOS deste local (a data prevista é recalculada)
+      let n = 0;
+      if (regraMudou) D.plantoes.forEach((p) => { if (p.localId === l.id && !p.recebido && !p.pagarManual && p.valor > 0) { p.pagarEm = calcPagamento(p.data, regra); toque(p); n++; } });
+      salvar(); toast('LOCAL SALVO ✓' + (n ? ' · ' + n + ' pagamento(s) recalculado(s)' : ''));
+      const primeiro = telaArg && telaArg.primeiro;
+      mostrar(primeiro ? 'inicio' : 'locais');
+      if (primeiro) abrirFolha({ data: hoje(), localId: l.id });
+    };
+    if ($('lf-arq')) $('lf-arq').onclick = () => { const l = local($('lf-id').value); l.arquivado = !l.arquivado; toque(l); salvar(); toast(l.arquivado ? 'LOCAL ARQUIVADO' : 'LOCAL DE VOLTA ✓'); mostrar('locais'); };
+    if ($('lf-del')) $('lf-del').onclick = async () => {
+      const l = local($('lf-id').value), n = D.plantoes.filter((p) => p.localId === l.id).length;
+      if (n) { if (await confirmar(l.nome + ' tem ' + n + ' plantão(ões) lançado(s). Para não perder o histórico, o local será ARQUIVADO (some da hora de lançar).', { sim: 'Arquivar' })) { l.arquivado = true; toque(l); salvar(); mostrar('locais'); } return; }
+      if (!(await confirmar('Excluir ' + l.nome + '?', { sim: 'Excluir', perigo: true }))) return;
+      D.locais = D.locais.filter((x) => x.id !== l.id); D.apagados[l.id] = Date.now(); salvar(); toast('LOCAL EXCLUÍDO'); mostrar('locais');
+    };
+  }
+
+  // ═════════ FOLHA: lançar / editar plantão ═════════
+  let F = null;   // estado da folha
+  function turnosDoLocal(l) { const t = ORDEM_T.filter((k) => l && l.valores && l.valores[k] > 0); return t.length ? t : ORDEM_T; }
+  function aplicarLocalTurno() {
+    const l = local(F.localId); if (!l) return;
+    const ts = turnosDoLocal(l);
+    if (!F.turno || (!F.editId && ts.indexOf(F.turno) < 0)) F.turno = ts[0];
+    if (l.tipo === 'clt') { if (F.extra === undefined || F.extra === null) F.extra = ORDEM_T.some((k) => l.valores && l.valores[k] > 0); }
+    else F.extra = null;
+    F.valor = l.tipo === 'clt' && !F.extra ? 0 : (l.valores && l.valores[F.turno]) || 0;
+    F.forma = l.forma; F.pagarManual = false;
+    F.pagarEm = calcPagamento(F.data, l.regra);
+  }
+  function abrirFolha(o) {
+    if (!locaisAtivos().length && !(o && o.editId)) { mostrar('local', { id: 'novo', primeiro: true }); return; }
+    o = o || {};
+    if (o.editId) {
+      const p = D.plantoes.find((x) => x.id === o.editId); if (!p) return;
+      F = { editId: p.id, localId: p.localId, turno: p.turno, data: p.data, valor: p.valor, forma: p.forma, pagarEm: p.pagarEm, pagarManual: !!p.pagarManual, extra: p.extra, obs: p.obs || '' };
+    } else {
+      const ult = D.plantoes.slice().sort((a, b) => (b.mod || 0) - (a.mod || 0)).find((p) => local(p.localId) && !local(p.localId).arquivado);
+      F = { localId: o.localId || (ult ? ult.localId : locaisAtivos()[0].id), turno: o.turno || null, data: o.data || hoje(), obs: '', extra: null };
+      if (!local(F.localId) || local(F.localId).arquivado) F.localId = locaisAtivos()[0].id;
+      aplicarLocalTurno();
+    }
+    desenharFolha(); $('folha').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function fecharFolha() { $('folha').hidden = true; F = null; document.body.style.overflow = ''; }
+  function desenharFolha() {
+    const l = local(F.localId), p = F.editId && D.plantoes.find((x) => x.id === F.editId);
+    const locs = D.locais.filter((x) => !x.arquivado || x.id === F.localId);
+    const ts = turnosDoLocal(l);
+    const formas = Object.keys(FORMAS).map((f) => '<option value="' + f + '"' + (F.forma === f ? ' selected' : '') + '>' + FORMAS[f] + '</option>').join('');
+    const temValor = F.valor > 0;
+    $('folha-box').innerHTML = '<h2 id="folha-tit">' + (F.editId ? '✏️ PLANTÃO' : '+ LANÇAR PLANTÃO') + '<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>' +
+      '<h3>LOCAL</h3><div class="chips">' + locs.map((x) => '<button type="button" class="chip' + (x.id === F.localId ? ' on' : '') + '" data-f-local="' + x.id + '">' + esc(x.nome) + '</button>').join('') +
+      (F.editId ? '' : '<button type="button" class="chip novo" data-f="novo-local">+ local</button>') + '</div>' +
+      '<h3>TURNO</h3><div class="turnos">' + ORDEM_T.map((t) => '<button type="button" class="chip' + (t === F.turno ? ' on' : '') + '" data-f-turno="' + t + '"' + (ts.indexOf(t) < 0 && t !== F.turno ? ' style="opacity:.45"' : '') + '><span class="e" aria-hidden="true">' + TURNOS[t].e + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
+      (l && l.tipo === 'clt' ? '<h3>CLT</h3><div class="chips"><button type="button" class="chip' + (!F.extra ? ' on' : '') + '" data-f-extra="0">Escala<small>já no salário</small></button><button type="button" class="chip' + (F.extra ? ' on' : '') + '" data-f-extra="1">Extra<small>pago à parte</small></button></div>' : '') +
+      '<div class="linha"><div><label for="ff-data">Data (início)</label><input type="date" id="ff-data" value="' + F.data + '"></div>' +
+      '<div><label for="ff-valor">Valor (R$)</label><input id="ff-valor" class="num" inputmode="decimal" value="' + fmtNum(F.valor) + '"' + (l && l.tipo === 'clt' && !F.extra ? ' disabled' : '') + '></div></div>' +
+      '<p class="dim" style="font-size:12px;margin-top:4px">' + DOW_L[dt(F.data).getDay()] + (F.turno === 'noite' ? ' · o plantão noturno conta no dia em que começa' : '') + '</p>' +
+      (temValor ? '<p class="prev-pag">💰 Pagamento: <b>' + (F.pagarEm ? dataBr(F.pagarEm, true) : 'sem data') + '</b> · ' + esc(FORMAS[F.forma] || '') + '<br><small class="dim">' + (F.pagarManual ? 'data escolhida por você' : esc(textoRegra(l && l.regra))) + '</small></p>' +
+        '<details><summary>Mudar pagamento ou anotar algo</summary><div class="linha"><div><label for="ff-pag">Data do pagamento</label><input type="date" id="ff-pag" value="' + (F.pagarEm || '') + '"></div>' +
+        '<div><label for="ff-forma">Forma</label><select id="ff-forma">' + formas + '</select></div></div>' +
+        '<label for="ff-obs">Observação</label><input id="ff-obs" maxlength="120" value="' + esc(F.obs) + '" placeholder="opcional"></details>' :
+        '<details><summary>Anotar algo</summary><label for="ff-obs">Observação</label><input id="ff-obs" maxlength="120" value="' + esc(F.obs) + '" placeholder="opcional"></details>') +
+      (p && p.recebido ? '<p class="prev-pag" style="border-color:var(--verde);color:var(--verde)">✓ Recebido em ' + dataBr(p.recebido.data, true) + ' · ' + brl(valorRecebido(p)) + '</p>' : '') +
+      '<div class="acoes-folha">' + (F.editId ?
+        '<button type="button" class="btn roxo cheio largo" data-f="salvar">SALVAR</button>' +
+        (p && p.recebido ? '<button type="button" class="btn largo" data-f="desreceber">DESFAZER "RECEBI"</button>' : '') +
+        '<button type="button" class="btn amarelo" data-f="cancelar">' + (p && p.status === 'cancelado' ? 'REATIVAR' : 'CANCELADO') + '</button><button type="button" class="btn perigo" data-f="excluir">EXCLUIR</button>' :
+        '<button type="button" class="btn roxo cheio largo" data-f="salvar">SALVAR</button><button type="button" class="btn largo" data-f="outro">SALVAR E LANÇAR OUTRO</button>') + '</div>';
+  }
+  function lerFolhaCampos() {
+    if ($('ff-data')) F.data = $('ff-data').value || F.data;
+    if ($('ff-valor') && !$('ff-valor').disabled) { const v = numero($('ff-valor').value); F.valor = $('ff-valor').value.trim() === '' ? 0 : v; }
+    if ($('ff-obs')) F.obs = $('ff-obs').value.trim();
+    if ($('ff-forma')) F.forma = $('ff-forma').value;
+    if ($('ff-pag') && $('ff-pag').value && $('ff-pag').value !== F.pagarEm) { F.pagarEm = $('ff-pag').value; F.pagarManual = true; }
+  }
+  async function salvarFolha(outro) {
+    lerFolhaCampos();
+    const l = local(F.localId);
+    if (!l) return toast('Escolha o local', 'erro');
+    if (!F.turno) return toast('Escolha o turno', 'erro');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(F.data)) return toast('Data inválida', 'erro');
+    if (!(F.valor >= 0 && F.valor < 100000)) return toast('Valor inválido', 'erro');
+    const dup = D.plantoes.find((x) => x.id !== F.editId && x.localId === F.localId && x.data === F.data && x.turno === F.turno && valido(x));
+    if (dup && !(await confirmar('Já existe ' + TURNOS[F.turno].n.toLowerCase() + ' em ' + l.nome + ' no dia ' + dataBr(F.data) + '. Lançar outro mesmo assim?', { sim: 'Lançar' }))) return;
+    let p = F.editId && D.plantoes.find((x) => x.id === F.editId);
+    if (!p) { p = { id: novoId(), status: 'ok', recebido: null, criadoEm: new Date().toISOString() }; D.plantoes.push(p); }
+    if (!F.pagarManual) F.pagarEm = calcPagamento(F.data, l.regra);
+    Object.assign(p, { localId: F.localId, turno: F.turno, data: F.data, valor: Math.round(F.valor * 100) / 100, forma: F.forma,
+      pagarEm: F.valor > 0 ? F.pagarEm : null, pagarManual: F.pagarManual || undefined, extra: l.tipo === 'clt' ? !!F.extra : undefined, obs: F.obs || undefined });
+    toque(p); salvar();
+    toast('PLANTÃO SALVO ✓ ' + TURNOS[p.turno].e + ' ' + (p.valor > 0 ? brl(p.valor) + (p.pagarEm ? ' · paga ' + dataBr(p.pagarEm) : '') : ''));
+    if (outro) {   // mesmo dia e mesmo local; o próximo turno da lista
+      const ts = turnosDoLocal(l), prox = ts[(ts.indexOf(F.turno) + 1) % ts.length];
+      F = { localId: F.localId, turno: prox, data: F.data, obs: '', extra: null }; aplicarLocalTurno(); desenharFolha(); redesenhar();
+      $('folha-box').scrollTop = 0;
+    } else { fecharFolha(); redesenhar(); }
+  }
+  $('folha').addEventListener('click', async (e) => {
+    if (e.target === $('folha')) return fecharFolha();
+    const b = e.target.closest('button'); if (!b || !F) return;
+    if (b.dataset.fLocal) { lerFolhaCampos(); F.localId = b.dataset.fLocal; F.extra = null; aplicarLocalTurno(); desenharFolha(); return; }
+    if (b.dataset.fTurno) { lerFolhaCampos(); F.turno = b.dataset.fTurno; const l = local(F.localId); if (l && !(l.tipo === 'clt' && !F.extra)) F.valor = (l.valores && l.valores[F.turno]) || 0; desenharFolha(); return; }
+    if (b.dataset.fExtra) { lerFolhaCampos(); F.extra = b.dataset.fExtra === '1'; const l = local(F.localId); F.valor = F.extra ? (l.valores && l.valores[F.turno]) || 0 : 0; desenharFolha(); return; }
+    const f = b.dataset.f;
+    if (f === 'fechar') return fecharFolha();
+    if (f === 'novo-local') { fecharFolha(); return mostrar('local', { id: 'novo' }); }
+    if (f === 'salvar' || f === 'outro') return salvarFolha(f === 'outro');
+    const p = D.plantoes.find((x) => x.id === F.editId); if (!p) return;
+    if (f === 'cancelar') { p.status = p.status === 'cancelado' ? 'ok' : 'cancelado'; toque(p); salvar(); toast(p.status === 'cancelado' ? 'PLANTÃO MARCADO COMO CANCELADO' : 'PLANTÃO REATIVADO ✓'); fecharFolha(); redesenhar(); }
+    if (f === 'desreceber') { p.recebido = null; toque(p); salvar(); toast('"RECEBI" DESFEITO'); desenharFolha(); redesenhar(); }
+    if (f === 'excluir') {
+      if (!(await confirmar('Excluir este plantão?', { sim: 'Excluir', perigo: true }))) return;
+      D.plantoes = D.plantoes.filter((x) => x.id !== p.id); D.apagados[p.id] = Date.now(); salvar(); toast('PLANTÃO EXCLUÍDO'); fecharFolha(); redesenhar();
+    }
+  });
+  $('folha').addEventListener('change', (e) => {
+    if (!F) return;
+    if (e.target.id === 'ff-data') { lerFolhaCampos(); if (!F.pagarManual) F.pagarEm = calcPagamento(F.data, (local(F.localId) || {}).regra); desenharFolha(); }
+    if (e.target.id === 'ff-valor') { const antes = F.valor > 0; lerFolhaCampos(); if ((F.valor > 0) !== antes) { if (!F.pagarEm) F.pagarEm = calcPagamento(F.data, (local(F.localId) || {}).regra); desenharFolha(); } }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('folha').hidden && $('modal').hidden) fecharFolha(); });
+
+  // ═════════ conta, backup, sobre ═════════
+  function telaConta() {
+    const u = NUVEM.user;
+    return '<div class="card"><h2>☁️ CONTA E NUVEM</h2>' + (u ?
+      '<div class="conta-quem"><div class="conta-nome">' + esc(u.displayName || (u.email || '').split('@')[0]) + '</div><div class="dim" style="font-size:13px">' + esc(u.email || '') + '</div></div>' +
+      '<p class="dim" style="margin-top:10px">☁ <span id="conta-status">' + esc($('sync-status').title) + '</span></p>' +
+      '<p class="dim" style="margin-top:6px">Os plantões ficam neste aparelho e numa área da nuvem só sua (login único da Família Vigia).</p>' +
+      '<button type="button" class="btn full" id="b-sair">SAIR DA CONTA</button>' :
+      '<p>Entre com o login do Vigia para guardar os plantões na nuvem: eles voltam se você trocar de celular.</p>' +
+      '<p class="dim" style="margin-top:6px">Sem login, tudo fica salvo só neste aparelho.</p>' +
+      '<button type="button" class="btn amarelo full" id="b-entrar">🔑 ENTRAR</button>') + '</div><button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+  function telaBackup() {
+    return '<div class="card"><h2>💾 BACKUP</h2><p>Guarde uma cópia dos seus locais e plantões num arquivo (fora do celular, de preferência).</p>' +
+      '<button type="button" class="btn full" id="b-exp">⬇ BAIXAR ARQUIVO DE BACKUP</button>' +
+      '<label for="b-imp">Restaurar de um arquivo (junta com o que já está aqui)</label><input type="file" id="b-imp" accept="application/json,.json"></div>' +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+  function telaSobre() {
+    const N = self.VP_NOVIDADES || [];
+    return '<div class="card"><h2>ℹ️ SOBRE O VIGIA PLANTÃO</h2><p class="versao-atual">Versão atual: <b>v' + esc(VERSAO) + '</b></p>' +
+      '<p class="dim" style="margin-top:6px">Cada plantão no lugar, cada real no dia certo. Funciona offline; com o login do Vigia, sincroniza na nuvem.</p></div>' +
+      '<div class="card novidades"><h2>📋 NOVIDADES E VERSÕES</h2>' + N.map((n) => '<h4>v' + esc(n.v) + '<small>' + esc(n.data || '') + '</small></h4><ul>' + n.itens.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>').join('') + '</div>' +
+      '<p class="creditos">© 2026 <b>Marcos Paulo R. Teixeira</b><small>Feito com Claude (Anthropic)</small></p>' +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+
+  // ═════════ cliques gerais ═════════
+  $('app').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-perfil],[data-local],#b-entrar,#b-sair,#b-exp');
+    if (!b) return;
+    const ds = b.dataset;
+    if (ds.ir) return mostrar(ds.ir);
+    if (ds.novo) return abrirFolha({ data: ds.novo });
+    if (ds.edit) return abrirFolha({ editId: ds.edit });
+    if (ds.atalho) { const a = ds.atalho.split('|'); return abrirFolha({ localId: a[0], turno: a[1], data: hoje() }); }
+    if (ds.dia) return mostrar('semana', { ini: inicioSemana(ds.dia) });
+    if (ds.sem) return mostrar('semana', { ini: ds.sem });
+    if (ds.mes) return mostrar('mes', { mes: ds.mes });
+    if (ds.cal) return mostrar('mes', { mes: ds.cal.slice(0, 7), dia: telaArg && telaArg.dia === ds.cal ? null : ds.cal });
+    if (ds.recebi) return receberGrupo(ds.recebi);
+    if (ds.desfazer) {
+      const ids = ds.desfazer.split(','); if (!(await confirmar('Desfazer este recebimento? Os plantões voltam para "A receber".', { sim: 'Desfazer' }))) return;
+      D.plantoes.forEach((p) => { if (ids.indexOf(p.id) >= 0) { p.recebido = null; toque(p); } }); salvar(); redesenhar(); return toast('RECEBIMENTO DESFEITO');
+    }
+    if (ds.perfil) {
+      const primeira = !D.cfg.perfil; D.cfg.perfil = ds.perfil; D.cfg.mod = Date.now(); salvar();
+      if (primeira && !D.locais.length) return mostrar('local', { id: 'novo', primeiro: true });
+      toast('PERFIL SALVO ✓'); return mostrar(primeira ? 'inicio' : 'mais');
+    }
+    if (ds.local) return mostrar('local', { id: ds.local });
+    if (b.id === 'b-entrar') return entrarNuvem();
+    if (b.id === 'b-sair') return sairNuvem();
+    if (b.id === 'b-exp') return exportar();
+  });
+  $('app').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); } });
+  $('app').addEventListener('change', (e) => { if (e.target.id === 'b-imp' && e.target.files[0]) importar(e.target.files[0]); });
+  $('fab').onclick = () => abrirFolha({ data: tela === 'mes' && telaArg && telaArg.dia ? telaArg.dia : hoje() });
+  document.querySelectorAll('#bottom-nav button').forEach((b) => { b.onclick = () => mostrar(b.dataset.tela); });
+
+  function exportar() {
+    const blob = new Blob([JSON.stringify(Object.assign({ app: 'vigia-plantao', versao: VERSAO, exportadoEm: new Date().toISOString() }, D), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vigia-plantao-' + hoje() + '.json';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('BACKUP BAIXADO ✓');
+  }
+  function importar(f) {
+    const r = new FileReader();
+    r.onload = async () => {
+      let d; try { d = JSON.parse(r.result); } catch (e) { return toast('Arquivo inválido', 'erro'); }
+      if (!d || d.app !== 'vigia-plantao') return toast('Este arquivo não é um backup do Vigia Plantão', 'erro');
+      const R = normalizar(d);
+      if (!(await confirmar('Restaurar ' + R.locais.length + ' local(is) e ' + R.plantoes.length + ' plantão(ões)? Eles são juntados com os deste aparelho.', { sim: 'Restaurar' }))) return;
+      const agora = Date.now(); R.locais.concat(R.plantoes).forEach((x) => { x.mod = Math.max(x.mod || 0, agora); });   // vence cópias antigas da nuvem
+      R.locais.concat(R.plantoes).forEach((x) => { delete D.apagados[x.id]; });
+      D = mesclar(D, Object.assign(R, { apagados: {} })); if (!D.cfg.perfil && R.cfg.perfil) D.cfg = R.cfg;
+      salvar(); toast('BACKUP RESTAURADO ✓'); mostrar('inicio');
+    };
+    r.readAsText(f);
+  }
+
+  // ═════════ NUVEM (mesmo modelo do Vigia Auto) ═════════
+  /* O aparelho é a fonte de leitura (offline-first); a nuvem é espelho e ponte entre aparelhos.
+   * Mescla item a item pelo id (vence o mod maior); exclusões viajam como lápides em `apagados`. */
+  let SYNC = (() => { try { return JSON.parse(localStorage.getItem(LS_SYNC)) || {}; } catch (e) { return {}; } })();
+  function gravarSync() { try { localStorage.setItem(LS_SYNC, JSON.stringify(SYNC)); } catch (e) { /* sem armazenamento */ } }
+  const NUVEM = { mod: null, fb: null, user: null, estado: 'entrar', erro: '', enviando: false, deNovo: false, timer: null };
+  function comTempo(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), ms))]); }
+  let tentativas = 0;
+  function carregarNuvem() {
+    if (!NUVEM.mod) NUVEM.mod = comTempo(import(tentativas ? './nuvem.js?r=' + tentativas : './nuvem.js'), 12000).catch((e) => { NUVEM.mod = null; tentativas++; throw e; });
+    return NUVEM.mod;
+  }
+  function hashTxt(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + t.length; }
+  const porId = (a, b) => a.id < b.id ? -1 : 1;
+  function canonico(d) {
+    const ap = {}; Object.keys(d.apagados || {}).sort().forEach((k) => { ap[k] = d.apagados[k]; });
+    return JSON.stringify({ cfg: d.cfg, locais: d.locais.slice().sort(porId), plantoes: d.plantoes.slice().sort(porId), apagados: ap });
+  }
+  function mesclar(A, B) {
+    const ap = Object.assign({}, A.apagados);
+    Object.keys(B.apagados || {}).forEach((k) => { ap[k] = Math.max(ap[k] || 0, B.apagados[k]); });
+    const junta = (xa, xb) => {
+      const m = new Map();
+      xa.concat(xb).forEach((x) => { const o = m.get(x.id); if (!o || (x.mod || 0) > (o.mod || 0)) m.set(x.id, x); });
+      return Array.from(m.values()).filter((x) => !(ap[x.id] >= (x.mod || 0)));
+    };
+    const corte = Date.now() - 180 * 864e5;   // lápides com mais de 6 meses já viajaram: limpa
+    Object.keys(ap).forEach((k) => { if (ap[k] < corte) delete ap[k]; });
+    return { v: 1, cfg: (B.cfg && (B.cfg.mod || 0) > (A.cfg.mod || 0)) ? B.cfg : A.cfg, locais: junta(A.locais, B.locais || []), plantoes: junta(A.plantoes, B.plantoes || []), apagados: ap };
+  }
+  const SYNC_UI = {
+    entrar: ['🔑 ENTRAR', 'var(--amarelo)', 'Entrar (login único do Vigia) para guardar os plantões na nuvem'],
+    off: ['☁', 'var(--dim)', 'Nuvem: conectando…'],
+    sync: ['⟳', 'var(--ciano)', 'Sincronizando…'],
+    ok: ['☁', 'var(--ciano)', 'Sincronizado'],
+    pendente: ['☁', 'var(--amarelo)', 'Alterações aguardando envio'],
+    offline: ['📵', 'var(--amarelo)', 'Offline — tudo salvo neste aparelho; envia quando a internet voltar'],
+    erro: ['⚠', 'var(--vermelho)', 'Erro ao sincronizar']
+  };
+  function setSync(est, e) {
+    NUVEM.estado = est; NUVEM.erro = e ? ((e && (e.code || e.message)) || String(e)) : '';
+    const u = SYNC_UI[est] || SYNC_UI.off, el = $('sync-status');
+    let tit = u[2] + (est === 'ok' && SYNC.ultimo ? ' às ' + new Date(SYNC.ultimo).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+    if (est === 'erro') tit = /permission-denied/.test(NUVEM.erro) ? 'A nuvem recusou o acesso: as regras do Firestore precisam liberar usuarios/{uid}/plantao. Seus plantões seguem salvos neste aparelho.' : u[2] + ': ' + NUVEM.erro;
+    if (est !== 'entrar' && (NUVEM.user || SYNC.logado)) tit += ' · ' + (NUVEM.user ? (NUVEM.user.displayName || NUVEM.user.email) : SYNC.email);
+    el.textContent = u[0]; el.style.color = u[1]; el.title = tit; el.setAttribute('aria-label', tit);
+    el.classList.toggle('entrar', est === 'entrar'); el.classList.toggle('girando', est === 'sync');
+    const st = $('conta-status'); if (st) st.textContent = tit;
+  }
+  function agendarEnvio() { if (!NUVEM.fb) return; clearTimeout(NUVEM.timer); setSync('pendente'); NUVEM.timer = setTimeout(() => empurrar().catch(() => {}), 1200); }
+  async function empurrar() {
+    clearTimeout(NUVEM.timer);
+    if (!NUVEM.fb) return;
+    if (NUVEM.enviando) { NUVEM.deNovo = true; return; }
+    NUVEM.enviando = true;
+    try {
+      const j = canonico(D), h = hashTxt(j);
+      if (SYNC.hash === h) { setSync('ok'); return; }
+      if (!navigator.onLine) { setSync('offline'); return; }
+      setSync('sync');
+      const n = await carregarNuvem();
+      await comTempo(n.gravar(NUVEM.fb, j), 20000);
+      SYNC.hash = h; SYNC.ultimo = Date.now(); gravarSync(); setSync('ok');
+    } catch (e) { setSync(navigator.onLine ? 'erro' : 'offline', e); }
+    finally { NUVEM.enviando = false; if (NUVEM.deNovo) { NUVEM.deNovo = false; empurrar().catch(() => {}); } }
+  }
+  async function puxar() {
+    if (!NUVEM.fb) return;
+    if (!navigator.onLine) { setSync('offline'); return; }
+    setSync('sync');
+    try {
+      const n = await carregarNuvem();
+      const txt = await comTempo(n.baixar(NUVEM.fb), 15000);
+      if (txt) {
+        const R = normalizar(JSON.parse(txt));
+        SYNC.hash = hashTxt(canonico(R));
+        const M = mesclar(D, R);
+        if (canonico(M) !== canonico(D)) {
+          D = M; persistir();
+          if (!F && ['inicio', 'semana', 'mes', 'receber', 'locais', 'perfil'].indexOf(tela) >= 0) redesenhar(); else if (tela !== 'local') toast('Dados atualizados pela nuvem.');
+        }
+      } else SYNC.hash = null;
+      gravarSync();
+      await empurrar();
+    } catch (e) { setSync(navigator.onLine ? 'erro' : 'offline', e); }
+  }
+  const mesmoEmail = (a, b) => !!(a && b) && String(a).toLowerCase() === String(b).toLowerCase();
+  /* Conta trocada neste aparelho: não mistura os plantões de uma pessoa com os de outra. */
+  async function conferirTrocaDeConta(u) {
+    if (!SYNC.fbUid || SYNC.fbUid === u.uid || mesmoEmail(SYNC.email, u.email)) return true;
+    if (!D.locais.length && !D.plantoes.length) return true;
+    const ok = await confirmar('Os plantões deste aparelho são da conta ' + (SYNC.email || 'anterior') + '.\n\nEntrar como ' + (u.email || 'outra conta') +
+      ' substitui os dados deste aparelho pelos dessa conta (os da conta anterior continuam na nuvem dela).', { sim: 'Substituir', perigo: true });
+    if (!ok) return false;
+    D = vazio(); persistir(); SYNC = {}; gravarSync();
+    return true;
+  }
+  async function conectar(u) {
+    if (!(await conferirTrocaDeConta(u))) { try { const n = await carregarNuvem(); await n.sair(); } catch (e) { /* segue */ } NUVEM.user = null; NUVEM.fb = null; setSync('entrar'); return; }
+    NUVEM.user = u; NUVEM.fb = u.uid;
+    if (SYNC.fbUid !== u.uid) SYNC.hash = null;
+    SYNC.fbUid = u.uid; SYNC.email = u.email; SYNC.logado = true; gravarSync();
+    await puxar();
+    if (tela === 'conta') redesenhar();
+  }
+  function sessaoDoHubAberta() {
+    try { return Object.keys(sessionStorage).some((k) => k.indexOf('firebase:authUser:') === 0 && k.slice(-14) === ':familia-vigia'); } catch (e) { return false; }
+  }
+  async function iniciarNuvem() {
+    if (NUVEM.fb) return puxar();
+    try {
+      const n = await carregarNuvem();
+      const u = await comTempo(n.usuarioAtual(), 8000).catch(() => null);
+      if (u) await conectar(u); else { SYNC.logado = false; gravarSync(); setSync('entrar'); }
+    } catch (e) { setSync(SYNC.logado ? 'offline' : 'entrar'); }
+  }
+  /* Porta de entrada única: entrar é sempre pelo HUB, que traz de volta para cá. */
+  function entrarNuvem() {
+    if (!navigator.onLine) return toast('Sem internet: entre quando estiver online.', 'erro');
+    location.href = '/hub/?volta=' + encodeURIComponent('/plantao/');
+  }
+  async function sairNuvem() {
+    if (!(await confirmar('Sair da conta?\n\nOs plantões continuam neste aparelho e na nuvem. Para sincronizar de novo, basta entrar.', { sim: 'Sair' }))) return;
+    try { await comTempo(empurrar(), 5000); } catch (e) { /* segue */ }
+    try { const n = await carregarNuvem(); await n.sair(); } catch (e) { /* sem rede */ }
+    NUVEM.user = null; NUVEM.fb = null; SYNC.logado = false; gravarSync(); setSync('entrar'); toast('Você saiu da conta.'); redesenhar();
+  }
+  window.addEventListener('online', () => { iniciarNuvem().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && NUVEM.fb) puxar().catch(() => {}); });
+  // outra aba do app mudou os dados: recarrega daqui
+  window.addEventListener('storage', (e) => { if (e.key === LS && e.newValue) { try { D = normalizar(JSON.parse(e.newValue)); if (!F) redesenhar(); } catch (er) { /* ignora */ } } });
+
+  // ═════════ início ═════════
+  $('versao-topo').textContent = 'v' + VERSAO;
+  atualizarRelogio(); setInterval(atualizarRelogio, 1000);
+  $('sync-status').addEventListener('click', () => { if (NUVEM.estado === 'entrar') entrarNuvem(); else mostrar('conta'); });
+  setSync(sessaoDoHubAberta() || SYNC.logado ? 'off' : 'entrar');
+  mostrar('inicio');
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  iniciarNuvem().catch(() => {});
+
+  // para testes automatizados
+  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico };
+})();

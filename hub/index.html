@@ -93,10 +93,10 @@
 <main>
   <div class="saud" id="saud">OLÁ!</div>
   <p class="sub">Escolha qual Vigia você quer usar agora.</p>
-  <!-- Login único (projeto familia-vigia): porta de entrada dos três Vigias. -->
+  <!-- Login único (projeto familia-vigia): porta de entrada de todos os Vigias. -->
   <section class="card conta" id="conta" hidden>
     <div id="conta-fora">
-      <h3>ENTRE UMA VEZ, USE OS TRÊS</h3>
+      <h3>ENTRE UMA VEZ, USE TODOS</h3>
       <p>Login único da Família Vigia: vale para o Energy, o Financeiro e o Auto.</p>
       <p class="volta-msg" id="volta-msg" hidden></p>
       <button class="btn amarelo full" type="button" id="b-google">ENTRAR COM GOOGLE</button>
@@ -318,7 +318,7 @@ if (n) {
   let entrando = false;
   /* Porta de entrada única: o app que mandou para cá (?volta=) é aberto de novo depois de entrar.
      Só depois de um login feito AGORA (nunca automático), para não haver vai-e-volta. */
-  const VOLTAS = { '/financeiro/': 'Vigia Financeiro', '/energy/app/': 'Vigia Energy', '/auto/': 'Vigia Auto' };
+  const VOLTAS = { '/financeiro/': 'Vigia Financeiro', '/energy/app/': 'Vigia Energy', '/auto/': 'Vigia Auto', '/plantao/': 'Vigia Plantão' };
   const volta = new URLSearchParams(location.search).get('volta');
   const destino = VOLTAS[volta] ? volta : null;
   if (destino) { $('volta-msg').hidden = false; $('volta-msg').textContent = 'Entre para abrir o ' + VOLTAS[destino] + '.'; }

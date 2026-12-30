@@ -5,11 +5,11 @@
  * direto: cada Vigia tem o próprio service worker e o próprio cache.
  * Só apaga caches com prefixo "hub-" — os outros ("ve-", "vigia-v", "av-") não são dele.
  * A CADA mudança: suba VERSAO junto com HUB_VERSAO (version.js). */
-var VERSAO = 'hub-1.8.4';
+var VERSAO = 'hub-1.9.0';
 var ARQUIVOS = [
   '/', '/index.html', '/hub/', '/hub/index.html', '/common.css', '/version.js', '/apps.js', '/base.js', '/manifest.json',
   '/fonts/vigia-pixel.woff2', '/icons/icon-192.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png',
-  '/img/energy.png', '/img/financeiro.png', '/img/financeiro-fim.png', '/img/auto.png',
+  '/img/energy.png', '/img/financeiro.png', '/img/financeiro-fim.png', '/img/auto.png', '/img/plantao.png',
   '/firebase/config.js', '/firebase/nuvem-base.js', '/pdf/relatorio.js', '/vendor/jspdf.umd.min.js'
 ];
 function proprio(caminho) {

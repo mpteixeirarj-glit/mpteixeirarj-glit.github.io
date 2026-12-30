@@ -32,6 +32,11 @@ service cloud.firestore {
         allow read, write: if ehDono(uid);
       }
 
+      // ── Vigia Plantão: documento único "dados" ({ v, json, atualizadoEm }) — desde 30/12/2026 ──
+      match /plantao/{doc} {
+        allow read, write: if ehDono(uid);
+      }
+
       // ── Vigia Financeiro ──
       // dados/principal: gravado INTEIRO pelo app (regra 2.1 do financeiro/docs/REFERENCIA.md)
       match /dados/{doc} {

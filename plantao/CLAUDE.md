@@ -1,0 +1,21 @@
+# Vigia Plantão — instruções para o Claude
+
+Pasta `plantao/` do repositório `mpteixeirarj-glit.github.io` → https://mpteixeirarj-glit.github.io/plantao/
+(criado em 30/12/2026). Leia também o `CLAUDE.md` da raiz (HUB central e regras do ecossistema) e o `README.md` daqui.
+
+## Regra permanente: toda mudança vai para o "Sobre"
+Vale para TODA alteração entregue, por menor que seja:
+1. **Subir a versão** (semver: correção = patch, novidade = minor): `version.js` → `VP_VERSAO`.
+2. Nova entrada **com data** NO TOPO de `VP_NOVIDADES` — um item por mudança visível, em linguagem simples
+   (aparece em Mais → Sobre e versões e no topo do app).
+3. `sw.js` → `VERSAO = 'vp-X.Y.Z'` igual à versão (senão o celular não baixa a versão nova).
+4. Atualizar a "Versão atual" do README.
+
+## Regras do projeto
+- Mesma origem dos outros Vigias: só chaves `vp_` no localStorage, só caches `vp-`; nunca `localStorage.clear()`.
+- Nuvem no projeto único `familia-vigia` (`nuvem.js` → `../firebase/nuvem-base.js`); login sempre pelo HUB
+  (`/hub/?volta=/plantao/`). Regra do Firestore `match /plantao/{doc}` precisa estar publicada no Console.
+- Valores brutos (decisão do dono). Regra de pagamento: a pessoa escolhe e define (não inventar padrão para Homecare).
+- Homecare × CLT é por LOCAL (o perfil só define os padrões dos locais novos).
+- Ponte com o Financeiro (próxima etapa): NUNCA escrever em `usuarios/{uid}/dados/principal` (o Financeiro grava
+  o documento inteiro e apagaria o que o Plantão pusesse lá). Usar documento separado + importação com confirmação.

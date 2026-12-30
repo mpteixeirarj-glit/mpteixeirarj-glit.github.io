@@ -1,12 +1,12 @@
 # Vigia — HUB central
 
-Versão atual: **1.8.4** (HUB → Novidades e versões).
+Versão atual: **1.9.0** (HUB → Novidades e versões).
 
-Página de apresentação (`/`) e HUB (`/hub/`) da família Vigia: **Vigia Energy**, **Vigia Financeiro**
-e **Vigia Auto**. Instalado no celular vira um app só, "Vigia", que abre direto no HUB.
+Página de apresentação (`/`) e HUB (`/hub/`) da família Vigia: **Vigia Energy**, **Vigia Financeiro**,
+**Vigia Auto** e **Vigia Plantão** (`/plantao/`). Instalado no celular vira um app só, "Vigia", que abre direto no HUB.
 
 ```
-index.html      Apresentação dos três apps
+index.html      Apresentação dos apps
 hub/index.html  HUB: escolha do Vigia (lembra o último usado)
 apps.js         Lista dos apps (endereços, ícones, recursos) — fonte única
 version.js      Versão + histórico de novidades
