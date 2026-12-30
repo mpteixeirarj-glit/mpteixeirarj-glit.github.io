@@ -36,3 +36,7 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
   (pedido de 23/12/2026), mantendo o consumo por dia do medidor e a bandeira de cada mês. Lição: ao tirar um
   recurso, esconder a tela e manter os dados (`D.aparelhos`/`D.usos`) — foi isso que permitiu voltar sem perda.
   Não apagar coleções de dados sem pedido explícito.
+- Conta da distribuidora (v2.25): cálculo em CASCATA igual à NF3e da Light — base PIS/COFINS = líquido ÷ (1−PIS−COFINS),
+  total = base ÷ (1−ICMS); confere no centavo com a conta de dez/2026 (782 kWh → R$ 1.057,90). COSIP padrão = valor
+  fixo da conta (`cosip.modo:'fixo'`). "Chegou a conta de luz" (aba Medidor) guarda as contas em `tarifaCfg.contas`
+  (sincroniza junto com a tarifa) e marca as leituras da conta com `conta:true`.

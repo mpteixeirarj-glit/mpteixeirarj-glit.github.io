@@ -118,6 +118,15 @@
       if (!tc.cosip || !Array.isArray(tc.cosip.faixas)) tc.cosip = { ativa: !tc.cosip || tc.cosip.ativa !== false, faixas: tarifaPadrao().cosip.faixas };
       tc.impostosV = 2;
     }
+    var tc3 = d.tarifaCfg;
+    if (!(tc3.impostosV >= 3)) {   // v2.25: padrões antigos (nunca editados) → valores da conta Light de dez/2026
+      if (tc3.tarifaBase === 0.91516) tc3.tarifaBase = 0.94793;
+      if (tc3.pis === 0.0097 && tc3.cofins === 0.0445) { tc3.pis = 0.0098; tc3.cofins = 0.0454; }
+      if (tc3.distribuidora === 'Light' && tc3.cosip && !tc3.cosip.modo &&
+          JSON.stringify(tc3.cosip.faixas) === JSON.stringify(COSIP_RIO)) { tc3.cosip.modo = 'fixo'; tc3.cosip.fixo = 25.54; }
+      tc3.impostosV = 3;
+    }
+    if (tc3.cosip && !tc3.cosip.modo) tc3.cosip.modo = 'faixa';
     delete d.tarifa;
     // contas anteriores à v2.2 que já têm medidor não passam pelo onboarding
     if (!tinhaFlag) d.onboarding = d.medidores.length > 0;
@@ -297,16 +306,18 @@
    *   COSIP Rio (Lei 9.049/2025): valor fixo por faixa de consumo mensal. */
   // ICMS_RJ e COSIP_RIO: valores no topo do arquivo (o boot já precisa deles)
   function valorCosip(k, c) {
-    if (!c || !c.ativa || !Array.isArray(c.faixas)) return 0;
+    if (!c || !c.ativa) return 0;
+    if (c.modo === 'fixo') return c.fixo >= 0 ? c.fixo : 0;   // v2.25: valor da conta (a prefeitura fixa a faixa; não muda a cada mês)
+    if (!Array.isArray(c.faixas)) return 0;
     var f = c.faixas.find(function (x) { return x.ate == null || k <= x.ate; });
     return f ? f.valor : 0;
   }
   function tarifaPadrao() {
     return {
       distribuidora: 'Light', calculo: 'tributos', modo: 'progressivo',
-      tarifaBase: 0.91516, pis: 0.0097, cofins: 0.0445, impostosV: 2,
+      tarifaBase: 0.94793, pis: 0.0098, cofins: 0.0454, impostosV: 3,   // conta Light dez/2026 (v2.25)
       icmsFaixas: ICMS_RJ.map(function (f) { return { ate: f.ate, aliq: f.aliq }; }),
-      cosip: { ativa: true, faixas: COSIP_RIO.map(function (f) { return { ate: f.ate, valor: f.valor }; }) },
+      cosip: { ativa: true, modo: 'fixo', fixo: 25.54, faixas: COSIP_RIO.map(function (f) { return { ate: f.ate, valor: f.valor }; }) },
       faixas: [{ ate: 50, tarifa: 1.00844 }, { ate: 300, tarifa: 1.22980 }, { ate: null, tarifa: 1.32689 }],
       bandeira: 'verde',
       bandeiraMes: {},   // v2.19: { 'AAAA-MM': 'amarela', ... } — a ANEEL define uma bandeira por mês
@@ -314,7 +325,7 @@
         verde: { label: 'Verde', acrescimo: 0 }, amarela: { label: 'Amarela', acrescimo: 0.01885 },
         vermelha1: { label: 'Vermelha Patamar 1', acrescimo: 0.04463 }, vermelha2: { label: 'Vermelha Patamar 2', acrescimo: 0.07877 }
       },
-      ultimaAtualizacao: '2026-11-25'
+      ultimaAtualizacao: '2026-12-29'
     };
   }
   var cent = function (v) { return Math.round(v * 100 + 1e-9) / 100; };
@@ -353,19 +364,20 @@
     var vb = cent(k * b.acrescimo);
     return { kwh: k, linhas: linhas, base: cent(base), bandeira: Object.assign({}, b, { valor: vb }), total: cent(base + vb) };
   }
-  /* Conta do mês no modelo com tributos ("por dentro", como na fatura):
-   *   líquido = kWh × (tarifa base + bandeira)
-   *   bruto   = líquido ÷ (1 − PIS − COFINS − ICMS da faixa)     ← ex.: R$ 100 com 18% → R$ 121,95
-   *   tributos = bruto × alíquota (cada linha arredondada a centavos)
-   *   total   = líquido + tributos + COSIP (fixa, se passar da isenção) */
+  /* Conta do mês no modelo com tributos, EM CASCATA como na NF3e da Light (corrigido na v2.25):
+   *   líquido   = kWh × (tarifa base + bandeira)
+   *   base PIS/COFINS = líquido ÷ (1 − PIS − COFINS)        ← o ICMS não entra na base do PIS/COFINS
+   *   total energia   = base PIS/COFINS ÷ (1 − ICMS)        ← o ICMS é "por dentro" do total
+   *   conta dez/2026: 782 × 0,94793 = 741,28 → ÷ 0,9448 = 784,59 → ÷ 0,76 = 1.032,36 (+ COSIP 25,54 = 1.057,90)
+   * Até a v2.24 o app somava as alíquotas e dividia uma vez só (dava ~2% a mais). */
   function detalharTributos(kwhTotal, cfg, bandeira) {
     var k = Math.max(0, Number(kwhTotal) || 0), b = resolverBand(cfg, bandeira);
     var energia = cent(k * cfg.tarifaBase), vb = cent(k * b.acrescimo), liquido = energia + vb;
-    var icms = aliqIcms(k, cfg), div = 1 - cfg.pis - cfg.cofins - icms;
-    var bruto = div > 0 ? liquido / div : liquido;
+    var icms = aliqIcms(k, cfg), dPC = 1 - cfg.pis - cfg.cofins;
+    var basePC = cent(dPC > 0 ? liquido / dPC : liquido), bruto = icms < 1 ? basePC / (1 - icms) : basePC;
     var tributos = [
-      { rotulo: 'PIS ' + nf(cfg.pis * 100, 2) + '%', valor: cent(bruto * cfg.pis) },
-      { rotulo: 'COFINS ' + nf(cfg.cofins * 100, 2) + '%', valor: cent(bruto * cfg.cofins) },
+      { rotulo: 'PIS ' + nf(cfg.pis * 100, 2) + '%', valor: cent(basePC * cfg.pis) },
+      { rotulo: 'COFINS ' + nf(cfg.cofins * 100, 2) + '%', valor: cent(basePC * cfg.cofins) },
       { rotulo: 'ICMS ' + nf(icms * 100, 0) + '%' + (icms ? '' : ' (isento)'), valor: cent(bruto * icms) }
     ];
     var vTrib = tributos.reduce(function (s2, x) { return s2 + x.valor; }, 0);
@@ -450,6 +462,160 @@
     if (!ini) return bandeiraPeriodo(new Date(), new Date(Date.now() + 864e5));
     var a = new Date(ini); return bandeiraPeriodo(a, new Date(a.getTime() + 30 * 864e5));
   }
+  // ═════════ CHEGOU A CONTA DE LUZ (v2.25) ═════════
+  /* A conta real manda: cria (ou reaproveita) as leituras da distribuidora nas duas datas, marca as duas
+   * como início de ciclo, tira marcas de ciclo que ficaram no meio, atualiza a tarifa com os valores da
+   * conta e guarda a conta em tarifaCfg.contas (sincroniza com a tarifa). Não apaga leituras suas sem perguntar. */
+  function contas() { if (!Array.isArray(D.tarifaCfg.contas)) D.tarifaCfg.contas = []; return D.tarifaCfg.contas; }
+  function htmlContaDoCiclo(medId, c, bc) {
+    if (!c.fechado) return '';
+    var ct = contas().find(function (x) { return x.medidorId === medId && x.ini === diaKey(c.a.ts) && x.fim === diaKey(c.fim.ts); });
+    if (!ct) return '';
+    var app = calcularCusto(ct.kwh, null, bc);
+    return '<div class="conta-linha">🧾 Conta real: <b class="num">' + nf(ct.kwh, 0) + ' kWh' + (ct.total ? ' · ' + brl(ct.total) : '') + '</b>' +
+      (ct.total ? ' <span class="dim">· app calcula ' + brl(app) + ' (' + (app - ct.total >= 0 ? '+' : '−') + brl(Math.abs(app - ct.total)) + ')</span>' : '') + '</div>';
+  }
+  function crMed() { return D.medidores.length > 1 ? $('cr-med').value : (D.medidores[0] || {}).id; }
+  function renderContaForm() {
+    opcoesMedidores($('cr-med')); $('cr-campo-med').hidden = D.medidores.length < 2;
+    if ($('card-conta').contains(document.activeElement)) return;
+    var mid = crMed(); if (!mid) return;
+    if (!$('cr-ini-d').value && !$('cr-ini-k').value) {   // sugestão: o início do ciclo atual
+      var ic = inicioCiclo(mid), l = ic && D.leituras.find(function (x) { return x.medidorId === mid && x.ts === ic; });
+      if (l) { $('cr-ini-d').value = diaKey(l.ts); $('cr-ini-k').value = String(l.kwh).replace('.', ','); }
+    }
+    if (!$('cr-fim-d').value) $('cr-fim-d').value = diaKey(new Date());
+    var c = D.tarifaCfg;
+    $('cr-tarifa').placeholder = nf(c.tarifaBase, 5); $('cr-cosip').placeholder = nf(c.cosip && c.cosip.modo === 'fixo' ? c.cosip.fixo : 0, 2);
+    $('cr-pis').placeholder = nf(c.pis * 100, 2); $('cr-cofins').placeholder = nf(c.cofins * 100, 2);
+    previaConta();
+  }
+  function lerConta() {
+    var f = { mid: crMed(), iniK: $('cr-ini-d').value, fimK: $('cr-fim-d').value, kIni: numero($('cr-ini-k').value), kFim: numero($('cr-fim-k').value),
+      hora: $('cr-hora').value, total: $('cr-total').value.trim() ? numero($('cr-total').value) : null };
+    if (!f.mid) return 'Cadastre um medidor primeiro.';
+    if (!f.iniK || !f.fimK) return 'Preencha as duas datas.';
+    if (!(f.fimK > f.iniK)) return 'A data da leitura atual deve ser depois da anterior.';
+    if (!(f.kIni >= 0) || !(f.kFim >= 0)) return 'Preencha as duas leituras (kWh).';
+    if (f.kFim < f.kIni) return 'A leitura atual é menor que a anterior. Confira (ou houve troca de medidor).';
+    if (f.total !== null && !(f.total > 0)) return 'Total a pagar inválido.';
+    var hm = (f.hora || '12:00').split(':'), mk = function (k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], +hm[0] || 0, +hm[1] || 0).toISOString(); };
+    f.tsIni = f.hora ? mk(f.iniK) : encaixar(f.mid, f.iniK, f.kIni, mk(f.iniK));
+    f.tsFim = f.hora ? mk(f.fimK) : encaixar(f.mid, f.fimK, f.kFim, mk(f.fimK));
+    if (new Date(f.tsFim) > new Date(Date.now() + 864e5)) return 'A leitura atual está no futuro.';
+    var m = medidor(f.mid); f.kwh = (f.kFim - f.kIni) * (m ? m.mult || 1 : 1);
+    f.dias = Math.round((new Date(f.fimK + 'T12:00:00') - new Date(f.iniK + 'T12:00:00')) / 864e5);
+    var opc = function (id, mn, mx, pct) { var t = $(id).value.trim(); if (!t) return undefined; var v = numero(t); return v > mn && v < mx ? (pct ? Math.round(v * 10000) / 1000000 : v) : NaN; };
+    f.tarifa = opc('cr-tarifa', 0.05, 10); f.cosip = $('cr-cosip').value.trim() ? numero($('cr-cosip').value) : undefined;
+    f.pis = opc('cr-pis', -0.01, 60, true); f.cofins = opc('cr-cofins', -0.01, 60, true);
+    if ([f.tarifa, f.pis, f.cofins].some(function (v) { return v !== undefined && isNaN(v); }) || (f.cosip !== undefined && !(f.cosip >= 0 && f.cosip < 2000))) return 'Algum valor da conta está inválido.';
+    return f;
+  }
+  function previaConta() {
+    var f = lerConta();
+    $('cr-prev').textContent = typeof f === 'string' ? '' : 'Pela conta: ' + nf(f.kwh, 0) + ' kWh em ' + f.dias + ' dias (' + nf(f.kwh / f.dias, 1) + ' kWh/dia)';
+  }
+  ['cr-ini-d', 'cr-fim-d', 'cr-ini-k', 'cr-fim-k', 'cr-med'].forEach(function (id) { $(id).addEventListener('input', previaConta); $(id).addEventListener('change', previaConta); });
+  /* A conta não diz a HORA da leitura. Sem horário informado, a leitura da conta é encaixada entre as suas:
+   * depois da última sua com valor menor e antes da primeira com valor maior (interpolando), dentro do dia
+   * da conta. Ex.: Light 40.223 em 29/12; você leu 40.200 às 22:00 de 28/12 e 40.230 às 08:00 → ≈ 05:40. */
+  function encaixar(mid, dia, k, padrao) {
+    var L = D.leituras.filter(function (x) { return x.medidorId === mid && !x.conta; }), t = function (x) { return new Date(x.ts).getTime(); };
+    var lo = null, up = null;
+    L.forEach(function (x) {
+      if (x.kwh < k && (!lo || t(x) > t(lo))) lo = x;
+      if (x.kwh > k && (!up || t(x) < t(up))) up = x;
+    });
+    var p = dia.split('-'), d0 = new Date(+p[0], +p[1] - 1, +p[2], 0, 0).getTime(), d1 = d0 + 864e5 - 60000, tp = new Date(padrao).getTime();
+    var min = lo ? t(lo) : -Infinity, max = up ? t(up) : Infinity;
+    if (tp > min && tp < max) return padrao;
+    if (!(min < max)) return padrao;   // suas leituras se contradizem: fica o padrão (a diferença aparece como "não batem")
+    var alvo = lo && up ? min + (k - lo.kwh) / (up.kwh - lo.kwh) * (max - min) : lo ? min + 60000 : max - 60000;
+    alvo = Math.min(Math.max(alvo, d0), d1);
+    return alvo > min && alvo < max ? new Date(alvo).toISOString() : padrao;
+  }
+  /* Valor do relógio num instante, pelas suas leituras (interpolação); null sem leitura antes e depois. */
+  function valorEm(mid, ts) {
+    var tt = new Date(ts).getTime(), a = null, b = null;
+    D.leituras.forEach(function (x) {
+      if (x.medidorId !== mid || x.conta) return;
+      var tx = new Date(x.ts).getTime();
+      if (tx <= tt && (!a || tx > new Date(a.ts).getTime())) a = x;
+      if (tx >= tt && (!b || tx < new Date(b.ts).getTime())) b = x;
+    });
+    if (!a || !b) return null;
+    var ta = new Date(a.ts).getTime(), tb = new Date(b.ts).getTime();
+    return tb === ta ? a.kwh : a.kwh + (b.kwh - a.kwh) * (tt - ta) / (tb - ta);
+  }
+  /* Leitura da distribuidora num dia: reaproveita a já lançada pela conta (ou uma sua igual, no mesmo dia). */
+  function leituraDaConta(mid, ts, k) {
+    var dia = diaKey(ts), L = D.leituras.filter(function (x) { return x.medidorId === mid && diaKey(x.ts) === dia; });
+    var l = L.find(function (x) { return x.conta; }) || L.find(function (x) { return Math.abs(x.kwh - k) < 0.05; });
+    if (l) { var mudou = l.kwh !== k || (l.conta && l.ts !== ts); l.kwh = k; if (l.conta) l.ts = ts; if (mudou) { l.editada = true; l.editadaEm = new Date().toISOString(); } }
+    else { l = { id: novoId(), ts: ts, kwh: k, medidorId: mid, criadoEm: new Date().toISOString() }; D.leituras.push(l); }
+    l.conta = true; l.inicioCiclo = true; if (!l.obs) l.obs = 'Leitura da conta de luz';
+    return l;
+  }
+  function inconsistentes(mid, a, b) {
+    return D.leituras.filter(function (x) {
+      if (x.medidorId !== mid || x.id === a.id || x.id === b.id) return false;
+      if (x.ts < a.ts) return x.kwh > a.kwh;
+      if (x.ts > b.ts) return x.kwh < b.kwh;
+      return x.kwh < a.kwh || x.kwh > b.kwh;
+    });
+  }
+  var crRuins = [];
+  $('cr-aplicar').onclick = function () {
+    var f = lerConta();
+    if (typeof f === 'string') { $('cr-res').innerHTML = '<div class="alerta">' + esc(f) + '</div>'; return; }
+    var vI = valorEm(f.mid, f.tsIni), vF = valorEm(f.mid, f.tsFim), mm = medidor(f.mid);
+    var antes = vI !== null && vF !== null ? { valido: true, kwh: (vF - vI) * (mm ? mm.mult || 1 : 1) } : { valido: false };
+    var marcas = D.leituras.filter(function (x) { return x.medidorId === f.mid && x.inicioCiclo && !x.conta && diaKey(x.ts) >= f.iniK && diaKey(x.ts) <= f.fimK &&
+      !(diaKey(x.ts) === f.iniK && Math.abs(x.kwh - f.kIni) < 0.05) && !(diaKey(x.ts) === f.fimK && Math.abs(x.kwh - f.kFim) < 0.05); });
+    var muda = [];
+    if (f.tarifa !== undefined) muda.push('tarifa base ' + rs5(f.tarifa) + '/kWh');
+    if (f.pis !== undefined || f.cofins !== undefined) muda.push('PIS/COFINS ' + nf((f.pis !== undefined ? f.pis : D.tarifaCfg.pis) * 100, 2) + '% / ' + nf((f.cofins !== undefined ? f.cofins : D.tarifaCfg.cofins) * 100, 2) + '%');
+    if (f.cosip !== undefined) muda.push('COSIP fixa ' + brl(f.cosip));
+    if (!confirm('Aplicar a conta de ' + dataBr(f.iniK) + ' a ' + dataBr(f.fimK) + '?\n\n' +
+      '• Leitura ' + nf(f.kIni, 0) + ' em ' + dataBr(f.iniK) + ' e ' + nf(f.kFim, 0) + ' em ' + dataBr(f.fimK) + ' (as da conta), as duas como início de ciclo\n' +
+      '• Novo ciclo a partir de ' + dataBr(f.fimK) + '\n' +
+      (marcas.length ? '• Tira a marca de ciclo de ' + marcas.length + ' leitura(s) sua(s) no meio\n' : '') +
+      (muda.length ? '• Atualiza: ' + muda.join(', ') + '\n' : '') + '\nSuas leituras continuam guardadas.')) return;
+    var a = leituraDaConta(f.mid, f.tsIni, f.kIni), b = leituraDaConta(f.mid, f.tsFim, f.kFim);
+    marcas.forEach(function (x) { delete x.inicioCiclo; });
+    var c = D.tarifaCfg;
+    if (f.tarifa !== undefined) { c.tarifaBase = f.tarifa; c.calculo = 'tributos'; }
+    if (f.pis !== undefined) c.pis = f.pis;
+    if (f.cofins !== undefined) c.cofins = f.cofins;
+    if (f.cosip !== undefined) c.cosip = Object.assign({}, c.cosip, { ativa: true, modo: 'fixo', fixo: f.cosip });
+    if (muda.length) c.ultimaAtualizacao = hoje();
+    var lista = contas().filter(function (x) { return !(x.medidorId === f.mid && x.fim === f.fimK); });
+    lista.push({ id: novoId(), medidorId: f.mid, ini: f.iniK, fim: f.fimK, kwhIni: f.kIni, kwhFim: f.kFim, kwh: f.kwh, dias: f.dias, total: f.total,
+      tarifa: c.tarifaBase, pis: c.pis, cofins: c.cofins, cosip: c.cosip.modo === 'fixo' ? c.cosip.fixo : null, criadaEm: new Date().toISOString() });
+    c.contas = lista.sort(function (x, y) { return x.fim < y.fim ? -1 : 1; }).slice(-24);
+    crRuins = inconsistentes(f.mid, a, b);
+    salvar(); render();
+    var appR = calcularCusto(f.kwh, null, bandeiraPeriodo(f.tsIni, f.tsFim));
+    $('cr-res').innerHTML = '<div class="cr-ok">✓ <b>Conta aplicada.</b> Novo ciclo desde ' + dataBr(f.fimK) + '.<ul>' +
+      '<li>Pela conta: <b class="num">' + nf(f.kwh, 0) + ' kWh</b> em ' + f.dias + ' dias' + (antes.valido ? ' · suas anotações davam ≈ ' + nf(antes.kwh, 0) + ' kWh (' + (antes.kwh - f.kwh >= 0 ? '+' : '−') + nf(Math.abs(antes.kwh - f.kwh), 0) + ')' : '') + '</li>' +
+      (f.total ? '<li>Conta: <b class="num">' + brl(f.total) + '</b> · o app calcula ' + brl(appR) + ' (' + (appR - f.total >= 0 ? '+' : '−') + brl(Math.abs(appR - f.total)) + ')' +
+        (Math.abs(appR - f.total) > Math.max(2, f.total * 0.01) ? ' — confira a bandeira de cada mês e os valores da conta em "Valores da conta"' : '') + '</li>' : '') +
+      (marcas.length ? '<li>' + marcas.length + ' marca(s) de ciclo no meio foram retiradas.</li>' : '') +
+      (muda.length ? '<li>Tarifa atualizada: ' + esc(muda.join(', ')) + '.</li>' : '') + '</ul>' +
+      (crRuins.length ? '<div class="alerta" style="margin-top:8px">⚠ ' + crRuins.length + ' leitura(s) sua(s) não batem com as da conta (' + crRuins.slice(0, 4).map(function (x) { return dt(x.ts) + ': ' + nf(x.kwh, 1); }).join(' · ') + (crRuins.length > 4 ? '…' : '') + '). Elas distorcem o consumo por dia.' +
+        '<br><button type="button" class="btn-corrigir" id="cr-excluir">Excluir essas leituras</button></div>' : '') + '</div>';
+    ['cr-ini-k', 'cr-fim-k', 'cr-total', 'cr-tarifa', 'cr-cosip', 'cr-pis', 'cr-cofins', 'cr-ini-d', 'cr-fim-d'].forEach(function (id) { $(id).value = ''; });
+    if (document.activeElement) document.activeElement.blur();
+    $('cr-prev').textContent = ''; renderContaForm(); toast('CONTA APLICADA · NOVO CICLO ✓');
+  };
+  $('cr-res').addEventListener('click', function (e) {
+    if (e.target.id !== 'cr-excluir' || !crRuins.length) return;
+    if (!confirm('Excluir ' + crRuins.length + ' leitura(s) que não batem com a conta?')) return;
+    var ids = crRuins.map(function (x) { return x.id; });
+    D.leituras = D.leituras.filter(function (x) { return ids.indexOf(x.id) < 0; });   // a lápide para a nuvem sai no salvar (carimbar)
+    crRuins = []; salvar(); render(); e.target.parentNode.remove(); toast('LEITURAS EXCLUÍDAS ✓');
+  });
+
   /* Notas sob a linha da bandeira: rateio entre meses e meses ainda não confirmados. */
   function notaBandeira(b) {
     if (!b || !b.partes) return '';
@@ -474,7 +640,7 @@
     var acr = TAR.band.acrescimo;
     if (c.calculo === 'tributos') {
       // a COSIP é taxa fixa do mês: fica fora do custo por kWh de cada uso/dia/intervalo
-      TAR.efetiva = ref ? detalharCusto(ref).semCosip / ref : (c.tarifaBase + acr) / (1 - c.pis - c.cofins - aliqIcms(150, c));
+      TAR.efetiva = ref ? detalharCusto(ref).semCosip / ref : (c.tarifaBase + acr) / (1 - c.pis - c.cofins) / (1 - aliqIcms(150, c));
     } else {
       TAR.efetiva = ref ? calcularCusto(ref) / ref : c.faixas[1].tarifa + acr;
     }
@@ -611,7 +777,7 @@
     fecharOnboarding();
     atualizaTarifa();
     renderMedidores(); renderInicio(); renderResumoPeriodo(); renderHistLeituras(); renderCiclos(); renderAparelhos(); renderRepetir();
-    renderCalendario(); renderFiltros();
+    renderCalendario(); renderFiltros(); renderContaForm();
     if (abaAtual === 'pesquisa') pesquisar();
     renderCfgTarifa();
     $('c-conta').textContent = 'Conta: ' + sessao.email;
@@ -837,6 +1003,7 @@
           (proj !== null ? '<tr><td class="dim">Projeção do ciclo (30 dias)</td><td class="n dim">' + kwh(proj) + ' · ' + brl(calcularCusto(proj, null, bc)) + '</td></tr>' : '') +
           '</table>' + (!neg && D.tarifaCfg.calculo === 'tributos' && c.kwh > 0 ? '<details class="det-imp"><summary>▶ Ver com impostos</summary>' + htmlContaTributos(detalharCusto(c.kwh, null, bc)) + '</details>' : '') +
           '<p class="rp-nota" style="margin-top:4px">' + (BAND_UI[bc.chave] || {}).emoji + ' Bandeira: ' + esc(bc.label) + '</p>' +
+          htmlContaDoCiclo(m.id, c, bc) +
           (neg ? '<div class="alerta">⚠ Consumo negativo: houve troca de medidor ou leitura errada no meio do ciclo. Corrija a leitura (✏️) ou marque a primeira leitura do medidor novo como início de ciclo.</div>' : '') + '</div>';
       }).join('');
     });
@@ -1790,12 +1957,13 @@
         '</td><td><input class="num" inputmode="decimal" data-icms-aliq="' + i + '" value="' + pct(x.aliq) + '" aria-label="ICMS faixa ' + (i + 1) + ' %"></td></tr>';
     }).join('');
     $('tt-cosip-on').checked = !!c.cosip.ativa; $('tt-cosip-campos').hidden = !c.cosip.ativa;
+    $('tt-cosip-modo').value = c.cosip.modo === 'faixa' ? 'faixa' : 'fixo'; $('tt-cosip-fixo').value = nf(c.cosip.fixo || 0, 2); mostrarModoCosip();
     var ref = TAR.ref || 0, fx = c.cosip.faixas || [], atual = fx.findIndex(function (x) { return x.ate == null || ref <= x.ate; });
     $('tt-cosip').innerHTML = fx.map(function (x, i) {
       var de = i ? fx[i - 1].ate + 1 : 0, rot = x.ate == null ? 'acima de ' + nf(fx[i - 1].ate, 0) + ' kWh' : nf(de, 0) + ' a ' + nf(x.ate, 0) + ' kWh';
       return '<tr' + (ref && i === atual ? ' class="atual"' : '') + '><td>' + rot + (ref && i === atual ? ' ◀' : '') + '</td><td class="n"><input class="num" inputmode="decimal" data-cosip-v="' + i + '" value="' + nf(x.valor, 2) + '" aria-label="COSIP ' + rot + '"></td></tr>';
     }).join('');
-    $('tt-cosip-atual').textContent = ref ? 'Sua faixa (≈ ' + nf(ref, 0) + ' kWh/mês projetados): ' + brl(valorCosip(ref, c.cosip)) + '/mês' : 'Registre leituras para ver a sua faixa.';
+    $('tt-cosip-atual').textContent = c.cosip.modo === 'fixo' ? 'Valor fixo: ' + brl(c.cosip.fixo || 0) + '/mês (o da sua conta)' : ref ? 'Sua faixa (≈ ' + nf(ref, 0) + ' kWh/mês projetados): ' + brl(valorCosip(ref, c.cosip)) + '/mês' : 'Registre leituras para ver a sua faixa.';
     if (!$('cal-band').options.length) $('cal-band').innerHTML = BANDS.map(function (b) { return '<option value="' + b + '">' + BAND_UI[b].emoji + ' ' + c.bandeiras[b].label + '</option>'; }).join('');
     $('t-acr').innerHTML = BANDS.map(function (b) {
       return '<div class="acr"><label for="tb-' + b + '">' + BAND_UI[b].emoji + ' ' + esc(c.bandeiras[b].label) + '</label><input id="tb-' + b + '" class="num" inputmode="decimal" value="' + nf(c.bandeiras[b].acrescimo, 5) + '"></div>';
@@ -1819,6 +1987,8 @@
     salvarTarifa(D.tarifaCfg.calculo === 'tributos' ? 'CÁLCULO COM TRIBUTOS ✓' : 'CÁLCULO COM FAIXAS ✓');
   };
   $('tt-cosip-on').onchange = function () { $('tt-cosip-campos').hidden = !this.checked; };
+  function mostrarModoCosip() { var f = $('tt-cosip-modo').value === 'fixo'; $('tt-cosip-fixo-c').hidden = !f; $('tt-cosip-faixas-c').hidden = f; }
+  $('tt-cosip-modo').onchange = mostrarModoCosip;
   $('tt-icms').addEventListener('input', function (e) {   // "Acima de X" acompanha o limite da penúltima faixa
     var i = e.target.dataset.icmsAte; if (i == null) return;
     var prox = $('tt-icms').querySelectorAll('tr')[+i + 1], dis = prox && prox.querySelector('input[disabled]');
@@ -1841,20 +2011,22 @@
     if (pis + cof + maxAliq >= 0.9) return toast('SOMA DAS ALÍQUOTAS ALTA DEMAIS');
     var cos = (c.cosip.faixas || []).map(function (x, j) { return { ate: x.ate, valor: numero(document.querySelector('[data-cosip-v="' + j + '"]').value) }; });
     if (cos.some(function (x) { return !(x.valor >= 0 && x.valor < 2000); })) return toast('VALOR DA COSIP INVÁLIDO');
+    var cosFixo = numero($('tt-cosip-fixo').value), cosModo = $('tt-cosip-modo').value;
+    if (cosModo === 'fixo' && !(cosFixo >= 0 && cosFixo < 2000)) return toast('VALOR FIXO DA COSIP INVÁLIDO');
     c.tarifaBase = base; c.pis = pis; c.cofins = cof; c.icmsFaixas = icms;
-    c.cosip = { ativa: $('tt-cosip-on').checked, faixas: cos };
+    c.cosip = { ativa: $('tt-cosip-on').checked, modo: cosModo, fixo: cosModo === 'fixo' ? cosFixo : (c.cosip.fixo || 0), faixas: cos };
     c.distribuidora = $('t-dist').value;
     if (document.activeElement) document.activeElement.blur();
     salvarTarifa('TRIBUTOS SALVOS ✓');
   };
   /* Calibração: a partir de uma conta real, resolve a tarifa base.
-   *   (total − COSIP) × (1 − PIS − COFINS − ICMS da faixa) = kWh × (base + bandeira) */
+   *   (total − COSIP) × (1 − ICMS da faixa) × (1 − PIS − COFINS) = kWh × (base + bandeira)   (cascata, v2.25) */
   var calBase = null;
   $('cal-calc').onclick = function () {
     var k = numero($('cal-kwh').value), tot = numero($('cal-total').value), cos = $('cal-cosip').value.trim() ? numero($('cal-cosip').value) : 0;
     var c = D.tarifaCfg, acr = (c.bandeiras[$('cal-band').value] || {}).acrescimo || 0;
     if (!(k > 0) || !(tot > 0) || !(cos >= 0) || cos >= tot) { $('cal-res').innerHTML = '<div class="alerta">Preencha consumo e total (e a COSIP, se houver).</div>'; return; }
-    var icms = aliqIcms(k, c), liquido = (tot - cos) * (1 - c.pis - c.cofins - icms);
+    var icms = aliqIcms(k, c), liquido = (tot - cos) * (1 - icms) * (1 - c.pis - c.cofins);
     calBase = liquido / k - acr;
     if (!(calBase > 0.1 && calBase < 5)) { calBase = null; $('cal-res').innerHTML = '<div class="alerta">O resultado não faz sentido (R$ ' + nf(liquido / k - acr, 5) + '/kWh). Confira os valores ou se a conta tem multa/crédito.</div>'; return; }
     $('cal-res').innerHTML = '<div class="cal-res">Tarifa base calculada: <b class="num" style="color:var(--ciano);font-weight:400">' + rs5(calBase) + '/kWh</b><br><span class="dim">Atual: ' + rs5(c.tarifaBase) +
@@ -2066,7 +2238,7 @@
         '<tr><td>Tarifa base (sem impostos)</td><td class="n">' + rs5(p.tarifaBase) + '/kWh</td></tr>' +
         '<tr><td>ICMS · ' + f.map(function (x) { return x.ate == null ? 'acima' : 'até ' + x.ate; }).join(' / ') + ' kWh</td><td class="n">' + f.map(function (x) { return nf(x.aliq * 100, 0) + '%'; }).join(' / ') + '</td></tr>' +
         '<tr><td>PIS / COFINS</td><td class="n">' + nf(p.pis * 100, 2) + '% / ' + nf(p.cofins * 100, 2) + '%</td></tr>' +
-        '<tr><td>COSIP Rio · isento até ' + p.cosip.faixas[0].ate + ' kWh, depois por faixa</td><td class="n">' + brl(p.cosip.faixas[1].valor) + ' a ' + brl(p.cosip.faixas[p.cosip.faixas.length - 1].valor) + '</td></tr>' +
+        '<tr><td>COSIP Rio (valor fixo da conta; ajuste em Configurações)</td><td class="n">' + brl(p.cosip.fixo) + '/mês</td></tr>' +
         '<tr><td class="dim">Bandeira inicial</td><td class="n dim">🟢 Verde</td></tr>';
     } else if (!$('of-a1')) {
       var base = D.tarifaCfg && D.tarifaCfg.distribuidora === d ? D.tarifaCfg : tarifaPadrao();

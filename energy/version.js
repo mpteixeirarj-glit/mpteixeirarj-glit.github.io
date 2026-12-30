@@ -1,8 +1,16 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.24.0';
+self.VE_VERSAO = '2.25.0';
 self.VE_NOVIDADES = [
+  { v: '2.25.0', itens: [
+    'Novo: "Chegou a conta de luz" (aba Medidor) — copie as duas leituras e datas da conta; o app acerta as leituras e o ciclo pela conta, tira marcas de ciclo erradas do meio, atualiza a tarifa e começa o novo ciclo',
+    'Depois de aplicar, o app compara: quanto suas anotações davam × o que a conta mediu, e o valor que o app calcula × o total da conta; leituras suas que não batem com a conta podem ser excluídas com um toque',
+    'Cada ciclo fechado mostra a conta real ao lado da estimativa do app',
+    'Correção do cálculo: PIS/COFINS e ICMS agora em cascata, como na conta da Light (antes o app dava cerca de 2% a mais)',
+    'Valores da conta de dez/2026: tarifa base R$ 0,94793/kWh, PIS 0,98% e COFINS 4,54% (aplicados sozinhos em quem não tinha mudado os valores)',
+    'COSIP com valor fixo (o que vem na conta: R$ 25,54); a tabela por faixa continua como opção em Configurações → Tarifa'
+  ] },
   { v: '2.24.0', itens: [
     'Novo card no Início: "Consumo entre as medições de hoje" — junta todas as medições do dia num número só, em destaque (kWh e R$)',
     'A primeira medição do dia conta desde a última de ontem; medição menor que a anterior ou impossível fica de fora, com aviso'

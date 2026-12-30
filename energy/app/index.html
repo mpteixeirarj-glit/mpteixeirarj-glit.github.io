@@ -296,6 +296,11 @@
   .erro-leitura .btn{display:block; margin-top:8px}
   .bdg{font-family:var(--pixel); font-size:7px; padding:2px 3px; border:1px solid currentColor; margin-left:4px; vertical-align:2px; white-space:nowrap}
   .bdg.ciclo{color:var(--amarelo)} .bdg.retro{color:#ff9800} .bdg.edit{color:#9e9e9e}
+  .conta-real{border-color:var(--amarelo)} .conta-real h2{color:var(--amarelo)}
+  #cr-prev{font-size:13px; color:var(--ciano); margin:8px 0 0}
+  .cr-ok{margin-top:12px; border:2px solid var(--verde); padding:10px; font-size:13px}
+  .cr-ok ul{margin:6px 0 0; padding-left:18px}
+  .conta-linha{margin-top:6px; font-size:12px; color:var(--amarelo)}
   .med-dia{border-color:var(--ciano); text-align:center}
   .med-dia .grande{font-family:var(--pixel); font-size:34px; color:var(--ciano); line-height:1.2; margin:10px 0 4px; word-break:break-word}
   .med-dia .grande small{font-size:16px}
@@ -641,6 +646,40 @@
       </div>
       <div id="resumo-periodo-resultado"></div>
     </div>
+    <div class="card conta-real" id="card-conta">
+      <h2>🧾 CHEGOU A CONTA DE LUZ</h2>
+      <p class="dim" style="font-size:12px">Copie da conta as duas leituras e as datas. O app acerta as leituras e o ciclo pela conta (o que a distribuidora mediu vale mais que as anotações), atualiza a tarifa e começa o novo ciclo.</p>
+      <div id="cr-campo-med" hidden><label for="cr-med">Medidor</label><select id="cr-med"></select></div>
+      <h3>LEITURA ANTERIOR</h3>
+      <div class="linha">
+        <div><label for="cr-ini-d">Data</label><input type="date" id="cr-ini-d"></div>
+        <div><label for="cr-ini-k">Leitura (kWh)</label><input id="cr-ini-k" class="num" inputmode="decimal" placeholder="ex: 39441"></div>
+      </div>
+      <h3>LEITURA ATUAL</h3>
+      <div class="linha">
+        <div><label for="cr-fim-d">Data</label><input type="date" id="cr-fim-d"></div>
+        <div><label for="cr-fim-k">Leitura (kWh)</label><input id="cr-fim-k" class="num" inputmode="decimal" placeholder="ex: 40223"></div>
+      </div>
+      <div class="linha">
+        <div><label for="cr-hora">Horário (só se souber)</label><input type="time" id="cr-hora"></div>
+        <div><label for="cr-total">Total a pagar (R$)</label><input id="cr-total" class="num" inputmode="decimal" placeholder="opcional"></div>
+      </div>
+      <p class="dim" style="font-size:12px;margin-top:4px">A conta não traz o horário: sem ele, o app encaixa a leitura da conta entre as suas, no dia da conta.</p>
+      <p class="num" id="cr-prev"></p>
+      <details class="calibra"><summary>Valores da conta (opcional: atualizam a tarifa)</summary>
+        <p class="dim" style="font-size:12px;margin-top:8px">Na tabela "Itens de fatura". Deixe em branco o que não quiser mudar.</p>
+        <div class="linha">
+          <div><label for="cr-tarifa">Tarifa unit. (R$/kWh)</label><input id="cr-tarifa" class="num" inputmode="decimal"></div>
+          <div><label for="cr-cosip">Contrib. Ilum. Pública (R$)</label><input id="cr-cosip" class="num" inputmode="decimal"></div>
+        </div>
+        <div class="linha">
+          <div><label for="cr-pis">PIS (%)</label><input id="cr-pis" class="num" inputmode="decimal"></div>
+          <div><label for="cr-cofins">COFINS (%)</label><input id="cr-cofins" class="num" inputmode="decimal"></div>
+        </div>
+      </details>
+      <button type="button" class="btn full" id="cr-aplicar">APLICAR A CONTA E COMEÇAR NOVO CICLO</button>
+      <div id="cr-res"></div>
+    </div>
     <div class="card">
       <h2>📆 CICLOS DE FATURAMENTO</h2>
       <p class="dim" style="font-size:12px">Marque "início de ciclo" na leitura do dia em que a distribuidora lê o medidor. O custo usa a tarifa por faixas sobre o consumo de cada ciclo.</p>
@@ -818,9 +857,13 @@
         <h3>ILUMINAÇÃO PÚBLICA (COSIP)</h3>
         <label class="toggle"><input type="checkbox" id="tt-cosip-on"> Cobrar COSIP (cidade do Rio de Janeiro)</label>
         <div id="tt-cosip-campos">
+          <label for="tt-cosip-modo">Como cobrar</label>
+          <select id="tt-cosip-modo"><option value="fixo">Valor fixo (o que vem na minha conta)</option><option value="faixa">Tabela por faixa de consumo do mês</option></select>
           <p class="num" id="tt-cosip-atual" style="font-size:13px;color:var(--ciano);margin:6px 0"></p>
-          <div class="rolagem"><table class="tabela faixas cosip"><thead><tr><th>CONSUMO DO MÊS</th><th class="n">R$/MÊS</th></tr></thead><tbody id="tt-cosip"></tbody></table></div>
-          <p class="dim" style="font-size:12px;margin-top:4px">Tabela da Lei 9.049/2025 (Rio). A prefeitura usa a média de 12 meses e reajusta com a ANEEL; o app usa o consumo do mês. Se a sua conta mostrar outro valor, ajuste a linha da sua faixa.</p>
+          <div id="tt-cosip-fixo-c"><label for="tt-cosip-fixo">COSIP da conta (R$/mês)</label><input id="tt-cosip-fixo" class="num" inputmode="decimal">
+            <p class="dim" style="font-size:12px;margin-top:4px">Desde 2026 a prefeitura do Rio fixa a faixa da COSIP (pelo consumo de janeiro/2026); ela não muda com o consumo de cada mês. Use o valor da linha "Contrib Ilum Pública" da conta.</p></div>
+          <div id="tt-cosip-faixas-c"><div class="rolagem"><table class="tabela faixas cosip"><thead><tr><th>CONSUMO DO MÊS</th><th class="n">R$/MÊS</th></tr></thead><tbody id="tt-cosip"></tbody></table></div>
+          <p class="dim" style="font-size:12px;margin-top:4px">Tabela da Lei 9.049/2025 (Rio). Na conta de dez/2026 a Light cobrou R$ 25,54 com 782 kWh — prefira o valor fixo.</p></div>
         </div>
         <button type="button" class="btn full" id="t-salvar-trib">💾 SALVAR TRIBUTOS</button>
         <details class="calibra"><summary>🧮 Calibrar pela minha conta</summary>
