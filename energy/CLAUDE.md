@@ -40,3 +40,12 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
   total = base ÷ (1−ICMS); confere no centavo com a conta de dez/2026 (782 kWh → R$ 1.057,90). COSIP padrão = valor
   fixo da conta (`cosip.modo:'fixo'`). "Chegou a conta de luz" (aba Medidor) guarda as contas em `tarifaCfg.contas`
   (sincroniza junto com a tarifa) e marca as leituras da conta com `conta:true`.
+- Ciclos (v2.26): o ciclo atual = da ÚLTIMA leitura com `inicioCiclo` até agora, comparando pelo instante (`tms()`),
+  nunca pelo texto da data. Próxima leitura da distribuidora em `tarifaCfg.proxLeitura = { medidorId: 'AAAA-MM-DD' }`
+  (viaja com a tarifa). Leitura lançada nesse dia ou depois passa pelo quadro "FIM DO CICLO" (`abrirFimCiclo`):
+  SIM → cria a leitura da conta (`leituraDaConta`, encaixada entre as suas) e pede a data seguinte; AINDA NÃO → nova data
+  obrigatória depois do dia da leitura; sem número → a própria leitura vira início de ciclo. A data "vence" sozinha
+  quando há marca de ciclo a partir de 10 dias antes dela (`proxFechada`). Ciclo recém-aberto (< meio dia de dados):
+  projeção no ritmo dos últimos 30 dias (`TAR.base = '30d'`), nunca no histórico inteiro com ciclo marcado.
+  Campo novo dentro de `tarifaCfg` que seja dado da pessoa (contas, bandeiraMes, proxLeitura): preservar no
+  "Restaurar valores Light" (`t-restaurar`).

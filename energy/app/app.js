@@ -475,15 +475,20 @@
     return '<div class="conta-linha">🧾 Conta real: <b class="num">' + nf(ct.kwh, 0) + ' kWh' + (ct.total ? ' · ' + brl(ct.total) : '') + '</b>' +
       (ct.total ? ' <span class="dim">· app calcula ' + brl(app) + ' (' + (app - ct.total >= 0 ? '+' : '−') + brl(Math.abs(app - ct.total)) + ')</span>' : '') + '</div>';
   }
+  var crSug = '|';
   function crMed() { return D.medidores.length > 1 ? $('cr-med').value : (D.medidores[0] || {}).id; }
   function renderContaForm() {
     opcoesMedidores($('cr-med')); $('cr-campo-med').hidden = D.medidores.length < 2;
     if ($('card-conta').contains(document.activeElement)) return;
     var mid = crMed(); if (!mid) return;
-    if (!$('cr-ini-d').value && !$('cr-ini-k').value) {   // sugestão: o início do ciclo atual
+    // sugestão: o início do ciclo atual — acompanha a marca (se a pessoa não digitou outra coisa por cima)
+    var atualIni = $('cr-ini-d').value + '|' + $('cr-ini-k').value;
+    if (atualIni === '|' || atualIni === crSug) {
       var ic = inicioCiclo(mid), l = ic && D.leituras.find(function (x) { return x.medidorId === mid && x.ts === ic; });
-      if (l) { $('cr-ini-d').value = diaKey(l.ts); $('cr-ini-k').value = String(l.kwh).replace('.', ','); }
+      $('cr-ini-d').value = l ? diaKey(l.ts) : ''; $('cr-ini-k').value = l ? String(l.kwh).replace('.', ',') : '';
+      crSug = $('cr-ini-d').value + '|' + $('cr-ini-k').value;
     }
+    if (!$('cr-prox').value && proxLeitura(mid)) $('cr-prox').value = proxLeitura(mid);
     if (!$('cr-fim-d').value) $('cr-fim-d').value = diaKey(new Date());
     var c = D.tarifaCfg;
     $('cr-tarifa').placeholder = nf(c.tarifaBase, 5); $('cr-cosip').placeholder = nf(c.cosip && c.cosip.modo === 'fixo' ? c.cosip.fixo : 0, 2);
@@ -499,6 +504,8 @@
     if (!(f.kIni >= 0) || !(f.kFim >= 0)) return 'Preencha as duas leituras (kWh).';
     if (f.kFim < f.kIni) return 'A leitura atual é menor que a anterior. Confira (ou houve troca de medidor).';
     if (f.total !== null && !(f.total > 0)) return 'Total a pagar inválido.';
+    f.prox = $('cr-prox').value;
+    if (f.prox && f.prox <= f.fimK) return 'A próxima leitura deve ser depois da leitura atual da conta.';
     var hm = (f.hora || '12:00').split(':'), mk = function (k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], +hm[0] || 0, +hm[1] || 0).toISOString(); };
     f.tsIni = f.hora ? mk(f.iniK) : encaixar(f.mid, f.iniK, f.kIni, mk(f.iniK));
     f.tsFim = f.hora ? mk(f.fimK) : encaixar(f.mid, f.fimK, f.kFim, mk(f.fimK));
@@ -594,6 +601,8 @@
       tarifa: c.tarifaBase, pis: c.pis, cofins: c.cofins, cosip: c.cosip.modo === 'fixo' ? c.cosip.fixo : null, criadaEm: new Date().toISOString() });
     c.contas = lista.sort(function (x, y) { return x.fim < y.fim ? -1 : 1; }).slice(-24);
     crRuins = inconsistentes(f.mid, a, b);
+    if (f.prox) definirProx(f.mid, f.prox); else if (proxLeitura(f.mid) && proxLeitura(f.mid) <= somaDias(f.fimK, 10)) definirProx(f.mid, '');   // essa data era desta conta
+    pModo = null; $('cr-prox').value = '';
     salvar(); render();
     var appR = calcularCusto(f.kwh, null, bandeiraPeriodo(f.tsIni, f.tsFim));
     $('cr-res').innerHTML = '<div class="cr-ok">✓ <b>Conta aplicada.</b> Novo ciclo desde ' + dataBr(f.fimK) + '.<ul>' +
@@ -632,10 +641,14 @@
     var c = D.tarifaCfg, bm = c.bandeiraMes && c.bandeiraMes[mesAtual()];
     if (bm && c.bandeiras[bm] && c.bandeira !== bm) c.bandeira = bm;   // virou o mês e a bandeira dele já estava informada
     TAR.band = null; TAR.band = bandeiraCicloAtual();
-    var R = temCiclo() ? calcular({ ciclo: true }) : null;
+    var R = temCiclo() ? calcular({ ciclo: true }) : null, pd = R ? R.porDia : null;
     TAR.base = 'ciclo';
-    if (!R || R.porDia === null) { R = calcular(); TAR.base = 'tudo'; }   // ciclo recém-aberto: ainda sem meio dia de dados
-    var ref = R.porDia !== null && R.porDia > 0 ? R.porDia * 30 : null;
+    if (pd === null && temCiclo()) {   // ciclo recém-aberto (menos de meio dia): ritmo dos últimos 30 dias, NÃO o histórico inteiro
+      var c30 = consumoPeriodo(diaMenos(29), diaKey(new Date()), '');
+      if (c30.valido) { pd = c30.media; TAR.base = '30d'; }
+    }
+    if (pd === null) { R = calcular(); pd = R.porDia; TAR.base = 'tudo'; }
+    var ref = pd !== null && pd > 0 ? pd * 30 : null;
     TAR.ref = ref;
     var acr = TAR.band.acrescimo;
     if (c.calculo === 'tributos') {
@@ -647,6 +660,7 @@
     renderBadge(); renderLembreteBandeira();
   }
   var custo = function (k) { return k * TAR.efetiva; };
+  function ritmoTxt() { return TAR.base === 'ciclo' ? 'do ciclo atual' : TAR.base === '30d' ? 'dos últimos 30 dias (o ciclo acabou de começar)' : 'de todo o histórico'; }
   function rs5(v) { return 'R$ ' + nf(v, 5); }
   /* Lembrete no Início: o mês atual ainda não tem bandeira informada. "Depois" esconde até fechar o app. */
   function renderLembreteBandeira() {
@@ -686,13 +700,16 @@
   /* ───────── ciclo atual ─────────
    * Ciclo = da ÚLTIMA leitura marcada "início de ciclo" de cada medidor até agora.
    * Medidor sem marca: vale o histórico inteiro dele. */
+  /* Compara pelo INSTANTE (getTime), não pelo texto: leituras antigas/importadas podem ter outro formato de data
+   * (sem milissegundos, com fuso -03:00), e a comparação de texto errava a ordem dentro do mesmo dia. */
+  function tms(ts) { var t = new Date(ts).getTime(); return isNaN(t) ? 0 : t; }
   function inicioCiclo(medId) {
-    var ts = null;
-    D.leituras.forEach(function (l) { if (l.inicioCiclo && l.medidorId === medId && (!ts || l.ts > ts)) ts = l.ts; });
+    var ts = null, tt = -Infinity;
+    D.leituras.forEach(function (l) { if (l.inicioCiclo && l.medidorId === medId && tms(l.ts) > tt) { ts = l.ts; tt = tms(l.ts); } });
     return ts;
   }
   function temCiclo() { return D.leituras.some(function (l) { return l.inicioCiclo; }); }
-  function noCiclo(medId, ts) { var c = inicioCiclo(medId); return !c || ts >= c; }
+  function noCiclo(medId, ts) { var c = inicioCiclo(medId); return !c || tms(ts) >= tms(c); }
   /* Leitura impossível: média acima de 20 kW entre duas leituras (com pelo menos 5 kWh,
    * para não pegar arredondamento em intervalos curtos). Uma casa não sustenta isso:
    * quase sempre é dígito a mais ou trocado. */
@@ -777,7 +794,7 @@
     fecharOnboarding();
     atualizaTarifa();
     renderMedidores(); renderInicio(); renderResumoPeriodo(); renderHistLeituras(); renderCiclos(); renderAparelhos(); renderRepetir();
-    renderCalendario(); renderFiltros(); renderContaForm();
+    renderCalendario(); renderFiltros(); renderContaForm(); renderProxLeitura(); renderProxInicio();
     if (abaAtual === 'pesquisa') pesquisar();
     renderCfgTarifa();
     $('c-conta').textContent = 'Conta: ' + sessao.email;
@@ -992,15 +1009,20 @@
       }).reverse();
       if (multi) html += '<h3>📟 ' + esc(m.nome) + '</h3>';
       html += ciclos.map(function (c) {
-        var aberto = !c.fechado, neg = c.kwh < 0, proj = aberto && !neg && c.dias >= 3 ? c.kwh / c.dias * 30 : null;
+        var aberto = !c.fechado, neg = c.kwh < 0, px = aberto && !proxFechada(m.id) ? proxLeitura(m.id) : '';
+        var diasTot = px ? difDias(diaKey(c.a.ts), px) : 30, falta = px ? difDias(diaKey(new Date()), px) : null;
+        if (diasTot < 1) diasTot = 30;
+        var proj = aberto && !neg && c.dias >= 3 && !(px && falta <= 0) ? c.kwh / c.dias * diasTot : null;   // no dia (ou depois) não há o que projetar
         var bc = aberto ? bandeiraPeriodo(c.a.ts, new Date(new Date(c.a.ts).getTime() + 30 * 864e5)) : bandeiraPeriodo(c.a.ts, c.fim.ts);
         return '<div class="ciclo-box' + (aberto ? ' aberto' : '') + '"><div class="per">' + dt(c.a.ts).slice(0, 8) + ' → ' + (aberto ? 'hoje' : dt(c.fim.ts).slice(0, 8)) +
-          ' <span class="dim">(' + nf(c.dias, 0) + ' dias' + (aberto ? ', em andamento' : '') + ')</span></div><table class="tab">' +
+          ' <span class="dim">(' + nf(c.dias, 0) + ' dias' + (aberto ? ', em andamento' : '') + ')</span>' +
+          (px ? '<br><span style="color:var(--amarelo)">📅 fecha em ' + dataBr(px) + ' (leitura d' + aDist(m.id) + (falta > 0 ? ', faltam ' + falta + ' dia' + (falta === 1 ? '' : 's') : falta === 0 ? ', hoje' : ', data já passou') + ')</span>' : '') +
+          '</div><table class="tab">' +
           '<tr><td>Leitura inicial</td><td class="n">' + nf(c.a.kwh, 1) + ' kWh</td></tr>' +
           '<tr><td>' + (aberto ? 'Última leitura' : 'Leitura final') + '</td><td class="n">' + nf(c.fim.kwh, 1) + ' kWh</td></tr>' +
           '<tr><td>Consumo' + (m.mult && m.mult !== 1 ? ' (×' + nf(m.mult, 2) + ')' : '') + '</td><td class="n">' + kwh(c.kwh) + '</td></tr>' +
           (neg ? '' : '<tr><td style="color:var(--amarelo)">Custo estimado</td><td class="n" style="color:var(--amarelo)">' + brl(calcularCusto(c.kwh, null, bc)) + '</td></tr>') +
-          (proj !== null ? '<tr><td class="dim">Projeção do ciclo (30 dias)</td><td class="n dim">' + kwh(proj) + ' · ' + brl(calcularCusto(proj, null, bc)) + '</td></tr>' : '') +
+          (proj !== null ? '<tr><td class="dim">Projeção do ciclo (' + (px ? 'até ' + dataBr(px).slice(0, 5) + ', ' + diasTot + ' dias' : '30 dias') + ')</td><td class="n dim">' + kwh(proj) + ' · ' + brl(calcularCusto(proj, null, bc)) + '</td></tr>' : '') +
           '</table>' + (!neg && D.tarifaCfg.calculo === 'tributos' && c.kwh > 0 ? '<details class="det-imp"><summary>▶ Ver com impostos</summary>' + htmlContaTributos(detalharCusto(c.kwh, null, bc)) + '</details>' : '') +
           '<p class="rp-nota" style="margin-top:4px">' + (BAND_UI[bc.chave] || {}).emoji + ' Bandeira: ' + esc(bc.label) + '</p>' +
           htmlContaDoCiclo(m.id, c, bc) +
@@ -1136,7 +1158,7 @@
   // data/hora do formulário acompanha o relógio até a pessoa mexer nela
   var lTsTocado = false;
   function atualizaTsLeitura() { if (!lTsTocado) $('l-ts').value = agoraLocal(); $('l-retro').hidden = !(Date.now() - new Date($('l-ts').value) > RETRO_MS); }
-  $('l-ts').addEventListener('input', function () { lTsTocado = true; atualizaTsLeitura(); mostrarErroLeitura('l', null); });
+  ['input', 'change'].forEach(function (ev) { $('l-ts').addEventListener(ev, function () { lTsTocado = true; atualizaTsLeitura(); mostrarErroLeitura('l', null); }); });
   setInterval(atualizaTsLeitura, 20000);
 
   function atualizaPrevLeitura() {
@@ -1267,7 +1289,7 @@
     var c = D.tarifaCfg, ref = mes !== null && mes > 0 ? mes : null;
     if (!ref) return '<p class="vazio">Registre leituras cobrindo pelo menos meio dia para simular a conta do mês.</p>';
     var det = detalharCusto(ref);
-    var baseTxt = ' · no ritmo ' + (TAR.base === 'ciclo' ? 'do ciclo atual' : 'de todo o histórico');
+    var baseTxt = ' · no ritmo ' + ritmoTxt();
     if (det.calculo === 'tributos') return htmlContaTributos(det, '<p class="dim" style="font-size:12px">Projeção de <span class="num">' + kwh(ref) + '</span> em 30 dias' + baseTxt + ' · ' + esc(c.distribuidora) + '</p>' + avisoAbsurdo());
     return avisoAbsurdo() + '<p class="dim" style="font-size:12px">Projeção de <span class="num">' + kwh(ref) + '</span> em 30 dias' + baseTxt + ' · ' + esc(c.distribuidora) +
         ' · cálculo ' + (c.modo === 'faixa_unica' ? 'por faixa única' : 'progressivo') + '</p>' +
@@ -1307,7 +1329,7 @@
   function fmtHoras(h) { return h >= 48 ? nf(h / 24, 1) + ' dias' : nf(h, 1) + ' h'; }
   function avisoAbsurdo() {
     var n = 0;
-    calcular(TAR.base === 'ciclo' ? { ciclo: true } : null).grupos.forEach(function (g) { g.intervalos.forEach(function (x) { if (x.absurdo) n++; }); });
+    calcular(TAR.base !== 'tudo' ? { ciclo: true } : null).grupos.forEach(function (g) { g.intervalos.forEach(function (x) { if (x.absurdo) n++; }); });
     return n ? '<div class="alerta">⚠ Há ' + (n === 1 ? 'uma leitura' : n + ' leituras') + ' com consumo impossível (veja "Entre uma leitura e outra"). Enquanto não for corrigida, esta projeção fica inflada.</div>' : '';
   }
 
@@ -1378,7 +1400,7 @@
     }
     $('pesquisa-resumo-periodo').hidden = !(filtro && filtro.ini && filtro.fim);
     if (filtro && filtro.ini && filtro.fim) $('pesquisa-resumo-periodo').innerHTML = '<h2>⚡ CONSUMO DO PERÍODO</h2>' + htmlResumoPeriodo(consumoPeriodo(filtro.ini, filtro.fim, filtro.md), false);
-    k += kpi('PROJEÇÃO 30 DIAS', contaMes !== null ? brl(contaMes) : '—', mes ? kwh(mes) + ' · ritmo ' + (TAR.base === 'ciclo' ? 'do ciclo atual' : 'de todo o histórico') : '');
+    k += kpi('PROJEÇÃO 30 DIAS', contaMes !== null ? brl(contaMes) : '—', mes ? kwh(mes) + ' · ritmo ' + ritmoTxt() : '');
     $('r-kpis').innerHTML = k + (R.porDia !== null && R.diasMin < 3 ? '<p class="dim" style="grid-column:1/-1;font-size:12px">Médias com menos de 3 dias de dados são pouco confiáveis.</p>' : '');
 
     $('r-sim').innerHTML = simulacaoHtml(mes || null);
@@ -1690,7 +1712,7 @@
   $('c-sair').onclick = sair;
 
   // ───────── formulários ─────────
-  $('l-med').onchange = atualizaPrevLeitura;
+  $('l-med').onchange = function () { atualizaPrevLeitura(); renderProxInicio(); };
   $('f-leitura').onsubmit = function (e) {
     e.preventDefault();
     var mid = medLeituraAtual();
@@ -1707,12 +1729,159 @@
     var l = { id: novoId(), ts: ts, kwh: v, medidorId: mid, criadoEm: new Date().toISOString() };
     if (obs) l.obs = obs;
     if ($('l-ciclo').checked) l.inicioCiclo = true;
-    D.leituras.push(l); salvar();
-    $('l-kwh').value = ''; $('l-obs').value = ''; $('l-ciclo').checked = false; lTsTocado = false; atualizaTsLeitura();
-    var dl = deltaLeitura(l);
-    render(); toast(r.aviso ? r.aviso.toUpperCase() : (ehRetro(l) ? 'LEITURA RETROATIVA REGISTRADA ✓' : 'LEITURA REGISTRADA ✓') +
-      (dl && dl.kwh >= 0 ? ' · +' + kwh(dl.kwh).toUpperCase() + ' EM ' + fmtHM(dl.horas).toUpperCase() : ''));
+    if (precisaFimCiclo(mid, ts)) { abrirFimCiclo(l, r); return; }   // chegou o dia da leitura da distribuidora
+    gravarLeituraNova(l, r);
   }
+  function limparFormLeitura() { $('l-kwh').value = ''; $('l-obs').value = ''; $('l-ciclo').checked = false; lTsTocado = false; atualizaTsLeitura(); }
+  /* depois(): ajustes finais antes de salvar (ex.: a data da próxima leitura informada no fim do ciclo) */
+  function gravarLeituraNova(l, r, msg, depois) {
+    if (!D.leituras.some(function (x) { return x.id === l.id; })) D.leituras.push(l);
+    if (l.inicioCiclo) aoMarcarCiclo(l);
+    if (depois) depois();
+    salvar(); limparFormLeitura();
+    var dl = deltaLeitura(l);
+    render(); toast(msg || (r && r.aviso ? r.aviso.toUpperCase() : (ehRetro(l) ? 'LEITURA RETROATIVA REGISTRADA ✓' : 'LEITURA REGISTRADA ✓') +
+      (dl && dl.kwh >= 0 ? ' · +' + kwh(dl.kwh).toUpperCase() + ' EM ' + fmtHM(dl.horas).toUpperCase() : '') +
+      (l.inicioCiclo && inicioCiclo(l.medidorId) === l.ts ? ' · NOVO CICLO DESDE ' + dt(l.ts).slice(0, 8) : '')));
+  }
+
+  /* ───────── próxima leitura da distribuidora (fim do ciclo atual) ─────────
+   * D.tarifaCfg.proxLeitura = { medidorId: 'AAAA-MM-DD' } (viaja com a tarifa para a nuvem).
+   * Leitura lançada NESSE dia ou depois pertence ao novo ciclo: o app pergunta se a distribuidora já leu e qual
+   * foi a leitura dela (a que vem na conta), cria essa leitura como início do novo ciclo e pede a data seguinte. */
+  function somaDias(k, n) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n, 12); return diaKey(d); }
+  function difDias(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }
+  function proxLeitura(mid) { var p = D.tarifaCfg.proxLeitura; return (p && mid && p[mid]) || ''; }
+  function definirProx(mid, k) {
+    if (!D.tarifaCfg.proxLeitura || typeof D.tarifaCfg.proxLeitura !== 'object') D.tarifaCfg.proxLeitura = {};
+    if (k) D.tarifaCfg.proxLeitura[mid] = k; else delete D.tarifaCfg.proxLeitura[mid];
+  }
+  /* A data já foi "usada": existe marca de ciclo a partir de 10 dias antes dela (a distribuidora pode ler antes). */
+  function proxFechada(mid) { var p = proxLeitura(mid), ic = inicioCiclo(mid); return !!(p && ic && diaKey(ic) >= somaDias(p, -10)); }
+  function precisaFimCiclo(mid, ts) { var p = proxLeitura(mid); return !!p && diaKey(ts) >= p && !proxFechada(mid); }
+  /* Marca nova de ciclo perto da data prevista = esse ciclo fechou: a data deixa de valer (o app pede a próxima). */
+  function aoMarcarCiclo(l) {
+    pModo = null;   // a Pesquisa volta a abrir no ciclo atual
+    var p = proxLeitura(l.medidorId);
+    if (p && inicioCiclo(l.medidorId) === l.ts && diaKey(l.ts) >= somaDias(p, -10)) definirProx(l.medidorId, '');
+  }
+  function nomeDist(mid) { var m = medidor(mid), d = m && m.distribuidora; return d && d !== 'Outra' ? d : 'distribuidora'; }
+  function aDist(mid) { return 'a ' + nomeDist(mid); }
+
+  var FIM = null;   // { l: leitura sua ainda não gravada, r: validação }
+  function mfPasso(n) { ['mf-p1', 'mf-p2', 'mf-p3'].forEach(function (id, i) { $(id).hidden = i + 1 !== n; }); $('mf-erro').hidden = $('mf-erro3').hidden = true; }
+  function abrirFimCiclo(l, r) {
+    FIM = { l: l, r: r };
+    var mid = l.medidorId, p = proxLeitura(mid), dia = diaKey(l.ts), D1 = aDist(mid);
+    $('mf-tit').textContent = '🔄 FIM DO CICLO' + (D.medidores.length > 1 ? ' · ' + nomeMed(mid) : '');
+    $('mf-txt').innerHTML = dia === p
+      ? 'Hoje (' + dataBr(p) + ') é o dia previsto da leitura d' + D1 + ': é o <b>fim do ciclo atual</b>.'
+      : 'A leitura d' + D1 + ' estava prevista para <b>' + dataBr(p) + '</b> (fim do ciclo atual). Esta sua leitura é de ' + dataBr(dia) + ', depois dessa data.';
+    $('mf-perg').textContent = D1.charAt(0).toUpperCase() + D1.slice(1) + ' já leu o medidor?';
+    $('mf-sim').textContent = '✓ SIM, ' + aDist(mid).toUpperCase() + ' JÁ LEU';
+    $('mf-kwh-rot').textContent = 'Leitura final que consta na conta d' + D1 + ' (kWh)';
+    $('mf-kwh').value = ''; $('mf-data').value = p <= dia ? p : dia; $('mf-data').max = dia;
+    $('mf-prox').value = ''; $('mf-prox').min = somaDias(dia, 1);
+    $('mf-adiar').value = somaDias(dia, 1); $('mf-adiar').min = somaDias(dia, 1);
+    $('mf-prev').textContent = '';
+    mfPasso(1); $('modal-fim').hidden = false;
+  }
+  function fecharFimCiclo() { FIM = null; $('modal-fim').hidden = true; }
+  function mfErro(id, t) { $(id).textContent = '⚠ ' + t; $(id).hidden = false; }
+  $('mf-sim').onclick = function () { mfPasso(2); setTimeout(function () { $('mf-kwh').focus(); }, 50); };
+  $('mf-nao').onclick = function () { mfPasso(3); };
+  $('mf-cancelar').onclick = fecharFimCiclo;
+  function mfPrevia() {
+    if (!FIM) return;
+    var k = numero($('mf-kwh').value), ic = inicioCiclo(FIM.l.medidorId), a = ic && D.leituras.find(function (x) { return x.medidorId === FIM.l.medidorId && x.ts === ic; });
+    var m = medidor(FIM.l.medidorId), mult = m ? m.mult || 1 : 1;
+    $('mf-prev').textContent = !(k >= 0) ? '' : (a && k >= a.kwh ? 'Ciclo que fecha: ' + dataBr(diaKey(a.ts)) + ' → ' + dataBr($('mf-data').value || diaKey(FIM.l.ts)) + ' · ' + kwh((k - a.kwh) * mult) + '. ' : '') +
+      (k <= FIM.l.kwh ? 'Sua leitura (' + nf(FIM.l.kwh, 1) + ') já fica no novo ciclo: +' + kwh((FIM.l.kwh - k) * mult) + ' desde a leitura d' + aDist(FIM.l.medidorId) + '.' : '');
+  }
+  ['mf-kwh', 'mf-data'].forEach(function (id) { $(id).addEventListener('input', mfPrevia); $(id).addEventListener('change', mfPrevia); });
+  $('mf-ok').onclick = function () {
+    if (!FIM) return;
+    var l = FIM.l, mid = l.medidorId, k = numero($('mf-kwh').value), dia = $('mf-data').value, diaL = diaKey(l.ts);
+    if (!(k >= 0)) return mfErro('mf-erro', 'Informe a leitura que consta na conta (kWh).');
+    if (!dia || dia > diaL) return mfErro('mf-erro', 'A data da leitura d' + aDist(mid) + ' deve ser até ' + dataBr(diaL) + ' (o dia da sua leitura).');
+    var ic0 = inicioCiclo(mid), a = ic0 && D.leituras.find(function (x) { return x.medidorId === mid && x.ts === ic0; });
+    if (a && dia <= diaKey(a.ts)) return mfErro('mf-erro', 'A data deve ser depois do início do ciclo atual (' + dt(a.ts).slice(0, 8) + ').');
+    if (k > l.kwh && dia < diaL) return mfErro('mf-erro', 'A leitura d' + aDist(mid) + ' (' + nf(k, 1) + ') é maior que a sua de ' + dataBr(diaL) + ' (' + nf(l.kwh, 1) + '), que é depois. Confira o número.');
+    var prox = $('mf-prox').value;
+    if (prox && prox <= diaL) return mfErro('mf-erro', 'A próxima leitura deve ser depois de ' + dataBr(diaL) + '.');
+    // grava a sua leitura e encaixa a da distribuidora entre as suas, no dia informado
+    delete l.inicioCiclo;   // quem abre o novo ciclo é a leitura da distribuidora
+    D.leituras.push(l);
+    var padrao = new Date(dia + 'T12:00:00').toISOString();
+    var ts = encaixar(mid, dia, k, padrao), v = validarLeitura(k, ts, mid);
+    if (!v.ok) { D.leituras.pop(); return mfErro('mf-erro', v.erro); }
+    var b = leituraDaConta(mid, ts, k);
+    if (a && a.conta) {   // ciclo fechado entre duas leituras da distribuidora: guarda como conta (sem o total, que ainda não chegou)
+      var m = medidor(mid), lista = contas().filter(function (x) { return !(x.medidorId === mid && x.fim === dia); });
+      lista.push({ id: novoId(), medidorId: mid, ini: diaKey(a.ts), fim: dia, kwhIni: a.kwh, kwhFim: k, kwh: (k - a.kwh) * (m ? m.mult || 1 : 1),
+        dias: difDias(diaKey(a.ts), dia), total: null, criadaEm: new Date().toISOString(), origem: 'fim-ciclo' });
+      D.tarifaCfg.contas = lista.sort(function (x, y) { return x.fim < y.fim ? -1 : 1; }).slice(-24);
+    }
+    pModo = null; fecharFimCiclo();
+    gravarLeituraNova(l, null, 'CICLO FECHADO ✓ · NOVO CICLO DESDE ' + dataBr(dia) + (prox ? ' · PRÓXIMA LEITURA ' + dataBr(prox) : ''),
+      function () { definirProx(mid, prox); });
+  };
+  $('mf-sem-num').onclick = function () {
+    if (!FIM) return;
+    var l = FIM.l, prox = $('mf-prox').value;
+    if (prox && prox <= diaKey(l.ts)) return mfErro('mf-erro', 'A próxima leitura deve ser depois de ' + dataBr(diaKey(l.ts)) + '.');
+    l.inicioCiclo = true; fecharFimCiclo();
+    gravarLeituraNova(l, null, 'NOVO CICLO DESDE ' + dt(l.ts).slice(0, 8) + ' (SUA LEITURA) ✓', function () { definirProx(l.medidorId, prox); });
+  };
+  $('mf-ok3').onclick = function () {
+    if (!FIM) return;
+    var l = FIM.l, r = FIM.r, nd = $('mf-adiar').value, diaL = diaKey(l.ts);
+    if (!nd || nd <= diaL) return mfErro('mf-erro3', 'A nova data precisa ser depois de ' + dataBr(diaL) + ' (o dia desta leitura).');
+    fecharFimCiclo();
+    gravarLeituraNova(l, r, 'LEITURA REGISTRADA NO CICLO ATUAL ✓ · LEITURA D' + aDist(l.medidorId).toUpperCase() + ' AGORA EM ' + dataBr(nd), function () { definirProx(l.medidorId, nd); });
+  };
+  $('modal-fim').addEventListener('click', function (e) { if (e.target.id === 'modal-fim') fecharFimCiclo(); });
+
+  /* Início: lembrete da próxima leitura, logo abaixo da marca de ciclo */
+  function renderProxInicio() {
+    var mid = medLeituraAtual(), el = $('l-prox');
+    if (!mid || !D.leituras.some(function (x) { return x.medidorId === mid; })) { el.hidden = true; return; }
+    var p = proxFechada(mid) ? '' : proxLeitura(mid), hojeK = diaKey(new Date()), d1 = aDist(mid);
+    el.hidden = false; el.classList.toggle('atencao', !!p && p <= hojeK);
+    if (!p) { el.innerHTML = '📅 Quando é a próxima leitura d' + d1 + '? <button type="button" class="link" id="l-prox-def">Informar a data (vem na conta) →</button>'; return; }
+    var f = difDias(hojeK, p);
+    el.innerHTML = f > 0 ? '📅 Próxima leitura d' + d1 + ': <b class="num">' + dataBr(p) + '</b> (falta' + (f === 1 ? '' : 'm') + ' ' + f + ' dia' + (f === 1 ? '' : 's') + ') — fim do ciclo atual. <button type="button" class="link" id="l-prox-def">alterar</button>'
+      : f === 0 ? '📅 Hoje é o dia da leitura d' + d1 + '. Ao registrar, o app pergunta se ' + d1 + ' já leu e qual foi a leitura dela.'
+      : '⚠ A leitura d' + d1 + ' estava prevista para ' + dataBr(p) + '. Registre uma leitura para fechar o ciclo. <button type="button" class="link" id="l-prox-def">alterar a data</button>';
+  }
+  document.body.addEventListener('click', function (e) {
+    if (!e.target.closest('#l-prox-def')) return;
+    irPara('medidor');
+    setTimeout(function () { var i = document.querySelector('#prox-leit input[data-prox-med="' + medLeituraAtual() + '"]') || document.querySelector('#prox-leit input'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 60);
+  });
+  /* Medidor → Ciclos: a data da próxima leitura de cada medidor */
+  function renderProxLeitura() {
+    var box = $('prox-leit'); if (box.contains(document.activeElement)) return;
+    var multi = D.medidores.length > 1;
+    box.innerHTML = D.medidores.map(function (m) {
+      var p = proxFechada(m.id) ? '' : proxLeitura(m.id);
+      return '<div class="prox-box"><label for="pl-' + m.id + '">📅 Próxima leitura d' + aDist(m.id) + ' (fim do ciclo atual)' + (multi ? ' · ' + esc(m.nome) : '') + '</label>' +
+        '<div class="linha"><input type="date" id="pl-' + m.id + '" data-prox-med="' + m.id + '" value="' + p + '">' +
+        '<button type="button" class="btn mini amarelo" data-prox-limpar="' + m.id + '" style="flex:0 0 auto"' + (p ? '' : ' hidden') + '>LIMPAR</button></div>' +
+        '<p class="dim" style="font-size:12px;margin-top:6px">Está na conta ("Próxima leitura"). Leitura registrada nesse dia ou depois é do novo ciclo: o app pergunta se ' + aDist(m.id) + ' já leu e qual foi a leitura da conta.</p></div>';
+    }).join('');
+  }
+  $('prox-leit').addEventListener('change', function (e) {
+    var mid = e.target.dataset.proxMed; if (!mid) return;
+    var v = e.target.value, ic = inicioCiclo(mid);
+    if (v && ic && v <= diaKey(ic)) { toast('A DATA DEVE SER DEPOIS DO INÍCIO DO CICLO ATUAL (' + dt(ic).slice(0, 8) + ')'); e.target.value = proxLeitura(mid); return; }
+    definirProx(mid, v); salvar(); e.target.blur(); render();
+    toast(v ? 'PRÓXIMA LEITURA: ' + dataBr(v) + ' ✓' : 'DATA APAGADA');
+  });
+  $('prox-leit').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-prox-limpar]'); if (!b) return;
+    definirProx(b.dataset.proxLimpar, ''); salvar(); render(); toast('DATA APAGADA');
+  });
   $('l-forcar').onclick = function () { var mid = medLeituraAtual(); if (mid) lancarLeitura(mid, true); };
   $('l-kwh').addEventListener('input', function () { mostrarErroLeitura('l', null); });
 
@@ -1743,9 +1912,13 @@
     if (!l.criadoEm) l.criadoEm = l.ts; // leitura antiga: a referência do "retroativa" é a data original
     l.kwh = v; l.ts = ts;
     if (obs) l.obs = obs; else delete l.obs;
+    var cicloMudou = $('ml-ciclo').checked !== !!l.inicioCiclo || (l.inicioCiclo && ts !== l.ts);
     if ($('ml-ciclo').checked) l.inicioCiclo = true; else delete l.inicioCiclo;
     l.editada = true; l.editadaEm = new Date().toISOString();
-    salvar(); fecharEdicao(); render(); toast(r.aviso ? r.aviso.toUpperCase() : 'LEITURA EDITADA ✓');
+    if (cicloMudou) { pModo = null; if (l.inicioCiclo) aoMarcarCiclo(l); }
+    var ic = inicioCiclo(l.medidorId);
+    salvar(); fecharEdicao(); render();
+    toast(r.aviso ? r.aviso.toUpperCase() : 'LEITURA EDITADA ✓' + (cicloMudou ? (ic ? ' · CICLO ATUAL DESDE ' + dt(ic).slice(0, 8) : ' · SEM MARCA DE CICLO') : ''));
   }
   $('f-edit-leitura').onsubmit = function (e) { e.preventDefault(); salvarEdicao(false); };
   $('ml-forcar').onclick = function () { salvarEdicao(true); };
@@ -2058,7 +2231,10 @@
   };
   $('t-restaurar').onclick = function () {
     if (!confirm('Restaurar tarifa base, tributos do Rio, COSIP e acréscimos para a referência Light (nov/2026)? A bandeira atual é mantida.')) return;
-    var p = tarifaPadrao(); p.bandeira = D.tarifaCfg.bandeira; D.tarifaCfg = p; salvarTarifa('VALORES LIGHT RESTAURADOS ✓');
+    var p = tarifaPadrao(), old = D.tarifaCfg; p.bandeira = old.bandeira;
+    // dados seus que moram junto da tarifa: não são "valores da Light" e não podem sumir
+    ['contas', 'proxLeitura', 'bandeiraMes'].forEach(function (k) { if (old[k]) p[k] = old[k]; });
+    D.tarifaCfg = p; salvarTarifa('VALORES LIGHT RESTAURADOS ✓');
   };
   // badge da bandeira: mini-seletor no próprio topo (mudar a bandeira recalcula todas as telas via render())
   function abrirPopupBandeira() {

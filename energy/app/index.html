@@ -323,6 +323,12 @@
   tr.sep-ciclo td{border:0; border-top:2px dashed var(--amarelo); color:var(--amarelo); font-family:var(--pixel); font-size:7px; padding:6px 0 10px; text-align:center}
   .ciclo-box{border:2px solid var(--borda); background:var(--bg); padding:10px; margin-top:10px}
   .ciclo-box.aberto{border-color:var(--amarelo)}
+  .prox-leit{margin-top:8px; font-size:12px; color:var(--ciano)}
+  .prox-leit.atencao{color:var(--amarelo)}
+  .prox-leit .link{font-size:12px}
+  .prox-box{border:2px dashed var(--borda); padding:10px; margin-top:10px}
+  .prox-box label{margin-top:0}
+  .prox-box .linha{align-items:flex-end}
   .ciclo-box .per{font-family:var(--mono); font-size:12px; color:var(--ciano); margin-bottom:6px}
   .modal{position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; padding:16px}
   .modal[hidden]{display:none}
@@ -531,6 +537,7 @@
       <input id="l-obs" maxlength="120" placeholder="ex: leitura após viagem">
       <label class="toggle"><input type="checkbox" id="l-ciclo"> Marcar como início de ciclo de faturamento</label>
       <small class="dim" style="font-size:12px;display:block;margin-top:4px">Use na leitura do dia em que a distribuidora lê o seu medidor (começa um novo mês da conta).</small>
+      <p class="prox-leit" id="l-prox" hidden></p>
       <div class="prev" id="l-prev"></div>
       <div class="erro-leitura" id="l-erro" role="alert" hidden><span id="l-erro-txt"></span>
         <button type="button" class="btn mini perigo" id="l-forcar" hidden>FORÇAR MESMO ASSIM</button></div>
@@ -664,6 +671,8 @@
         <div><label for="cr-hora">Horário (só se souber)</label><input type="time" id="cr-hora"></div>
         <div><label for="cr-total">Total a pagar (R$)</label><input id="cr-total" class="num" inputmode="decimal" placeholder="opcional"></div>
       </div>
+      <label for="cr-prox">Próxima leitura prevista (vem na conta)</label>
+      <input type="date" id="cr-prox">
       <p class="dim" style="font-size:12px;margin-top:4px">A conta não traz o horário: sem ele, o app encaixa a leitura da conta entre as suas, no dia da conta.</p>
       <p class="num" id="cr-prev"></p>
       <details class="calibra"><summary>Valores da conta (opcional: atualizam a tarifa)</summary>
@@ -682,7 +691,8 @@
     </div>
     <div class="card">
       <h2>📆 CICLOS DE FATURAMENTO</h2>
-      <p class="dim" style="font-size:12px">Marque "início de ciclo" na leitura do dia em que a distribuidora lê o medidor. O custo usa a tarifa por faixas sobre o consumo de cada ciclo.</p>
+      <p class="dim" style="font-size:12px">Informe abaixo a data da próxima leitura da distribuidora (vem na conta): no dia, o app pergunta a leitura dela e fecha o ciclo sozinho. Ou marque "início de ciclo" na leitura do dia em que ela leu o medidor.</p>
+      <div id="prox-leit"></div>
       <div id="ciclos"></div>
     </div>
     <div class="card">
@@ -971,6 +981,37 @@
     </div>
     <p class="aviso-retro" style="text-align:center;margin-top:12px">⚠ A edição fica marcada no histórico</p>
   </form>
+</div>
+<div class="modal" id="modal-fim" hidden role="dialog" aria-modal="true" aria-labelledby="mf-tit">
+  <div class="modal-caixa">
+    <h2 id="mf-tit">🔄 FIM DO CICLO</h2>
+    <p id="mf-txt" style="font-size:14px"></p>
+    <div id="mf-p1">
+      <p style="font-size:14px;margin-top:10px"><b id="mf-perg"></b></p>
+      <button type="button" class="btn full" id="mf-sim">✓ SIM, JÁ LEU</button>
+      <button type="button" class="btn full amarelo" id="mf-nao">AINDA NÃO LEU</button>
+    </div>
+    <div id="mf-p2" hidden>
+      <label for="mf-kwh" id="mf-kwh-rot">Leitura final que consta na conta (kWh)</label>
+      <input id="mf-kwh" class="num" inputmode="decimal" placeholder="ex: 41020">
+      <label for="mf-data">Data dessa leitura</label>
+      <input type="date" id="mf-data">
+      <label for="mf-prox">Próxima leitura prevista (se já souber)</label>
+      <input type="date" id="mf-prox">
+      <p class="dim" id="mf-prev" style="font-size:12px;margin-top:6px"></p>
+      <div class="alerta" id="mf-erro" role="alert" hidden></div>
+      <button type="button" class="btn full" id="mf-ok">CONFIRMAR FIM DO CICLO</button>
+      <button type="button" class="link" id="mf-sem-num" style="display:block;margin:10px auto 0;font-size:13px">Não sei o número: começar o novo ciclo nesta minha leitura</button>
+    </div>
+    <div id="mf-p3" hidden>
+      <p style="font-size:13px;margin-top:8px">Sua leitura fica no ciclo atual. Quando a leitura deve acontecer agora?</p>
+      <label for="mf-adiar">Nova data prevista</label>
+      <input type="date" id="mf-adiar">
+      <div class="alerta" id="mf-erro3" role="alert" hidden></div>
+      <button type="button" class="btn full" id="mf-ok3">REGISTRAR NO CICLO ATUAL</button>
+    </div>
+    <button type="button" class="btn full amarelo" id="mf-cancelar" style="margin-top:10px">CANCELAR (NÃO REGISTRAR)</button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 

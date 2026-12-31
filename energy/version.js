@@ -1,8 +1,20 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.25.0';
+self.VE_VERSAO = '2.26.0';
 self.VE_NOVIDADES = [
+  { v: '2.26.0', itens: [
+    'Novo: data da próxima leitura da Light (fim do ciclo atual) — em Medidor → Ciclos, no "Chegou a conta de luz" ou pelo lembrete do Início ("faltam N dias")',
+    'Leitura registrada nesse dia ou depois é do novo ciclo: o app pergunta se a Light já leu e qual a leitura que consta na conta, fecha o ciclo atual com ela, começa o novo e pede a data seguinte',
+    'Se a Light ainda não leu, a sua leitura fica no ciclo atual e você informa a nova data prevista; sem o número da conta, dá para começar o novo ciclo na sua própria leitura',
+    'O ciclo em andamento mostra quando fecha e a projeção até a data da Light (não mais 30 dias fixos)',
+    'Correção: logo depois de marcar um início de ciclo, a projeção da conta usava o histórico inteiro; agora usa os últimos 30 dias até o novo ciclo ter dados',
+    'Correção: marcar ou desmarcar o início de ciclo (também editando uma leitura antiga) já leva a Pesquisa para o novo ciclo e o aviso diz desde quando ele conta',
+    'Correção: a sugestão de "leitura anterior" do "Chegou a conta de luz" acompanha a marca de ciclo nova (antes ficava presa na antiga)',
+    'Correção: o ciclo passa a comparar as leituras pelo horário de verdade, e não pelo texto da data (leituras antigas com outro formato podiam ficar no ciclo errado)',
+    'Correção: em alguns celulares, mudar a data/hora ao lançar uma leitura retroativa não pegava e a leitura entrava com o horário de agora',
+    'Correção: "Restaurar valores Light" não apaga mais as contas guardadas, as bandeiras de cada mês e a data da próxima leitura'
+  ] },
   { v: '2.25.0', itens: [
     'Novo: "Chegou a conta de luz" (aba Medidor) — copie as duas leituras e datas da conta; o app acerta as leituras e o ciclo pela conta, tira marcas de ciclo erradas do meio, atualiza a tarifa e começa o novo ciclo',
     'Depois de aplicar, o app compara: quanto suas anotações davam × o que a conta mediu, e o valor que o app calcula × o total da conta; leituras suas que não batem com a conta podem ser excluídas com um toque',
