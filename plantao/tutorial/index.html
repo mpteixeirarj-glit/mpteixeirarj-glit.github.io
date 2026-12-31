@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d14">
+  <title>Guia do Vigia Plantão</title>
+  <script>try{var vf=localStorage.getItem('vp_fonte');if(vf==='m'||vf==='g')document.documentElement.classList.add('fonte-'+vf)}catch(e){}</script>
+  <style>
+    @font-face { font-family: 'Vigia Pixel'; src: url('../../fonts/vigia-pixel.woff2') format('woff2'); font-display: swap; }
+    :root { --bg: #0b0d14; --card: #12151f; --borda: #1e2535; --ciano: #00e5ff; --amarelo: #ffd700; --vermelho: #ff4444; --verde: #39ff7a;
+      --laranja: #ff8a3d; --roxo: #b388ff; --txt: #e0e0e0; --dim: #8b93a1; --pixel: 'Vigia Pixel', monospace; color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+    body { background: var(--bg); color: var(--txt); font: 15px/1.55 Arial, Helvetica, sans-serif; overflow-x: hidden; }
+    html.fonte-m body { zoom: 1.15; } html.fonte-g body { zoom: 1.3; }
+    h1, h2, h3, .pixel { font-family: var(--pixel); font-weight: 400; letter-spacing: .5px; line-height: 1.6; }
+    a { color: var(--ciano); }
+    b { color: #fff; }
+    header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 2px solid var(--borda); display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+    header h1 { font-size: 12px; color: var(--ciano); flex: 1; }
+    header a { font-family: var(--pixel); font-size: 9px; text-decoration: none; border: 2px solid var(--borda); padding: 7px 9px; color: var(--txt); white-space: nowrap; }
+    header a.app { border-color: var(--roxo); color: var(--roxo); }
+    main { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .capa { border: 3px solid var(--roxo); background: var(--card); padding: 18px; box-shadow: 6px 6px 0 #05060a; margin-bottom: 18px; }
+    .capa h2 { font-size: 14px; color: var(--amarelo); margin-bottom: 10px; }
+    .capa .como { display: flex; gap: 14px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+    .demo-alvo { width: 64px; height: 34px; border: 3px solid var(--amarelo); animation: pisca .9s steps(2, jump-none) infinite; position: relative; flex: none; }
+    .sumario { columns: 2 220px; gap: 18px; margin: 12px 0 0; list-style: none; }
+    .sumario li { break-inside: avoid; margin-bottom: 6px; }
+    .sumario a { text-decoration: none; display: block; border-left: 3px solid var(--borda); padding: 3px 10px; }
+    .sumario a:hover, .sumario a:focus { border-left-color: var(--roxo); background: #171b28; }
+    section { margin: 30px 0; }
+    section > h2 { font-size: 13px; color: var(--ciano); border-bottom: 2px dashed var(--borda); padding-bottom: 8px; margin-bottom: 12px; }
+    section > h2 .n { color: var(--amarelo); }
+    section p, section li { max-width: 70ch; }
+    section > p { margin: 8px 0; }
+    h3 { font-size: 10px; color: var(--amarelo); margin: 18px 0 8px; }
+    .dica { border: 2px solid var(--borda); border-left: 4px solid var(--verde); background: #0f1a14; padding: 10px 12px; margin: 12px 0; }
+    .alerta { border: 2px solid var(--borda); border-left: 4px solid var(--laranja); background: #1d150d; padding: 10px 12px; margin: 12px 0; }
+    /* ── figura com marcações ── */
+    .tela { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px; align-items: start; margin: 16px 0 24px; }
+    @media (max-width: 700px) { .tela { grid-template-columns: 1fr; } .tela .print { max-width: 340px; margin: 0 auto; width: 100%; } }
+    .print { position: relative; border: 3px solid var(--borda); box-shadow: 6px 6px 0 #05060a; background: #000; line-height: 0; }
+    .print img { width: 100%; height: auto; display: block; }
+    .print .cap { position: absolute; left: 0; right: 0; bottom: 100%; line-height: 1.4; font-family: var(--pixel); font-size: 8px; color: var(--dim); padding-bottom: 4px; }
+    .mk { position: absolute; border: 2px solid rgba(179, 136, 255, .55); border-radius: 3px; pointer-events: auto; cursor: pointer; transition: border-color .2s; }
+    .mk .b { position: absolute; top: -11px; left: -11px; min-width: 22px; height: 22px; border-radius: 11px; background: var(--roxo); color: #0b0d14;
+      font: 700 12px/22px Arial, sans-serif; text-align: center; padding: 0 4px; box-shadow: 2px 2px 0 #05060a; }
+    .mk.on { border: 3px solid var(--amarelo); z-index: 2; animation: pisca .9s steps(2, jump-none) infinite; }
+    .mk.on .b { background: var(--amarelo); }
+    @keyframes pisca { 0% { border-color: var(--amarelo); box-shadow: 0 0 0 3px rgba(255, 215, 0, .25), 0 0 16px 2px var(--amarelo); }
+      100% { border-color: var(--roxo); box-shadow: 0 0 0 0 transparent, 0 0 4px 0 var(--roxo); } }
+    .seta { position: absolute; z-index: 3; width: 34px; height: 34px; pointer-events: none; color: var(--amarelo); font-size: 30px; line-height: 34px; text-align: center;
+      text-shadow: 3px 3px 0 #05060a; transition: left .35s ease, top .35s ease; }
+    .seta i { display: block; font-style: normal; }
+    .seta.baixo i { animation: pulaB .55s ease-in-out infinite alternate; } .seta.cima i { animation: pulaC .55s ease-in-out infinite alternate; }
+    .seta.dir i { animation: pulaD .55s ease-in-out infinite alternate; } .seta.esq i { animation: pulaE .55s ease-in-out infinite alternate; }
+    @keyframes pulaB { to { transform: translateY(7px); } } @keyframes pulaC { to { transform: translateY(-7px); } }
+    @keyframes pulaD { to { transform: translateX(7px); } } @keyframes pulaE { to { transform: translateX(-7px); } }
+    .leg { list-style: none; counter-reset: n; }
+    .leg li { counter-increment: n; position: relative; padding: 9px 10px 9px 42px; border: 2px solid transparent; margin-bottom: 4px; cursor: pointer; background: var(--card); }
+    .leg li::before { content: counter(n); position: absolute; left: 9px; top: 9px; width: 22px; height: 22px; border-radius: 11px; background: var(--roxo); color: #0b0d14; font: 700 12px/22px Arial, sans-serif; text-align: center; }
+    .leg li.on { border-color: var(--amarelo); background: #1b1a10; }
+    .leg li.on::before { background: var(--amarelo); }
+    .leg li:focus-visible { outline: 2px solid var(--ciano); }
+    .ctrl { display: flex; gap: 8px; margin-top: 8px; align-items: center; font-size: 12px; color: var(--dim); }
+    .ctrl button { font-family: var(--pixel); font-size: 9px; background: var(--card); color: var(--txt); border: 2px solid var(--borda); padding: 7px 10px; cursor: pointer; }
+    .ctrl button:hover { border-color: var(--roxo); }
+    /* tabelas */
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; background: var(--card); }
+    th, td { border: 2px solid var(--borda); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { font-family: var(--pixel); font-size: 9px; color: var(--amarelo); font-weight: 400; }
+    td.ic { font-size: 22px; text-align: center; width: 64px; white-space: nowrap; }
+    .i24 { display: inline-block; font: 700 11px/1 Arial, sans-serif; color: var(--roxo); border: 2px solid var(--roxo); padding: 3px 3px; vertical-align: middle; }
+    .nv { color: var(--vermelho); } .np { color: #fff; }
+    .q { display: inline-block; width: 22px; height: 22px; border: 2px solid var(--borda); vertical-align: middle; }
+    .q.esc { background: #14233a; border-color: #2f6fb0; } .q.entra { background: #2a1f0a; border-color: var(--laranja); }
+    .q.sai { border-style: dashed; background: repeating-linear-gradient(45deg, #1a1e2a 0 4px, transparent 4px 8px); } .q.conf { background: #2a0f12; border-color: var(--vermelho); } .q.hoje { border-color: var(--roxo); }
+    details { background: var(--card); border: 2px solid var(--borda); padding: 10px 12px; margin: 8px 0; }
+    details summary { cursor: pointer; font-weight: 700; list-style: none; }
+    details summary::before { content: '▸ '; color: var(--roxo); } details[open] summary::before { content: '▾ '; }
+    details p { margin-top: 8px; }
+    .topo-btn { position: fixed; right: 14px; bottom: 14px; z-index: 6; font-family: var(--pixel); font-size: 10px; background: var(--roxo); color: #0b0d14; border: 0; padding: 12px 14px; box-shadow: 3px 3px 0 #05060a; text-decoration: none; }
+    footer { text-align: center; color: var(--dim); font-size: 12px; padding: 30px 14px 70px; }
+    @media (prefers-reduced-motion: reduce) { .mk.on, .seta i, .demo-alvo { animation: none !important; } html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>📖 GUIA DO VIGIA PLANTÃO</h1>
+  <a class="app" href="../">‹ VOLTAR AO APP</a>
+</header>
+<main>
+  <div class="capa">
+    <h2>COMO USAR O VIGIA PLANTÃO, TELA POR TELA</h2>
+    <p>O Vigia Plantão mostra <b>onde você tem que estar hoje</b>, guarda seus plantões (homecare e CLT), a escala de cada emprego, as trocas com colegas e
+      <b>quanto e quando cada local vai te pagar</b>.</p>
+    <div class="como"><span class="demo-alvo" aria-hidden="true"></span>
+      <p style="flex:1;min-width:200px">Nas imagens, a <b>caixa amarela piscando</b> e a <b>seta</b> mostram cada função. Toque num número da lista para a seta ir até ela.
+        Os números vão passando sozinhos enquanto a imagem está na tela.</p></div>
+    <p class="dim" style="margin-top:10px;font-size:13px">As telas usam dados de exemplo (locais e nomes fictícios). Prefere ver no próprio app? Em <b>Mais → 🎓 Tutorial → Tour guiado</b>.</p>
+    <ul class="sumario">
+      <li><a href="#comeco">1. Primeiro acesso: cadastrar o local</a></li>
+      <li><a href="#topo">2. O topo do app</a></li>
+      <li><a href="#inicio">3. Início: onde ir, calendário e o mês</a></li>
+      <li><a href="#lancar">4. Lançar e editar um plantão</a></li>
+      <li><a href="#mais-btn">5. Botão + e plantão extra (CLT)</a></li>
+      <li><a href="#escala">6. Escala do mês (CLT)</a></li>
+      <li><a href="#trocas">7. Trocas de plantão e datas especiais</a></li>
+      <li><a href="#conflitos">8. Dois empregos e conflitos de horário</a></li>
+      <li><a href="#semana">9. Semana</a></li>
+      <li><a href="#resumo">10. Resumo</a></li>
+      <li><a href="#receber">11. Receber e a ligação com o Financeiro</a></li>
+      <li><a href="#menu">12. Mais: locais, letra, PDF, conta, backup</a></li>
+      <li><a href="#icones">13. Tabela de ícones e cores</a></li>
+      <li><a href="#duvidas">14. Dúvidas comuns</a></li>
+    </ul>
+  </div>
+
+  <section id="comeco">
+    <h2><span class="n">1.</span> PRIMEIRO ACESSO: CADASTRAR O LOCAL</h2>
+    <p>Na primeira vez, o app abre direto no cadastro do seu primeiro local de plantão (hospital, paciente de homecare, clínica…). Depois de salvar, aparece um
+      <b>tour rápido</b> na tela. Pode pular: ele fica guardado em <b>Mais → 🎓 Tutorial</b>.</p>
+    <div class="tela" data-img="cadastro-local">
+      <div class="print"><div class="cap">CADASTRO DO LOCAL · PARTE DE CIMA</div></div>
+      <div><ol class="leg">
+        <li data-m="nome"><b>Nome do local</b>: como você chama o lugar ("Hospital Central", "Paciente Sr. José").</li>
+        <li data-m="tipo"><b>Tipo, obrigatório</b>: <b>🏠 Homecare</b> (você recebe por plantão) ou <b>🏥 CLT</b> (salário fixo; só o plantão extra é pago à parte). Cada local tem o seu tipo, então você pode ter os dois.</li>
+        <li data-m="naipe"><b>Símbolo do local</b>: um naipe de baralho (♠ ♥ ♦ ♣ ♤ ♡ ♢ ♧) para reconhecer o local no calendário num piscar de olhos.</li>
+        <li data-m="valores"><b>Valor de cada turno</b> (só homecare): ☀️ dia, 🌙 noite, 24h e 💼 diarista. Deixe vazio o turno que você não faz nesse local. Valores brutos.</li>
+        <li data-m="horario"><b>Horário do turno</b> ("das … às …"): já vem preenchido (dia 07h–19h, noite 19h–07h, diarista 08h–17h). Mude se o seu local usa outro horário.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="cadastro-pagamento">
+      <div class="print"><div class="cap">CADASTRO DO LOCAL · PAGAMENTO</div></div>
+      <div><ol class="leg">
+        <li data-m="clinica"><b>Turnos de clínica</b> (abrir para ver): 🌅 abertura, 🌤️ intermediário e 🌇 fechamento, para clínicas que dividem o dia em três turnos.</li>
+        <li data-m="regra"><b>Quando paga</b>, você escolhe: no dia do plantão, alguns dias depois, toda semana num dia fixo, dia fixo do mês seguinte ou do mesmo mês, fechamento mensal (fecha num dia e paga em outro), ou o Nº dia útil do mês seguinte.</li>
+        <li data-m="forma"><b>Forma</b>: Pix, transferência, depósito, dinheiro, contracheque ou outro.</li>
+        <li data-m="previa"><b>Prévia</b>: o app mostra um exemplo de quando cairia o pagamento de um plantão feito hoje. Confira antes de salvar.</li>
+        <li data-m="salvar"><b>Salvar</b>: pronto! O calendário fica liberado.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="cadastro-clt">
+      <div class="print"><div class="cap">LOCAL CLT</div></div>
+      <div><ol class="leg">
+        <li data-m="tipo">Escolhendo <b>🏥 CLT</b>, somem os valores por turno: o salário é fixo.</li>
+        <li data-m="nota">O que muda no CLT é só o <b>plantão extra</b>. Você informa o valor de cada extra quando lança (pelo botão <b>+</b>).</li>
+        <li data-m="pag">O <b>pagamento</b> do CLT já vem como <b>5º dia útil do mês seguinte · contracheque</b>. Mude se o seu emprego paga diferente.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="topo">
+    <h2><span class="n">2.</span> O TOPO DO APP</h2>
+    <div class="tela" data-img="topo">
+      <div class="print"><div class="cap">TOPO</div></div>
+      <div><ol class="leg">
+        <li data-m="olho"><b>👁️ Olho do Vigia</b>: a marca da família Vigia (ele pisca).</li>
+        <li data-m="titulo"><b>VIGIA PLANTÃO</b>: o nome do app.</li>
+        <li data-m="versao"><b>Versão</b>: toque para ver o que mudou em cada versão.</li>
+        <li data-m="nuvem"><b>Nuvem</b>: <b>🔑 ENTRAR</b> quando você não está logado; ☁ verde quando está sincronizado. Toque para abrir a tela da conta.</li>
+        <li data-m="relogio"><b>Data e hora</b> de agora.</li>
+        <li data-m="hub"><b>HUB</b>: volta para a tela dos outros apps Vigia (Financeiro, Energy, Auto).</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="inicio">
+    <h2><span class="n">3.</span> INÍCIO: ONDE IR, CALENDÁRIO E O MÊS</h2>
+    <p>A aba <b>🏠 Início</b> foi feita para você abrir o app e já saber para onde ir. A ordem é sempre a mesma: <b>onde você está hoje → calendário → escala do mês → resumo do mês → plantões do mês</b>.</p>
+    <div class="tela" data-img="inicio">
+      <div class="print"><div class="cap">INÍCIO · PARTE DE CIMA</div></div>
+      <div><ol class="leg">
+        <li data-m="onde"><b>📍 Onde você tem que estar hoje</b>: local, turno e horário de hoje, com <b>AGORA</b> em verde se o plantão já começou. De folga, mostra o próximo plantão. <b>VER O DIA</b> abre os detalhes do dia.</li>
+        <li data-m="navmes"><b>‹ mês ›</b>: troca o mês do calendário (e de tudo o que vem abaixo).</li>
+        <li data-m="cal"><b>Calendário completo</b>: cada dia mostra o símbolo do local e o ícone do turno. Toque num dia para lançar ou ver o que tem nele.</li>
+        <li data-m="hoje"><b>Hoje</b>: borda roxa.</li>
+        <li data-m="esc"><b>Dia da sua escala CLT</b>: fundo azul.</li>
+        <li data-m="conf"><b>⚠ Conflito</b>: borda vermelha. Dois compromissos ao mesmo tempo, que você precisa resolver (trocar ou pagar um deles).</li>
+        <li data-m="troca"><b>Folga por troca</b>: listrado (um colega cobre você). Laranja = dia em que <b>você</b> cobre alguém.</li>
+        <li data-m="fab"><b>Botão +</b>: lança um plantão (ou abre o menu do CLT, veja a parte 5).</li>
+        <li data-m="nav"><b>Barra de baixo</b>: 🏠 Início · 🗓️ Semana · 📊 Resumo · 💰 Receber · ⋯ Mais.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="inicio-escala">
+      <div class="print"><div class="cap">INÍCIO · ESCALA E RESUMO</div></div>
+      <div><ol class="leg">
+        <li data-m="escala"><b>📋 Escala do mês</b>: aparece quando você tem local CLT ou trocas. Mostra a escala de cada emprego, o total de plantões da escala, as folgas por troca e quantos você cobre. Se faltar a escala do mês, o app pergunta aqui.</li>
+        <li data-m="emprego"><b>Escala de um emprego</b>: tipo (12x36, 24x48, 12x60, diarista), dias pares/ímpares e horário. Toque para mudar.</li>
+        <li data-m="trocasmes"><b>Trocas do mês</b>: com quem você trocou (⇄ simples, ⭐ data especial). Toque para editar.</li>
+        <li data-m="resumo"><b>📊 Resumo do mês</b>: plantões feitos, valor bruto, a receber, e o total <b>por local</b>.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="inicio-plantoes">
+      <div class="print"><div class="cap">INÍCIO · PLANTÕES DO MÊS</div></div>
+      <div><ol class="leg">
+        <li data-m="lista"><b>📋 Plantões do mês</b>: todos os plantões lançados no mês, com local, turno, quando paga e o valor. No fim da lista fica o botão <b>📄 PDF do mês</b>.</li>
+        <li data-m="item"><b>Um plantão</b>: toque para editar, marcar como cancelado ou excluir. "✓ recebido" aparece quando você já marcou o pagamento.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="lancar">
+    <h2><span class="n">4.</span> LANÇAR E EDITAR UM PLANTÃO</h2>
+    <p>Toque no dia do calendário. O app pergunta, nesta ordem: <b>qual turno?</b> → <b>onde?</b> → <b>confere os dados e salva</b>.</p>
+    <div class="tela" data-img="dia-turno">
+      <div class="print"><div class="cap">AO TOCAR NUM DIA</div></div>
+      <div><ol class="leg">
+        <li data-m="escaladia"><b>Sua escala neste dia</b>: o emprego CLT e o horário em que você está escalado.</li>
+        <li data-m="trocar"><b>⇄ Trocar</b>: registra uma troca desse plantão com um colega (veja a parte 7).</li>
+        <li data-m="conflito"><b>⚠ Conflito de horário</b>: o app avisa quando dois compromissos batem no mesmo horário e sugere trocar ou pagar um deles.</li>
+        <li data-m="ja"><b>Já lançados neste dia</b>: toque para editar.</li>
+        <li data-m="grandes"><b>Qual turno?</b> ☀️ Dia, 🌙 Noite ou 24h.</li>
+        <li data-m="mini">Outros turnos: 💼 Diarista, 🌅 Abertura, 🌤️ Intermediário, 🌇 Fechamento (com o horário padrão embaixo).</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="dia-onde">
+      <div class="print"><div class="cap">ONDE?</div></div>
+      <div><ol class="leg">
+        <li data-m="pergunta"><b>Onde?</b> Seus locais aparecem com o símbolo e o valor do turno escolhido.</li>
+        <li data-m="local">Toque no local. Se você só tem um local, o app pula esta pergunta.</li>
+        <li data-m="novo"><b>+ Novo local</b>: cadastra um local na hora, sem perder o plantão que você está lançando.</li>
+        <li data-m="voltar"><b>‹ Voltar</b>: volta para a escolha do turno.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="dia-dados">
+      <div class="print"><div class="cap">CONFERIR E SALVAR</div></div>
+      <div><ol class="leg">
+        <li data-m="turnos"><b>Turno</b>: ainda dá para trocar aqui.</li>
+        <li data-m="data"><b>Data (início)</b>: o plantão noturno conta no dia em que começa.</li>
+        <li data-m="valor"><b>Valor</b>: vem do cadastro do local. Pode mudar só para este plantão.</li>
+        <li data-m="horas"><b>Entra / Sai</b>: o horário deste plantão (vem do local).</li>
+        <li data-m="aviso"><b>Avisos</b>: ↪ <b>emendado</b> (você sai de um local e entra no outro na mesma hora) ou ⚠ <b>conflito</b> (horários que se sobrepõem).</li>
+        <li data-m="pag"><b>💰 Pagamento</b>: a data em que este plantão será pago, calculada pela regra do local.</li>
+        <li data-m="mudar"><b>Mudar pagamento</b>: só se este plantão for pago diferente (outra data ou forma).</li>
+        <li data-m="salvar"><b>Salvar</b>.</li>
+        <li data-m="outro"><b>Salvar e lançar outro</b>: salva e já abre um novo lançamento.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="editar">
+      <div class="print"><div class="cap">EDITAR UM PLANTÃO</div></div>
+      <div><ol class="leg">
+        <li data-m="salvar"><b>Salvar</b> as mudanças.</li>
+        <li data-m="cancelado"><b>Marcar cancelado</b>: o plantão fica na lista riscado e não conta nos valores.</li>
+        <li data-m="excluir"><b>Excluir</b>: apaga de vez (pede confirmação).</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="mais-btn">
+    <h2><span class="n">5.</span> BOTÃO + E PLANTÃO EXTRA (CLT)</h2>
+    <p>Só com homecare, o <b>+</b> já começa um plantão de hoje. Com algum emprego CLT, ele abre este menu:</p>
+    <div class="tela" data-img="menu-mais">
+      <div class="print"><div class="cap">MENU DO +</div></div>
+      <div><ol class="leg">
+        <li data-m="hc"><b>🏠 Plantão homecare</b>: com o valor que você cadastrou em cada local.</li>
+        <li data-m="clt"><b>💼 Plantão extra (CLT)</b>: o plantão a mais, pago à parte do salário. Você informa o valor.</li>
+        <li data-m="troca"><b>⇄ Troca de plantão</b>: com quem trocou, data especial, pagar ou receber.</li>
+        <li data-m="escala"><b>📋 Escala do mês (CLT)</b>: os dias e o horário de cada emprego.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="extra-clt">
+      <div class="print"><div class="cap">PLANTÃO EXTRA</div></div>
+      <div><ol class="leg">
+        <li data-m="nota">O extra CLT <b>sempre</b> pede o valor. Os dias da escala não são lançados um a um: eles vêm da escala do mês e já estão no salário.</li>
+        <li data-m="valor"><b>Valor do extra</b>: obrigatório. Da segunda vez, o app sugere o último valor que você usou nesse local e turno.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="escala">
+    <h2><span class="n">6.</span> ESCALA DO MÊS (CLT)</h2>
+    <p>Para cada emprego CLT, o app pergunta <b>em que dia do mês começa o seu primeiro plantão da escala</b>. Com isso ele sabe se você está nos dias <b>pares</b> ou <b>ímpares</b>
+      e marca tudo no calendário. Ele pergunta de novo a cada mês, porque a escala "vira": quem termina dezembro no dia 31 (ímpar) começa janeiro no dia 2 (par).</p>
+    <table>
+      <tr><th>ESCALA</th><th>COMO FUNCIONA</th></tr>
+      <tr><td><b>12x36</b></td><td>12 h de trabalho, 36 h de folga: um dia sim, um dia não.</td></tr>
+      <tr><td><b>24x48</b></td><td>24 h de trabalho, 48 h de folga: um dia sim, dois não.</td></tr>
+      <tr><td><b>12x60</b></td><td>12 h de trabalho, 60 h de folga: um dia sim, dois não.</td></tr>
+      <tr><td><b>Diarista</b></td><td>Dias fixos da semana (ex.: segunda a sexta, 08h–17h). Pula os feriados nacionais e se renova sozinha a cada mês.</td></tr>
+    </table>
+    <div class="tela" data-img="escala-form">
+      <div class="print"><div class="cap">ESCALA DE UM EMPREGO</div></div>
+      <div><ol class="leg">
+        <li data-m="tipo"><b>Tipo de escala</b>: 12x36, 24x48, 12x60 ou diarista.</li>
+        <li data-m="inicio"><b>Primeiro plantão do mês</b>: dia 1 (ímpares) ou dia 2 (pares). O app já sugere o certo pela escala do mês anterior.</li>
+        <li data-m="outro"><b>Outro dia</b>: para quando você começa mais tarde (ex.: volta de férias).</li>
+        <li data-m="turno"><b>Turno</b>: dia, noite ou 24h.</li>
+        <li data-m="horario"><b>Entrada e saída</b>.</li>
+        <li data-m="previa"><b>Prévia</b>: todos os dias do mês em que você estará na escala.</li>
+        <li data-m="conf"><b>Conferência</b>: o app avisa na hora se a escala bate com outro emprego ou com algum plantão.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="escala-diarista">
+      <div class="print"><div class="cap">ESCALA DIARISTA</div></div>
+      <div><ol class="leg">
+        <li data-m="tipo"><b>Diarista</b>: expediente em dias fixos.</li>
+        <li data-m="dows"><b>Dias da semana</b> em que você trabalha.</li>
+        <li data-m="previa"><b>Prévia</b> do mês, já sem os feriados nacionais.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="trocas">
+    <h2><span class="n">7.</span> TROCAS DE PLANTÃO E DATAS ESPECIAIS</h2>
+    <p>Registre toda troca: o calendário passa a mostrar a folga (listrado) e o dia em que você cobre o colega (laranja), e o app lembra do que ainda está combinado.</p>
+    <div class="tela" data-img="troca-simples">
+      <div class="print"><div class="cap">TROCA SIMPLES</div></div>
+      <div><ol class="leg">
+        <li data-m="tipos"><b>⇄ Troca simples</b> (um plantão por outro) ou <b>⭐ Data especial</b>.</li>
+        <li data-m="com"><b>Com quem</b> você trocou.</li>
+        <li data-m="turno"><b>Turno</b> da troca.</li>
+        <li data-m="sai"><b>Dia que você deixa</b> (o colega faz por você).</li>
+        <li data-m="entra"><b>Dia que você faz</b> pelo colega. Ainda não sabe? Deixe em branco: fica como <b>"a combinar"</b> nas pendências.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="troca-especial">
+      <div class="print"><div class="cap">TROCA DE DATA ESPECIAL</div></div>
+      <div><ol class="leg">
+        <li data-m="esp"><b>Data especial</b>: Natal, Réveillon, aniversário…</li>
+        <li data-m="modos"><b>Como fica</b>, em 4 jeitos: <b>folgo e pago com plantões</b>, <b>faço e recebo plantões</b>, <b>folgo e pago em dinheiro</b> ou <b>faço e recebo em dinheiro</b>. Recebendo em dinheiro, o valor entra como plantão a receber.</li>
+        <li data-m="qtd"><b>Quantos plantões</b> pelo dia especial (geralmente 2 ou 3). Depois você informa as datas de cada um, ou deixa "a combinar".</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="conflitos">
+    <h2><span class="n">8.</span> DOIS EMPREGOS E CONFLITOS DE HORÁRIO</h2>
+    <p>Com dois empregos (ou CLT + homecare), o app cruza os horários de <b>tudo</b>: escalas, plantões e trocas, incluindo o plantão noturno que termina na manhã seguinte.</p>
+    <ul style="margin:8px 0 8px 20px">
+      <li><b>↪ Emendado</b>: você sai de um local e entra no outro na mesma hora (ex.: sai do hospital às 19h e entra no homecare às 19h). Não é erro, é só um aviso.</li>
+      <li><b>⚠ Conflito</b>: horários que se sobrepõem. Acontece muito quando um emprego cai nos dias ímpares e o outro nos pares. Para resolver, troque ou pague um dos plantões.</li>
+    </ul>
+    <div class="tela" data-img="escala-trocas">
+      <div class="print"><div class="cap">MAIS → ESCALA E TROCAS</div></div>
+      <div><ol class="leg">
+        <li data-m="lista"><b>Escalas</b> de cada emprego e mês. Toque para mudar.</li>
+        <li data-m="outro"><b>+ Outro emprego (CLT)</b>: cadastra o segundo emprego.</li>
+        <li data-m="conflitos"><b>Conflitos de horário</b>: a lista de todos os dias com conflito ou emendados. Abaixo ficam as trocas e as <b>pendências</b> (plantões "a combinar").</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="semana">
+    <h2><span class="n">9.</span> SEMANA</h2>
+    <div class="tela" data-img="semana">
+      <div class="print"><div class="cap">ABA SEMANA</div></div>
+      <div><ol class="leg">
+        <li data-m="navsem"><b>‹ semana ›</b>: anda de semana em semana.</li>
+        <li data-m="esc"><b>Bloco da escala</b>: emprego, turno e horário (a barra colorida é a cor do turno).</li>
+        <li data-m="plantao"><b>Plantão lançado</b>, com o valor. Toque para editar.</li>
+        <li data-m="mais"><b>+ plantão em …</b>: lança direto naquele dia.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="resumo">
+    <h2><span class="n">10.</span> RESUMO</h2>
+    <div class="tela" data-img="resumo">
+      <div class="print"><div class="cap">ABA RESUMO</div></div>
+      <div><ol class="leg">
+        <li data-m="atalhos"><b>Atalhos</b>: seus plantões mais comuns. Um toque lança o plantão de hoje com aquele local e turno.</li>
+        <li data-m="navmes"><b>‹ mês ›</b>: troca o mês do resumo.</li>
+        <li data-m="numeros"><b>Números do mês</b>: plantões, valor bruto, recebido e a receber.</li>
+        <li data-m="receber"><b>Próximos recebimentos</b>: o que cai primeiro, local por local.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="receber">
+    <h2><span class="n">11.</span> RECEBER E A LIGAÇÃO COM O FINANCEIRO</h2>
+    <div class="tela" data-img="receber">
+      <div class="print"><div class="cap">ABA RECEBER</div></div>
+      <div><ol class="leg">
+        <li data-m="total"><b>Total a receber</b> e quanto já está atrasado.</li>
+        <li data-m="atraso"><b>Um pagamento</b>: plantões do mesmo local que caem no mesmo dia aparecem juntos. Atrasado = borda vermelha.</li>
+        <li data-m="tag"><b>Etiqueta</b>: "atrasado Nd", "hoje", "em Nd" ou a data.</li>
+        <li data-m="recebi"><b>✓ Recebi</b>: chegou o dinheiro? Toque aqui.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="recebi">
+      <div class="print"><div class="cap">CONFIRMAR O RECEBIMENTO</div></div>
+      <div><ol class="leg">
+        <li data-m="valor"><b>Valor recebido</b>: se veio diferente, corrija aqui.</li>
+        <li data-m="data"><b>Data</b> em que o dinheiro caiu.</li>
+        <li data-m="forma"><b>Forma</b> do pagamento.</li>
+        <li data-m="ok"><b>Confirmar</b>: o pagamento sai da lista "a receber".</li>
+      </ol></div>
+    </div>
+    <div class="dica">💡 <b>Vigia Financeiro</b>: entrando com a mesma conta, o Financeiro <b>lê</b> os seus plantões (a receber e recebidos) para montar a sua previsão de entradas.
+      O Plantão nunca mexe nos dados do Financeiro.</div>
+  </section>
+
+  <section id="menu">
+    <h2><span class="n">12.</span> MAIS: LOCAIS, LETRA, PDF, CONTA, BACKUP</h2>
+    <div class="tela" data-img="mais">
+      <div class="print"><div class="cap">ABA MAIS</div></div>
+      <div><ol class="leg">
+        <li data-m="locais"><b>🏥 Locais e valores</b>: cadastrar, editar ou apagar locais.</li>
+        <li data-m="escala"><b>📋 Escala e trocas</b>: escalas CLT, trocas, pendências e conflitos.</li>
+        <li data-m="fonte"><b>🔠 Tamanho da letra</b>: Normal, Médio ou Grande.</li>
+        <li data-m="tutorial"><b>🎓 Tutorial</b>: o tour guiado e este guia.</li>
+        <li data-m="pdf"><b>📄 Relatório em PDF</b>: o mês em PDF, igual aos outros Vigias.</li>
+        <li data-m="conta"><b>☁ Conta e nuvem</b>: entrar com o login único do Vigia e sincronizar.</li>
+        <li data-m="backup"><b>💾 Backup</b>: baixar ou restaurar um arquivo com todos os seus dados.</li>
+        <li data-m="sobre"><b>ℹ️ Sobre e versões</b>: o que mudou em cada versão.</li>
+        <li data-m="hub"><b>👁️ Outros Vigias (HUB)</b>.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="locais">
+      <div class="print"><div class="cap">LOCAIS E VALORES</div></div>
+      <div><ol class="leg">
+        <li data-m="item"><b>Um local</b>: símbolo, tipo, valores e regra de pagamento. Toque para editar.</li>
+        <li data-m="novo"><b>+ Novo local</b> (o tipo, Homecare ou CLT, é obrigatório).</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="fonte">
+      <div class="print"><div class="cap">TAMANHO DA LETRA</div></div>
+      <div><ol class="leg">
+        <li data-m="opcoes"><b>Normal</b> (como sempre foi), <b>Médio</b> (15% maior) ou <b>Grande</b> (30% maior). Tudo cresce junto (letras, botões e ícones) e a tela se reorganiza. Vale só neste aparelho.</li>
+        <li data-m="exemplo"><b>Exemplo</b> do tamanho escolhido.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="fonte-grande">
+      <div class="print"><div class="cap">O INÍCIO COM LETRA GRANDE</div></div>
+      <div><p>Assim fica o Início com a letra <b>Grande</b>: menos coisa por tela, mais fácil de ler no plantão. Role para ver o resto.</p></div>
+    </div>
+    <div class="tela" data-img="tutorial">
+      <div class="print"><div class="cap">MAIS → TUTORIAL</div></div>
+      <div><ol class="leg">
+        <li data-m="tour"><b>Tour guiado</b>: 1 minuto, com setas e caixas piscando no próprio app.</li>
+        <li data-m="guia"><b>Guia completo com imagens</b>: esta página.</li>
+        <li data-m="icones"><b>Ícones do app</b> e as cores do calendário, para consulta rápida.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="tour">
+      <div class="print"><div class="cap">O TOUR GUIADO</div></div>
+      <div><ol class="leg">
+        <li data-m="caixa"><b>Caixa piscando</b>: a função explicada naquele passo (o resto da tela escurece).</li>
+        <li data-m="seta"><b>Seta</b> apontando para a função.</li>
+        <li data-m="balao"><b>Explicação</b>, com o número do passo.</li>
+        <li data-m="pular"><b>Pular</b>: fecha o tour. Ele continua em Mais → 🎓 Tutorial.</li>
+        <li data-m="prox"><b>Próximo ›</b> (e <b>‹</b> para voltar).</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="pdf">
+      <div class="print"><div class="cap">RELATÓRIO EM PDF</div></div>
+      <div><ol class="leg">
+        <li data-m="mes"><b>Mês</b> do relatório.</li>
+        <li data-m="gerar"><b>Gerar PDF</b>: resumo, plantões por local e recebimentos. O HUB também junta o mês atual de todos os Vigias num PDF só.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="conta">
+      <div class="print"><div class="cap">CONTA E NUVEM</div></div>
+      <div><ol class="leg">
+        <li data-m="entrar"><b>Entrar</b>: abre o login único do Vigia (no HUB) e volta para cá. Logado, seus plantões vão para a nuvem e aparecem em qualquer aparelho.</li>
+      </ol></div>
+    </div>
+    <div class="tela" data-img="backup">
+      <div class="print"><div class="cap">BACKUP</div></div>
+      <div><ol class="leg">
+        <li data-m="baixar"><b>Baixar backup</b>: um arquivo com tudo (locais, plantões, escalas e trocas).</li>
+        <li data-m="restaurar"><b>Restaurar</b>: escolha um arquivo de backup. Ele se junta ao que já está no aparelho.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section id="icones">
+    <h2><span class="n">13.</span> TABELA DE ÍCONES E CORES</h2>
+    <h3>TURNOS</h3>
+    <table>
+      <tr><td class="ic">☀️</td><td><b>Dia</b>: 07h–19h (padrão)</td></tr>
+      <tr><td class="ic">🌙</td><td><b>Noite</b>: 19h–07h. Conta no dia em que começa.</td></tr>
+      <tr><td class="ic"><span class="i24">24h</span></td><td><b>24 horas</b>: 07h–07h</td></tr>
+      <tr><td class="ic">💼</td><td><b>Diarista</b>: expediente, 08h–17h</td></tr>
+      <tr><td class="ic">🌅</td><td><b>Abertura</b> de clínica: 07h–13h</td></tr>
+      <tr><td class="ic">🌤️</td><td><b>Intermediário</b>: 11h–17h</td></tr>
+      <tr><td class="ic">🌇</td><td><b>Fechamento</b>: 15h–21h</td></tr>
+    </table>
+    <h3>LOCAIS, TROCAS E AVISOS</h3>
+    <table>
+      <tr><td class="ic"><span class="np">♠</span><span class="nv">♥</span><span class="nv">♦</span><span class="np">♣</span></td><td><b>Símbolo do local</b> (naipe). Você escolhe no cadastro; os vazados ♤ ♡ ♢ ♧ servem para o 5º local em diante.</td></tr>
+      <tr><td class="ic">🏠</td><td>Local <b>homecare</b>: recebe por plantão.</td></tr>
+      <tr><td class="ic">🏥</td><td>Local <b>CLT</b>: salário fixo, só o extra é pago à parte.</td></tr>
+      <tr><td class="ic">⇄</td><td><b>Troca simples</b> de plantão.</td></tr>
+      <tr><td class="ic">⭐</td><td><b>Troca de data especial</b>.</td></tr>
+      <tr><td class="ic">↪</td><td><b>Emendado</b>: sai de um local e entra no outro.</td></tr>
+      <tr><td class="ic">⚠</td><td><b>Conflito</b> de horário.</td></tr>
+      <tr><td class="ic">✓</td><td><b>Recebido</b>.</td></tr>
+      <tr><td class="ic">🔑</td><td><b>Entrar</b> na conta (nuvem desligada).</td></tr>
+      <tr><td class="ic">☁</td><td><b>Nuvem</b>: verde = sincronizado.</td></tr>
+    </table>
+    <h3>CORES DO CALENDÁRIO</h3>
+    <table>
+      <tr><td class="ic"><span class="q esc"></span></td><td>Dia da sua <b>escala CLT</b>.</td></tr>
+      <tr><td class="ic"><span class="q entra"></span></td><td>Você <b>cobre</b> um colega (troca).</td></tr>
+      <tr><td class="ic"><span class="q sai"></span></td><td><b>Folga por troca</b> (o colega cobre você).</td></tr>
+      <tr><td class="ic"><span class="q conf"></span></td><td><b>Conflito</b> de horário nesse dia.</td></tr>
+      <tr><td class="ic"><span class="q hoje"></span></td><td><b>Hoje</b>.</td></tr>
+    </table>
+  </section>
+
+  <section id="duvidas">
+    <h2><span class="n">14.</span> DÚVIDAS COMUNS</h2>
+    <details><summary>Funciona sem internet?</summary><p>Sim. Tudo fica salvo no aparelho. Com login, quando a internet voltar o app envia para a nuvem sozinho.</p></details>
+    <details><summary>Troquei de celular. Perdi meus plantões?</summary><p>Não, se você entrou na conta: entre com o mesmo login no celular novo. Sem login, use <b>Mais → Backup</b> no celular antigo e restaure no novo.</p></details>
+    <details><summary>Os valores são brutos ou líquidos?</summary><p>Brutos: o valor que o local combinou com você, antes de descontos.</p></details>
+    <details><summary>Por que o app pede a escala todo mês?</summary><p>Porque em 12x36 os dias pares e ímpares se alternam conforme o mês termina em dia 30 ou 31. O app já sugere o certo; é só confirmar.</p></details>
+    <details><summary>Tenho dois empregos e caiu tudo no mesmo dia. E agora?</summary><p>O dia fica com a borda vermelha ⚠. Toque nele: o app mostra os dois compromissos e o botão <b>⇄ Trocar</b> para você registrar a troca (ou o pagamento) de um deles.</p></details>
+    <details><summary>Onde vejo o que mudou no app?</summary><p>Toque na versão no topo, ou em <b>Mais → Sobre e versões</b>.</p></details>
+  </section>
+</main>
+<a class="topo-btn" href="#" aria-label="Voltar ao topo">▲</a>
+<footer>Vigia Plantão · guia gerado a partir das telas reais do app, com dados de exemplo.</footer>
+<script src="marcas.js"></script>
+<script>
+(function () {
+  'use strict';
+  var M = window.MARCAS || {};
+  var reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('.tela').forEach(function (fig) {
+    var nome = fig.dataset.img, dados = M[nome] || { w: 375, h: 800, m: {} };
+    var pr = fig.querySelector('.print');
+    var img = new Image(); img.src = 'img/' + nome + '.webp'; img.alt = 'Tela do Vigia Plantão: ' + (pr.querySelector('.cap') || {}).textContent;
+    img.loading = 'lazy'; img.width = dados.w; img.height = dados.h; pr.appendChild(img);
+    var itens = Array.prototype.slice.call(fig.querySelectorAll('.leg li[data-m]'));
+    var mks = [], seta = null;
+    itens.forEach(function (li, i) {
+      var r = dados.m[li.dataset.m]; li.tabIndex = 0;
+      if (!r) { mks.push(null); return; }
+      var d = document.createElement('div'); d.className = 'mk';
+      d.style.left = r[0] + '%'; d.style.top = r[1] + '%'; d.style.width = r[2] + '%'; d.style.height = r[3] + '%';
+      d.innerHTML = '<span class="b">' + (i + 1) + '</span>';
+      d.addEventListener('click', function () { parar(); marcar(i); });
+      pr.appendChild(d); mks.push(d);
+    });
+    if (!itens.length) return;
+    seta = document.createElement('div'); seta.className = 'seta'; seta.hidden = true; seta.setAttribute('aria-hidden', 'true'); seta.innerHTML = '<i></i>'; pr.appendChild(seta);
+    var atual = -1, timer = null, visivel = false;
+    function marcar(i) {
+      atual = i;
+      itens.forEach(function (li, k) { li.classList.toggle('on', k === i); if (mks[k]) mks[k].classList.toggle('on', k === i); });
+      var r = dados.m[itens[i].dataset.m];
+      if (!r) { seta.hidden = true; return; }
+      var W = pr.clientWidth, H = pr.clientHeight, x = r[0] * W / 100, y = r[1] * H / 100, w = r[2] * W / 100, h = r[3] * H / 100, s = 34, cls, L, T;
+      if (y > s + 6) { cls = 'baixo'; L = x + w / 2 - s / 2; T = y - s - 4; seta.firstChild.textContent = '▼'; }
+      else if (y + h + s + 6 < H) { cls = 'cima'; L = x + w / 2 - s / 2; T = y + h + 4; seta.firstChild.textContent = '▲'; }
+      else if (x > s + 6) { cls = 'dir'; L = x - s - 4; T = y + h / 2 - s / 2; seta.firstChild.textContent = '▶'; }
+      else { cls = 'esq'; L = x + w + 4; T = y + h / 2 - s / 2; seta.firstChild.textContent = '◀'; }
+      seta.className = 'seta ' + cls; seta.style.left = Math.max(0, Math.min(W - s, L)) + 'px'; seta.style.top = Math.max(0, Math.min(H - s, T)) + 'px'; seta.hidden = false;
+    }
+    function passo() { var n = itens.length; var k = atual; do { k = (k + 1) % n; } while (!mks[k] && k !== atual); marcar(k); }
+    function rodar() { if (reduz || timer || !visivel) return; timer = setInterval(passo, 2600); }
+    function parar() { clearInterval(timer); timer = null; ctrl.querySelector('[data-a="play"]').textContent = '▶ AUTOMÁTICO'; }
+    itens.forEach(function (li, i) {
+      var ir = function () { parar(); marcar(i); if (innerWidth <= 700) pr.scrollIntoView({ block: 'nearest', behavior: reduz ? 'auto' : 'smooth' }); };
+      li.addEventListener('click', ir); li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+    });
+    var ctrl = document.createElement('div'); ctrl.className = 'ctrl';
+    ctrl.innerHTML = '<button type="button" data-a="ant" aria-label="Função anterior">‹</button><button type="button" data-a="prox" aria-label="Próxima função">›</button><button type="button" data-a="play">' + (reduz ? '▶ AUTOMÁTICO' : '❚❚ PAUSAR') + '</button>';
+    ctrl.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var a = b.dataset.a;
+      if (a === 'play') { if (timer) parar(); else { visivel = true; reduz = false; rodar(); b.textContent = '❚❚ PAUSAR'; } return; }
+      parar(); var n = itens.length; var k = atual; do { k = (k + (a === 'ant' ? n - 1 : 1)) % n; } while (!mks[k] && k !== atual); marcar(k); });
+    fig.querySelector('.leg').after(ctrl);
+    img.addEventListener('load', function () { marcar(atual < 0 ? 0 : atual); });
+    addEventListener('resize', function () { if (atual >= 0) marcar(atual); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { visivel = e.isIntersecting; if (visivel) { if (atual < 0) marcar(0); if (ctrl.querySelector('[data-a="play"]').textContent.indexOf('PAUSAR') >= 0) rodar(); } else { clearInterval(timer); timer = null; } }); }, { threshold: 0.45 }).observe(pr);
+    } else marcar(0);
+  });
+})();
+</script>
+</body>
+</html>

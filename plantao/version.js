@@ -1,8 +1,15 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.6.1';
+self.VP_VERSAO = '1.7.0';
 self.VP_NOVIDADES = [
+  { v: '1.7.0', data: '31/12/2026', itens: [
+    'Tutorial novo em Mais → 🎓 Tutorial: tour guiado na própria tela (caixa piscando, seta e explicação de cada função) e um guia completo com prints de todas as telas e a tabela de ícones',
+    'No primeiro acesso, depois de cadastrar o local, o tour abre sozinho (dá para pular; ele fica em Mais → Tutorial)',
+    'Tamanho da letra em Mais → 🔠: Normal, Médio ou Grande; o app inteiro cresce junto e se reorganiza, sem sobrepor (vale só neste aparelho)',
+    'Início na ordem: onde você está hoje → calendário → escala do mês (CLT, trocas e conflitos) → resumo do mês → plantões do mês',
+    'Os plantões CLT antigos lançados como "escala" (sem valor) foram removidos: os dias da escala vêm da escala do mês'
+  ] },
   { v: '1.6.1', data: '31/12/2026', itens: [
     'A aba "Mês" passou a se chamar "Resumo" (📊): números do mês, atalhos e próximos recebimentos'
   ] },

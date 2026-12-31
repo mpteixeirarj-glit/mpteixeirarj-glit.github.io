@@ -139,6 +139,7 @@
     return v;
   }
   let D = (() => { try { return normalizar(JSON.parse(localStorage.getItem(LS))); } catch (e) { return vazio(); } })();
+  const veioNovato = !D.locais.length && !D.plantoes.length;   // abriu sem nada: usuário novo (ganha o tour)
   function persistir() { try { localStorage.setItem(LS, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste aparelho', 'erro'); } }
   function salvar() { persistir(); agendarEnvio(); }
   const toque = (x) => { x.mod = Date.now(); return x; };
@@ -320,23 +321,28 @@
   }
   function atualizarRelogio() {
     const a = new Date(), dia = a.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-    $('relogio').textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + a.toLocaleDateString('pt-BR') + '   ' + a.toLocaleTimeString('pt-BR');
+    const curto = /fonte-[mg]/.test(document.documentElement.className);   // letra maior: sem ano e sem segundos, para caber
+    $('relogio').textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + (curto ? a.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + a.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : a.toLocaleDateString('pt-BR') + '   ' + a.toLocaleTimeString('pt-BR'));
   }
 
   // ═════════ navegação ═════════
   let tela = 'inicio', telaArg = null;
   const TELAS_FAB = ['inicio', 'semana', 'mes', 'receber'];
   function mostrar(t, arg) {
-    renovarDiaristas();
+    renovarDiaristas(); limparEscalaAntiga();
+    if (!veioNovato && !tourVisto() && D.locais.length) {   // já usava antes da v1.7.0: só avisa
+      try { localStorage.setItem('vp_tour', 'aviso'); } catch (e) { /* ok */ }
+      setTimeout(() => toast('NOVO: TUTORIAL EM MAIS → 🎓 TUTORIAL'), 800);
+    }
     const novato = !D.locais.length && !D.plantoes.length;   // v1.2.0: abre direto no cadastro do local
     if (novato && t !== 'local') { t = 'local'; arg = { id: 'novo', primeiro: true }; }
     tela = t; telaArg = arg === undefined ? null : arg;
     document.querySelectorAll('#bottom-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tela === t ||
-      (b.dataset.tela === 'mais' && ['locais', 'local', 'conta', 'backup', 'sobre', 'pdf', 'escala'].indexOf(t) >= 0 && !novato)));
+      (b.dataset.tela === 'mais' && ['locais', 'local', 'conta', 'backup', 'sobre', 'pdf', 'escala', 'fonte', 'tutorial'].indexOf(t) >= 0 && !novato)));
     $('fab').hidden = TELAS_FAB.indexOf(t) < 0;
     $('bottom-nav').hidden = novato;
     const fn = { inicio: telaInicio, semana: telaSemana, mes: telaMes, receber: telaReceber, mais: telaMais, locais: telaLocais,
-      local: telaLocal, conta: telaConta, pdf: telaPdf, escala: telaEscala, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
+      local: telaLocal, conta: telaConta, pdf: telaPdf, escala: telaEscala, fonte: telaFonte, tutorial: telaTutorial, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
     $('app').innerHTML = fn(telaArg) || '';
     previaEscala();
     if (t === 'local') ligarFormLocal();
@@ -394,7 +400,8 @@
   /* v1.6.0: o Início mostra o calendário e o mês (antes na aba Mês) e, no topo, ONDE a pessoa tem de estar. */
   function telaInicio(arg) {
     const ref = (arg && arg.mes) || hoje().slice(0, 7);
-    return cardOndeIr() + alertaConflitos(ref) + perguntaEscala(ref) + conteudoMes(ref, true);
+    // ordem pedida pelo dono (v1.7.0): onde estar → calendário → escala do mês → resumo → plantões do mês
+    return cardOndeIr() + conteudoMes(ref, true, cardEscalaMes(ref));
   }
   /* Aba Mês (v1.6.0): o que ficava no Início — saudação, atalhos, números do mês e próximos recebimentos. */
   function telaMes(arg) {
@@ -469,7 +476,7 @@
   }
 
   // ═════════ MÊS ═════════
-  function conteudoMes(ref, dica) {
+  function conteudoMes(ref, dica, meio) {
     const h = hoje(), a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1;
     const ini = ref + '-01', fim = diaDoMes(a, m, 31), M = plantoesDe(ini, fim), sel = null;
     const V = M.filter(valido), feitos = V.filter((p) => p.data <= h), escala = V.filter((p) => p.data > h);
@@ -477,7 +484,7 @@
     const porLocal = {};
     V.forEach((p) => { const o = porLocal[p.localId] = porLocal[p.localId] || { n: 0, v: 0 }; o.n++; o.v += p.valor || 0; });
     const lista = sel ? M.filter((p) => p.data === sel) : M;
-    return '<div class="card">' + htmlCal(ref) + (dica ? '<p class="dim" style="font-size:12px;margin-top:8px;text-align:center">Toque no dia para lançar o plantão</p>' : '') + '</div>' +
+    return '<div class="card">' + htmlCal(ref) + (dica ? '<p class="dim" style="font-size:12px;margin-top:8px;text-align:center">Toque no dia para lançar o plantão</p>' : '') + '</div>' + (meio || '') +
       '<div class="card"><h2>📊 RESUMO DO MÊS</h2><div class="stats">' +
       '<div class="stat"><div class="v roxo">' + feitos.length + '</div><div class="r">plantões feitos' + (escala.length ? ' · +' + escala.length + ' na escala' : '') + '</div></div>' +
       '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto (plantões do mês)</div></div>' +
@@ -557,7 +564,7 @@
   function telaMais() {
     const it = (e, t, ir) => '<button type="button" class="mais-item" data-ir="' + ir + '"><span class="e" aria-hidden="true">' + e + '</span>' + t + '<span class="seta">›</span></button>';
     return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + (locaisCLT().length || D.trocas.length ? it('📋', 'Escala e trocas (CLT)', 'escala') : '') +
-      it('📄', 'Relatório em PDF', 'pdf') + it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
+      it('🔠', 'Tamanho da letra', 'fonte') + it('🎓', 'Tutorial', 'tutorial') + it('📄', 'Relatório em PDF', 'pdf') + it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
       '<a class="mais-item" href="/hub/"><span class="e" aria-hidden="true">👁️</span>Outros Vigias (HUB)<span class="seta">›</span></a></div>';
   }
 
@@ -586,7 +593,7 @@
     const v = l.valores || {};
     const pri = arg && arg.primeiro;
     return '<div class="card"><h2>' + (pri ? '👋 CADASTRE SEU LOCAL DE PLANTÃO' : novo ? '➕ NOVO LOCAL' : '✏️ ' + esc(l.nome)) + '</h2>' +
-      (pri ? '<p style="margin-bottom:4px">Onde você dá plantão, quanto cobra e como recebe. Depois é só tocar no dia do calendário para lançar.</p>' : '') +
+      (pri ? '<p style="margin-bottom:4px">Onde você dá plantão, quanto cobra e como recebe. Depois é só tocar no dia do calendário para lançar.</p><p class="dim" style="font-size:12px">Ao salvar, um tour rápido mostra o app (dá para pular; ele fica em Mais → 🎓 Tutorial).</p>' : '') +
       '<input type="hidden" id="lf-id" value="' + (novo ? '' : l.id) + '">' +
       '<label for="lf-nome">Nome (hospital, clínica, paciente, empresa)</label><input id="lf-nome" maxlength="40" value="' + esc(l.nome) + '" placeholder="ex: Hospital Central">' +
       '<label>Tipo <b style="color:var(--amarelo)">*</b></label><div class="chips" id="lf-tipo">' + Object.keys(TIPOS).map((k) => '<button type="button" class="chip' + (l.tipo === k ? ' on' : '') + '" data-tipo="' + k + '">' + TIPOS[k].e + ' ' + TIPOS[k].n + '</button>').join('') + '</div>' +
@@ -685,8 +692,9 @@
       if (regraMudou) D.plantoes.forEach((p) => { if (p.localId === l.id && !p.recebido && !p.pagarManual && p.valor > 0) { p.pagarEm = calcPagamento(p.data, regra); toque(p); n++; } });
       salvar();
       const primeiro = telaArg && telaArg.primeiro;
-      toast(primeiro ? 'PRONTO ✓ TOQUE NUM DIA DO CALENDÁRIO PARA LANÇAR' : 'LOCAL SALVO ✓' + (n ? ' · ' + n + ' pagamento(s) recalculado(s)' : ''));
+      if (!primeiro || tourVisto()) toast(primeiro ? 'PRONTO ✓ TOQUE NUM DIA DO CALENDÁRIO PARA LANÇAR' : 'LOCAL SALVO ✓' + (n ? ' · ' + n + ' pagamento(s) recalculado(s)' : ''));
       mostrar(primeiro ? 'inicio' : 'locais');
+      if (primeiro && !tourVisto()) setTimeout(iniciarTour, 500);
     };
     if ($('lf-arq')) $('lf-arq').onclick = () => { const l = local($('lf-id').value); l.arquivado = !l.arquivado; toque(l); salvar(); toast(l.arquivado ? 'LOCAL ARQUIVADO' : 'LOCAL DE VOLTA ✓'); mostrar('locais'); };
     if ($('lf-del')) $('lf-del').onclick = async () => {
@@ -1031,6 +1039,18 @@
   // ═════════ PERGUNTA DA ESCALA DO MÊS (CLT) ═════════
   /* Para cada local CLT sem escala no mês mostrado (e no mês seguinte, a partir do dia 20), pergunta o dia do 1º plantão. */
   /** Diarista não muda de mês para mês: copia a escala do mês anterior (atual e próximo mês). */
+  /** Remove plantões CLT antigos lançados como "Escala" (valor zero, já no salário): a escala agora vem da tela
+   *  de escala. Lápide em `apagados` para a nuvem apagar também nos outros aparelhos. Pedido do dono (v1.7.0). */
+  const tourVisto = () => { try { return !!localStorage.getItem('vp_tour'); } catch (e) { return true; } };
+  function limparEscalaAntiga() {
+    const velhos = D.plantoes.filter((p) => { const l = local(p.localId); return l && l.tipo === 'clt' && !(p.valor > 0) && p.extra !== true && !p.recebido && !p.trocaId; });
+    if (!velhos.length) return 0;
+    const agora = Date.now(), ids = {};
+    velhos.forEach((p) => { ids[p.id] = 1; D.apagados[p.id] = agora; });
+    D.plantoes = D.plantoes.filter((p) => !ids[p.id]);
+    salvar();
+    return velhos.length;
+  }
   function renovarDiaristas() {
     let mudou = false; const m0 = hoje().slice(0, 7);
     [m0, mesVizinho(m0, 1)].forEach((mes) => locaisCLT().forEach((l) => {
@@ -1118,6 +1138,22 @@
     toast(sem ? 'OK · SEM ESCALA EM ' + MESES[+mes.slice(5, 7) - 1].toUpperCase() : 'ESCALA SALVA ✓ ' + (semanal(e) ? 'DIARISTA ' + textoDows(dowsDe(e)).toUpperCase() : ciclo(e) === 2 ? 'DIAS ' + (e.inicio % 2 ? 'ÍMPARES' : 'PARES') : e.tipo) + (nc ? ' · ⚠ ' + nc + ' CONFLITO(S)' : ''), nc ? 'erro' : undefined);
     mostrar(tela === 'escala' ? 'escala' : tela, tela === 'escala' ? null : telaArg);
   }
+  /** Bloco "Escala do mês" do Início: pergunta da escala (se faltar), escala de cada emprego CLT, trocas e conflitos. */
+  function cardEscalaMes(ref) {
+    const lc = locaisCLT(), m = +ref.slice(5, 7) - 1, conf = alertaConflitos(ref), perg = perguntaEscala(ref);
+    const trM = D.trocas.filter((t) => [t.esp].concat(t.sai || [], t.entra || []).some((k) => k && k.slice(0, 7) === ref));
+    if (!lc.length && !trM.length) return conf;
+    const r = escalaDoMes(ref);
+    const linhas = lc.map((l) => {
+      const e = escalaDe(l.id, ref);
+      return '<div class="pl" data-es-edit="' + l.id + '|' + ref + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (e && !e.semEscala ? ic(e.turno) : '—') + '</span><div class="meio"><b>' + nl(l.id) + '</b><small>' +
+        (e ? esc(textoEscala(e)) : 'escala ainda não informada') + '</small></div><span class="v">›</span></div>';
+    }).join('');
+    return conf + perg + '<div class="card"><h2>📋 ESCALA DE ' + MESES[m].toUpperCase() + '</h2>' + linhas +
+      (r.escala || r.entra || r.sai ? '<p style="margin-top:8px;font-size:13px">' + (r.escala + r.entra) + ' plantão(ões) na escala' + (r.sai ? ' · ' + r.sai + ' de folga por troca' : '') + (r.entra ? ' · cobrindo ' + r.entra : '') + '</p>' : '') +
+      (trM.length ? '<h3>TROCAS DO MÊS</h3>' + trM.map((t) => '<div class="pl" data-troca="' + t.id + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (t.tipo === 'especial' ? '⭐' : '⇄') + '</span><div class="meio"><b>' + esc(t.com || 'colega') + '</b><small>' + esc(textoTroca(t)) + '</small></div><span class="v">›</span></div>').join('') : '') +
+      '<button type="button" class="btn full" data-ir="escala">📋 ESCALA E TROCAS</button></div>';
+  }
   function alertaConflitos(ref) {
     if (locaisAtivos().length < 2) return '';
     const n = conflitosDoMes(ref).filter((r) => r.conf.length);
@@ -1154,6 +1190,125 @@
       (tr.length ? '<h3>TODAS</h3>' + tr.map((t) => '<div class="pl" data-troca="' + t.id + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (t.tipo === 'especial' ? '⭐' : '⇄') + '</span><div class="meio"><b>' + esc(t.com || 'colega') + ' · ' + nl((t.localId)) + '</b><small>' + esc(textoTroca(t)) + '</small></div><span class="v">›</span></div>').join('') :
         '<p class="vazio">Nenhuma troca. Toque num dia do calendário para registrar.</p>') + '</div>' +
       '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+
+  // ═════════ TAMANHO DA LETRA (v1.7.0) ═════════
+  /* Guardado só neste aparelho (vp_fonte). Aplica `zoom` no corpo: tudo cresce junto e a tela se reorganiza
+   * (como o zoom do navegador), sem sobrepor. A classe é posta já no <head> do index.html para não piscar. */
+  const FONTES = { n: ['Normal', 'como está'], m: ['Médio', '15% maior'], g: ['Grande', '30% maior'] };
+  const fonteAtual = () => { try { const f = localStorage.getItem('vp_fonte'); return FONTES[f] ? f : 'n'; } catch (e) { return 'n'; } };
+  function aplicarFonte(f) {
+    const h = document.documentElement; h.classList.remove('fonte-m', 'fonte-g'); if (f === 'm' || f === 'g') h.classList.add('fonte-' + f);
+    try { localStorage.setItem('vp_fonte', f); } catch (e) { /* ok */ }
+  }
+  function telaFonte() {
+    const f = fonteAtual();
+    return '<div class="card"><h2>🔠 TAMANHO DA LETRA</h2><p class="dim" style="font-size:13px;margin-bottom:10px">Aumenta tudo no app (letras, botões e ícones). Vale só neste aparelho.</p>' +
+      '<div class="perfis">' + Object.keys(FONTES).map((k) => '<button type="button" class="chip fonte-op fonte-op-' + k + (k === f ? ' on' : '') + '" data-fonte="' + k + '"><span class="aa" aria-hidden="true">Aa</span> ' + FONTES[k][0] + '<small>' + FONTES[k][1] + '</small></button>').join('') + '</div>' +
+      '<p class="prev-pag" style="margin-top:14px">Exemplo: ☀️ Hospital Central · 07h–19h · R$ 250,00</p></div>' +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+
+  // ═════════ TUTORIAL (v1.7.0) ═════════
+  function telaTutorial() {
+    return '<div class="card"><h2>🎓 TUTORIAL</h2><p style="margin-bottom:12px">Aprenda a usar o Vigia Plantão do seu jeito:</p>' +
+      '<button type="button" class="menu-mais" data-tour="tour"><span class="e" aria-hidden="true">👆</span><span><b>Tour guiado na tela</b><small>1 minuto: setas e caixas piscando mostram cada função, no próprio app</small></span></button>' +
+      '<button type="button" class="menu-mais" data-tour="guia"><span class="e" aria-hidden="true">📖</span><span><b>Guia completo com imagens</b><small>todas as funções, cada ícone e o passo a passo, com prints das telas</small></span></button></div>' +
+      '<div class="card"><h2>🔣 ÍCONES DO APP</h2><div class="legenda-ic">' +
+      [['☀️', 'Plantão de dia'], ['🌙', 'Plantão de noite'], [ic('h24'), 'Plantão de 24 horas'], ['💼', 'Diarista (expediente)'], ['🌅', 'Abertura (clínica)'], ['🌤️', 'Intermediário (clínica)'], ['🌇', 'Fechamento (clínica)'],
+        [naipeHtml('♠') + naipeHtml('♥') + naipeHtml('♦') + naipeHtml('♣'), 'Símbolo de cada local'], ['⇄', 'Troca de plantão'], ['⭐', 'Troca de data especial'], ['⚠', 'Conflito de horário'], ['↪', 'Dia emendado (sai de um e entra no outro)'],
+        ['🏠', 'Local homecare'], ['🏥', 'Local CLT'], ['🔑', 'Entrar na conta (nuvem)'], ['✓', 'Recebido']]
+        .map((x) => '<div><span class="e">' + x[0] + '</span><span>' + x[1] + '</span></div>').join('') + '</div>' +
+      '<h3>CORES DO CALENDÁRIO</h3><div class="legenda-ic">' +
+      '<div><span class="lg esc"></span><span>Dia da sua escala</span></div><div><span class="lg esc-entra"></span><span>Você cobre alguém (troca)</span></div>' +
+      '<div><span class="lg esc-sai"></span><span>Folga por troca</span></div><div><span class="lg conf"></span><span>Conflito de horário</span></div><div><span class="lg hoje"></span><span>Hoje</span></div></div></div>' +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+  /* Tour guiado: caixa piscando em volta do alvo (o resto escurece), seta pulando e balão com Pular / ‹ / Próximo.
+   * Fica fora do <body> (no <html>) para não sofrer o zoom do tamanho da letra duas vezes. */
+  const PASSOS_TOUR = [
+    { t: '👋 BEM-VINDO AO VIGIA PLANTÃO', x: 'Em 1 minuto você conhece o app. Pode pular quando quiser: o tutorial fica em <b>Mais → 🎓 Tutorial</b>, para ver a qualquer hora.', ir: 'inicio' },
+    { s: '#app .card.onde', t: '📍 ONDE VOCÊ TEM QUE ESTAR', x: 'Abriu o app, olhe aqui: o local, o turno e o horário de hoje (e se é <b>agora</b>). De folga, mostra o próximo plantão.', ir: 'inicio' },
+    { s: '#app .cal', t: '📅 CALENDÁRIO', x: 'Cada dia mostra o símbolo do local (♠ ♥ ♦ ♣) e o turno (☀️ 🌙 24h 💼). Azul = sua escala, laranja = você cobre alguém, vermelho ⚠ = conflito.', ir: 'inicio' },
+    { s: '#app .cal button.hoje', t: '👆 TOQUE NO DIA PARA LANÇAR', x: 'O app pergunta: ☀️ Dia, 🌙 Noite ou 24h? Depois o local e o valor. Num dia que já tem plantão, toque nele para editar.', ir: 'inicio' },
+    { s: '#fab', t: '➕ BOTÃO +', x: 'Lança um plantão de hoje. Com emprego CLT abre um menu: plantão homecare, plantão extra (CLT), troca de plantão e escala do mês.' },
+    { s: 'nav [data-tela="semana"]', t: '🗓️ SEMANA', x: 'Os 7 dias em blocos: escala, plantões e valores. Bom para conferir a semana de uma vez.' },
+    { s: 'nav [data-tela="mes"]', t: '📊 RESUMO', x: 'Números do mês, atalhos dos seus plantões mais comuns e os próximos recebimentos.' },
+    { s: 'nav [data-tela="receber"]', t: '💰 RECEBER', x: 'O que cada local ainda te deve e quando paga. Chegou o dinheiro? Toque em <b>✓ Recebi</b> (vai para o Vigia Financeiro).' },
+    { s: 'nav [data-tela="mais"]', t: '⋯ MAIS', x: 'Locais e valores, escala e trocas (CLT), tamanho da letra, tutorial, PDF do mês, conta, backup e versões.' },
+    { s: '#sync-status', t: '☁️ NUVEM', x: '<b>🔑 Entrar</b> usa o login único do Vigia para guardar seus plantões na nuvem. Sem login, tudo fica salvo neste aparelho.' },
+    { s: 'header .hbtn[href="/hub/"]', t: '👁️ HUB', x: 'Volta para os outros apps da família Vigia (Financeiro, Energy, Auto).' },
+    { t: '✅ PRONTO!', x: 'Agora é com você: toque num dia do calendário para lançar o primeiro plantão.<br><br>Para rever, e para o <b>guia completo com imagens</b>: <b>Mais → 🎓 Tutorial</b>.', ir: 'inicio' }
+  ];
+  let TOUR = null;
+  function iniciarTour() {
+    fecharFolha();
+    let el = $('tour');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'tour'; el.className = 'tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      el.innerHTML = '<div class="tour-fundo"></div><div class="tour-alvo" hidden></div><div class="tour-seta" hidden aria-hidden="true"></div>' +
+        '<div class="tour-balao" aria-live="polite"><div class="tour-n"></div><h2 class="tour-t"></h2><p class="tour-x"></p><div class="tour-bt">' +
+        '<button type="button" class="btn mini" data-t="pular">PULAR</button><span class="esp"></span><button type="button" class="btn mini" data-t="ant" aria-label="Voltar">‹</button>' +
+        '<button type="button" class="btn roxo cheio" data-t="prox">PRÓXIMO ›</button></div></div>';
+      document.documentElement.appendChild(el);   // fora do body: sem o zoom do tamanho da letra
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; const a = b.dataset.t;
+        if (a === 'pular') return fimTour(); if (a === 'ant') return passoTour(TOUR.i - 1); return TOUR.i >= PASSOS_TOUR.length - 1 ? fimTour() : passoTour(TOUR.i + 1); });
+      addEventListener('resize', () => TOUR && posTour());
+      document.addEventListener('keydown', (e) => { if (TOUR && e.key === 'Escape') fimTour(); });
+    }
+    TOUR = { i: 0 }; el.hidden = false; document.body.style.overflow = 'hidden';
+    try { localStorage.setItem('vp_tour', '1'); } catch (e) { /* ok */ }
+    passoTour(0);
+  }
+  function passoTour(i) {
+    const P = PASSOS_TOUR[Math.max(0, Math.min(i, PASSOS_TOUR.length - 1))]; TOUR.i = PASSOS_TOUR.indexOf(P);
+    if (P.ir && tela !== P.ir) mostrar(P.ir);
+    const box = $('tour');
+    box.querySelector('.tour-n').textContent = (TOUR.i + 1) + ' / ' + PASSOS_TOUR.length;
+    box.querySelector('.tour-t').textContent = P.t; box.querySelector('.tour-x').innerHTML = P.x;
+    box.querySelector('[data-t="ant"]').hidden = TOUR.i === 0;
+    box.querySelector('[data-t="pular"]').hidden = TOUR.i === PASSOS_TOUR.length - 1;
+    box.querySelector('[data-t="prox"]').textContent = TOUR.i === 0 ? 'COMEÇAR ›' : TOUR.i === PASSOS_TOUR.length - 1 ? 'ENTENDI ✓' : 'PRÓXIMO ›';
+    const alvo = P.s && document.querySelector(P.s), visivel = alvo && !alvo.hidden && alvo.getClientRects().length > 0;
+    if (visivel) {
+      document.body.style.overflow = '';
+      const r0 = alvo.getBoundingClientRect();
+      if (r0.top < 70 || r0.bottom > innerHeight - 90) alvo.scrollIntoView({ block: 'center' });
+      document.body.style.overflow = 'hidden';
+    }
+    TOUR.alvo = visivel ? alvo : null;
+    posTour();
+    setTimeout(posTour, 120);
+    box.querySelector('[data-t="prox"]').focus();
+  }
+  function posTour() {
+    const box = $('tour'), a = box.querySelector('.tour-alvo'), seta = box.querySelector('.tour-seta'), bal = box.querySelector('.tour-balao');
+    const W = innerWidth, H = innerHeight;
+    bal.style.left = Math.max(10, (W - Math.min(W - 20, 400)) / 2) + 'px'; bal.style.width = Math.min(W - 20, 400) + 'px';
+    if (!TOUR.alvo) {
+      a.hidden = seta.hidden = true; box.querySelector('.tour-fundo').hidden = false;
+      bal.style.top = Math.max(20, (H - bal.offsetHeight) / 2) + 'px'; return;
+    }
+    box.querySelector('.tour-fundo').hidden = true;
+    const r = TOUR.alvo.getBoundingClientRect(), pad = 6;
+    Object.assign(a.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+    a.hidden = false; seta.hidden = false;
+    const cx = Math.min(W - 24, Math.max(24, r.left + r.width / 2));
+    const embaixo = r.top + r.height / 2 < H / 2;   // alvo no alto → balão embaixo (seta para cima)
+    if (embaixo) {
+      seta.textContent = '▲'; seta.className = 'tour-seta cima';
+      seta.style.left = (cx - 14) + 'px'; seta.style.top = (r.bottom + pad + 4) + 'px';
+      bal.style.top = Math.min(H - bal.offsetHeight - 10, r.bottom + pad + 40) + 'px';
+    } else {
+      seta.textContent = '▼'; seta.className = 'tour-seta baixo';
+      seta.style.left = (cx - 14) + 'px'; seta.style.top = (r.top - pad - 34) + 'px';
+      bal.style.top = Math.max(10, r.top - pad - 40 - bal.offsetHeight) + 'px';
+    }
+  }
+  function fimTour() {
+    const box = $('tour'); if (box) box.hidden = true; TOUR = null; document.body.style.overflow = '';
+    try { localStorage.setItem('vp_tour', '1'); } catch (e) { /* ok */ }
+    toast('O TUTORIAL FICA EM MAIS → 🎓 TUTORIAL');
   }
 
   // ═════════ RELATÓRIO EM PDF (formato de /pdf/relatorio.js, o mesmo do HUB) ═════════
@@ -1248,7 +1403,7 @@
 
   // ═════════ cliques gerais ═════════
   $('app').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-local],[data-pdf],[data-es-ini],[data-es-turno],[data-es-tipo],[data-es-dow],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
+    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-local],[data-pdf],[data-fonte],[data-tour],[data-es-ini],[data-es-turno],[data-es-tipo],[data-es-dow],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
     if (!b) return;
     const ds = b.dataset;
     if (ds.ir) return mostrar(ds.ir);
@@ -1266,6 +1421,8 @@
     }
     if (ds.local) return mostrar('local', { id: ds.local, tipo: ds.localTipo });
     if (ds.pdf) return gerarPdf(ds.pdf);
+    if (ds.fonte) { aplicarFonte(ds.fonte); toast('LETRA ' + FONTES[ds.fonte][0].toUpperCase() + ' ✓'); return mostrar('fonte'); }
+    if (ds.tour) { if (ds.tour === 'guia') { location.href = 'tutorial/'; return; } return iniciarTour(); }
     if (ds.esIni) { $('es-ini').value = ds.esIni; return previaEscala(); }
     if (ds.esDow) { b.classList.toggle('on'); return previaEscala(); }
     if (ds.esTurno) {
@@ -1467,5 +1624,5 @@
   iniciarNuvem().catch(() => {});
 
   // para testes automatizados
-  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico, relatorioMes: relatorioMes };
+  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico, relatorioMes: relatorioMes, ir: (t, a) => mostrar(t, a), tour: () => iniciarTour() };
 })();

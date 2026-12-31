@@ -21,3 +21,7 @@ Vale para TODA alteração entregue, por menor que seja:
   `usuarios/{uid}/dados/principal`. Campos usados pelo Financeiro (contrato, ver README): `locais[].{id,nome}` e
   `plantoes[].{id,localId,data,valor,status,pagarEm,recebido}` — mudou algum → ajustar o Financeiro junto.
 - PDF: `relatorioMes()` no formato de `/pdf/relatorio.js`; `window.vigiaRelatorio` é usado pelo HUB.
+- Tutorial (v1.7.0): tour em `app.js` (`PASSOS_TOUR`) e guia em `tutorial/` com prints gerados por
+  `tutorial/ferramentas/gerar-prints.js`. Mudou tela, texto de botão ou seletor citado → atualizar o tour/guia e rodar
+  o script de novo (só dados fictícios nos prints). Tamanho da letra: `vp_fonte` + `zoom` no body; testar tela nova em
+  Médio e Grande (375 px) para não sobrepor.

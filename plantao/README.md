@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.6.1** (Mais → Sobre e versões).
+Versão atual: **1.7.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -56,6 +56,22 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
 - **A receber:** plantões feitos (até hoje), sem "Recebi", agrupados por data de pagamento + local + forma.
   "Recebi" aceita valor diferente (glosa, desconto): reparte na proporção de cada plantão.
 - Valores **brutos** (decisão do dono, 30/12/2026).
+
+## v1.7.0 — tutorial, tamanho da letra e Início reorganizado
+- **Início** nesta ordem: onde você está hoje → calendário → escala do mês (`cardEscalaMes`: escala de cada emprego CLT,
+  trocas e conflitos; some se não houver CLT nem trocas) → resumo do mês → plantões do mês → PDF.
+- **Plantões CLT antigos "de escala"** (local CLT, valor 0, não extra, sem recebido/troca) são apagados ao abrir
+  (`limparEscalaAntiga`), com lápide em `apagados` para sumirem também da nuvem e dos outros aparelhos.
+- **Tamanho da letra** (Mais → 🔠): `vp_fonte` = n | m | g, só neste aparelho. Classe `fonte-m`/`fonte-g` no `<html>`
+  (posta já no `<head>` para não piscar) e `zoom` 1,15 / 1,3 no `body`: tudo cresce e se reorganiza. Com letra maior o
+  relógio do topo fica sem ano e sem segundos.
+- **Tour guiado** (`PASSOS_TOUR` em `app.js`, seletores CSS dos alvos): caixa piscando, seta e balão com Pular/‹/Próximo.
+  Fica no `<html>` (fora do `body`) para não sofrer o zoom duas vezes. Abre sozinho depois do 1º local de quem é novo
+  (`vp_tour`); quem já usava recebe só um aviso. Mais → 🎓 Tutorial reabre o tour ou o guia.
+- **Guia com prints** em `tutorial/`: `index.html` (texto), `img/*.webp` e `marcas.js` (posição de cada função, em %).
+  Prints e marcas são gerados por `tutorial/ferramentas/gerar-prints.js` (Playwright, dados fictícios, Firebase simulado
+  em `ferramentas/mock/`). **Mudou uma tela → rode de novo** (`node plantao/tutorial/ferramentas/gerar-prints.js` na raiz)
+  e confira o guia; se um seletor mudar, o script avisa "(sem X em tela)".
 
 ## Dados
 localStorage `vp_dados` (e `vp_sync` para a nuvem). Formato no topo de `app.js`.
