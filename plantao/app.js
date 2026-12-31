@@ -38,10 +38,12 @@
   const TURNOS = {
     dia: { e: '☀️', n: 'Dia', d: 'plantão diurno' },
     noite: { e: '🌙', n: 'Noite', d: 'plantão noturno' },
-    h24: { e: '🔁', n: '24 h', d: 'plantão de 24 horas' },
+    h24: { e: '24h', n: '24 h', d: 'plantão de 24 horas' },
     diaria: { e: '📅', n: 'Diária', d: 'diária' }
   };
   const ORDEM_T = ['dia', 'noite', 'h24', 'diaria'];
+  /* Ícone do turno em HTML: sol, lua e o selo "24h" (v1.2.0). Em texto puro (toast) vale TURNOS[t].e. */
+  const ic = (t) => t === 'h24' ? '<span class="i24">24h</span>' : (TURNOS[t] || TURNOS.dia).e;
   const FORMAS = { pix: 'Pix', transferencia: 'Transferência', deposito: 'Depósito', dinheiro: 'Dinheiro', contracheque: 'Contracheque', outro: 'Outro' };
   const TIPOS = {
     homecare: { e: '🏠', n: 'Homecare', d: 'Atendimento domiciliar ou avulso: recebe por plantão ou diária' },
@@ -159,11 +161,13 @@
   let tela = 'inicio', telaArg = null;
   const TELAS_FAB = ['inicio', 'semana', 'mes', 'receber'];
   function mostrar(t, arg) {
-    if (!D.cfg.perfil && t !== 'perfil') { t = 'perfil'; arg = { primeira: true }; }
+    const novato = !D.locais.length && !D.plantoes.length;   // v1.2.0: abre direto no cadastro do local
+    if (novato && t !== 'local') { t = 'local'; arg = { id: 'novo', primeiro: true }; }
     tela = t; telaArg = arg === undefined ? null : arg;
     document.querySelectorAll('#bottom-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tela === t ||
-      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre', 'pdf'].indexOf(t) >= 0 && D.cfg.perfil)));
+      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre', 'pdf'].indexOf(t) >= 0 && !novato)));
     $('fab').hidden = TELAS_FAB.indexOf(t) < 0;
+    $('bottom-nav').hidden = novato;
     const fn = { inicio: telaInicio, semana: telaSemana, mes: telaMes, receber: telaReceber, mais: telaMais, locais: telaLocais,
       local: telaLocal, perfil: telaPerfil, conta: telaConta, pdf: telaPdf, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
     $('app').innerHTML = fn(telaArg) || '';
@@ -178,17 +182,17 @@
     const pag = p.recebido ? '✓ recebido ' + dataBr(p.recebido.data) : p.valor > 0 && p.pagarEm ? (fut ? 'previsto ' : 'paga ') + dataBr(p.pagarEm) + ' · ' + (FORMAS[p.forma] || '') :
       local(p.localId) && local(p.localId).tipo === 'clt' && !p.extra ? 'escala (no salário)' : '';
     return '<div class="pl' + (p.status === 'cancelado' ? ' cancelado' : '') + (fut ? ' futuro' : '') + '" data-edit="' + p.id + '" role="button" tabindex="0">' +
-      '<span class="e" aria-hidden="true">' + T.e + '</span><div class="meio"><b>' + esc(nomeLocal(p.localId)) + '</b><small>' +
+      '<span class="e" aria-hidden="true">' + ic(p.turno) + '</span><div class="meio"><b>' + esc(nomeLocal(p.localId)) + '</b><small>' +
       (comData ? DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data) + ' · ' : '') + T.n + (p.status === 'cancelado' ? ' · cancelado' : pag ? ' · ' + esc(pag) : '') +
       '</small></div><span class="v">' + (p.valor > 0 ? brl(p.valor) : '—') + '</span></div>';
   }
   function contagem(L) {
     const c = { dia: 0, noite: 0, h24: 0, diaria: 0 };
     L.filter(valido).forEach((p) => { c[p.turno] = (c[p.turno] || 0) + 1; });
-    return ORDEM_T.filter((t) => c[t]).map((t) => TURNOS[t].e + ' ' + c[t] + ' ' + TURNOS[t].n.toLowerCase()).join(' · ') || 'nenhum plantão';
+    return ORDEM_T.filter((t) => c[t]).map((t) => ic(t) + ' ' + c[t] + (t === 'h24' ? '' : ' ' + TURNOS[t].n.toLowerCase())).join(' · ') || 'nenhum plantão';
   }
   const somaV = (L) => L.filter(valido).reduce((s, p) => s + (p.valor || 0), 0);
-  function iconesDia(L) { return L.filter(valido).map((p) => (TURNOS[p.turno] || {}).e).join(''); }
+  function iconesDia(L) { return L.filter(valido).map((p) => ic(p.turno)).join(''); }
   function inicioSemana(s) { const d = dt(s); return somaDias(s, -d.getDay()); }
 
   /* Atalhos: as combinações local + turno mais lançadas nos últimos 90 dias. */
@@ -201,30 +205,33 @@
   }
 
   // ═════════ INÍCIO ═════════
-  function telaInicio() {
-    const h = hoje(), H = plantoesDe(h, h), ini = inicioSemana(h), fim = somaDias(ini, 6), S = plantoesDe(ini, fim);
-    const mesIni = h.slice(0, 8) + '01', mesFim = diaDoMes(+h.slice(0, 4), +h.slice(5, 7) - 1, 31), M = plantoesDe(mesIni, mesFim);
-    const at = atalhos();
-    let tira = '';
-    for (let i = 0; i < 7; i++) {
-      const k = somaDias(ini, i), L = S.filter((p) => p.data === k);
-      tira += '<button type="button" class="' + (k === h ? 'hoje' : '') + '" data-dia="' + k + '">' + DOW[i] + '<b>' + k.slice(8) + '</b><span class="ic">' + iconesDia(L) + '</span></button>';
+  /* Calendário do mês: tocar no dia abre o lançamento daquele dia (v1.2.0). */
+  function htmlCal(ref) {
+    const h = hoje(), a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1, fim = diaDoMes(a, m, 31), M = plantoesDe(ref + '-01', fim);
+    const ant = iso(new Date(a, m - 1, 1, 12)).slice(0, 7), prox = iso(new Date(a, m + 1, 1, 12)).slice(0, 7);
+    let cal = DOW.map((d) => '<span class="cab">' + d + '</span>').join('');
+    for (let i = 0, pri = new Date(a, m, 1).getDay(); i < pri; i++) cal += '<button type="button" class="vazio" tabindex="-1" aria-hidden="true"></button>';
+    for (let d = 1, ult = +fim.slice(8); d <= ult; d++) {
+      const k = ref + '-' + pad(d), L = M.filter((p) => p.data === k);
+      cal += '<button type="button" class="' + (k === h ? 'hoje' : '') + '" data-cal="' + k + '" aria-label="' + d + ' de ' + MESES[m] + ', lançar plantão">' + d + '<span class="ic">' + iconesDia(L) + '</span></button>';
     }
-    const grupos = gruposAReceber().slice(0, 3);
-    const aRec = gruposAReceber().reduce((s, g) => s + g.total, 0);
+    return '<div class="navper"><button type="button" class="btn" data-mes="' + ant + '" aria-label="Mês anterior">‹</button>' +
+      '<span class="t">' + MESES[m] + ' ' + a + '</span><button type="button" class="btn" data-mes="' + prox + '" aria-label="Próximo mês">›</button></div>' +
+      '<div class="cal">' + cal + '</div>' + (ref !== h.slice(0, 7) ? '<button type="button" class="btn mini" data-mes="' + h.slice(0, 7) + '" style="margin-top:10px">VOLTAR PARA HOJE</button>' : '');
+  }
+  function telaInicio(arg) {
+    const h = hoje(), ref = (arg && arg.mes) || h.slice(0, 7), a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1;
+    const M = plantoesDe(ref + '-01', diaDoMes(a, m, 31)), at = atalhos();
+    const grupos = gruposAReceber(), aRec = grupos.reduce((s, g) => s + g.total, 0);
     return '<p class="saudacao">' + saudacao() + '</p>' +
-      '<button type="button" class="btn roxo cheio grande full" data-novo="' + h + '" style="margin-top:0">+ LANÇAR PLANTÃO</button>' +
-      (at.length ? '<div class="atalhos-pl">' + at.map((a) => '<button type="button" class="chip" data-atalho="' + a[0] + '|' + a[1] + '">' + TURNOS[a[1]].e + ' ' + esc(nomeLocal(a[0])) + '<small>hoje · ' + TURNOS[a[1]].n + '</small></button>').join('') + '</div>' : '') +
-      '<div class="card" style="margin-top:14px"><h2>📍 HOJE · ' + DOW_L[new Date().getDay()].toUpperCase() + '</h2>' +
-      (H.length ? H.map((p) => linhaPlantao(p)).join('') : '<p class="vazio">Nenhum plantão lançado hoje.</p>') + '</div>' +
-      '<div class="card"><h2>🗓️ ESTA SEMANA</h2><div class="tira">' + tira + '</div>' +
-      '<div class="total"><span>' + contagem(S) + '</span><span class="num">' + brl(somaV(S)) + '</span></div></div>' +
-      '<div class="card"><h2>📅 ' + MESES[new Date().getMonth()].toUpperCase() + '</h2><div class="stats">' +
+      '<div class="card">' + htmlCal(ref) + '<p class="dim" style="font-size:12px;margin-top:8px;text-align:center">Toque no dia para lançar o plantão</p></div>' +
+      (at.length ? '<div class="atalhos-pl" style="margin:-4px 0 14px">' + at.map((x) => '<button type="button" class="chip" data-atalho="' + x[0] + '|' + x[1] + '">' + ic(x[1]) + ' ' + esc(nomeLocal(x[0])) + '<small>hoje · ' + TURNOS[x[1]].n + '</small></button>').join('') + '</div>' : '') +
+      '<div class="card"><h2>📅 ' + MESES[m].toUpperCase() + '</h2><div class="stats">' +
       '<div class="stat"><div class="v roxo">' + M.filter((p) => valido(p) && p.data <= h).length + '</div><div class="r">plantões feitos</div></div>' +
       '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto do mês' + (M.some((p) => valido(p) && p.data > h) ? ' (com a escala)' : '') + '</div></div>' +
       '</div><p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p></div>' +
       '<div class="card"><h2>💰 PRÓXIMOS RECEBIMENTOS</h2>' +
-      (grupos.length ? grupos.map(htmlGrupo).join('') + '<div class="total"><span>Total a receber</span><span class="num">' + brl(aRec) + '</span></div>' +
+      (grupos.length ? grupos.slice(0, 3).map(htmlGrupo).join('') + '<div class="total"><span>Total a receber</span><span class="num">' + brl(aRec) + '</span></div>' +
         '<button type="button" class="btn full" data-ir="receber">VER TUDO A RECEBER</button>' : '<p class="vazio">Nada a receber agora.</p>') + '</div>';
   }
   function saudacao() {
@@ -240,7 +247,7 @@
       const k = somaDias(ini, i), L = S.filter((p) => p.data === k);
       dias += '<div class="dia' + (k === h ? ' hoje' : '') + '"><div class="rot">' + DOW[i] + '<b>' + dataBr(k) + '</b></div><div class="blocos">' +
         L.map((p) => '<button type="button" class="bloco ' + p.turno + (p.status === 'cancelado' ? ' cancelado' : '') + '" data-edit="' + p.id + '">' +
-          '<span aria-hidden="true">' + TURNOS[p.turno].e + '</span><span class="nm">' + esc(nomeLocal(p.localId)) + '</span><span class="v">' + (p.valor > 0 ? brl(p.valor) : TURNOS[p.turno].n) + '</span></button>').join('') +
+          '<span aria-hidden="true">' + ic(p.turno) + '</span><span class="nm">' + esc(nomeLocal(p.localId)) + '</span><span class="v">' + (p.valor > 0 ? brl(p.valor) : TURNOS[p.turno].n) + '</span></button>').join('') +
         '<button type="button" class="mais-dia" data-novo="' + k + '">+ plantão em ' + DOW_L[i] + '</button></div></div>';
     }
     return '<div class="navper"><button type="button" class="btn" data-sem="' + somaDias(ini, -7) + '" aria-label="Semana anterior">‹</button>' +
@@ -254,24 +261,13 @@
   // ═════════ MÊS ═════════
   function telaMes(arg) {
     const h = hoje(), ref = (arg && arg.mes) || h.slice(0, 7), a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1;
-    const ini = ref + '-01', fim = diaDoMes(a, m, 31), M = plantoesDe(ini, fim), sel = arg && arg.dia;
-    const ant = iso(new Date(a, m - 1, 1, 12)).slice(0, 7), prox = iso(new Date(a, m + 1, 1, 12)).slice(0, 7);
-    let cal = DOW.map((d) => '<span class="cab">' + d + '</span>').join('');
-    const pri = new Date(a, m, 1).getDay();
-    for (let i = 0; i < pri; i++) cal += '<button type="button" class="vazio" tabindex="-1" aria-hidden="true"></button>';
-    const ult = +fim.slice(8);
-    for (let d = 1; d <= ult; d++) {
-      const k = ref + '-' + pad(d), L = M.filter((p) => p.data === k);
-      cal += '<button type="button" class="' + (k === h ? 'hoje ' : '') + (k === sel ? 'sel' : '') + '" data-cal="' + k + '">' + d + '<span class="ic">' + iconesDia(L) + '</span></button>';
-    }
+    const ini = ref + '-01', fim = diaDoMes(a, m, 31), M = plantoesDe(ini, fim), sel = null;
     const V = M.filter(valido), feitos = V.filter((p) => p.data <= h), escala = V.filter((p) => p.data > h);
     const rec = V.reduce((s, p) => s + valorRecebido(p), 0), falta = V.filter((p) => !p.recebido && p.valor > 0).reduce((s, p) => s + p.valor, 0);
     const porLocal = {};
     V.forEach((p) => { const o = porLocal[p.localId] = porLocal[p.localId] || { n: 0, v: 0 }; o.n++; o.v += p.valor || 0; });
     const lista = sel ? M.filter((p) => p.data === sel) : M;
-    return '<div class="navper"><button type="button" class="btn" data-mes="' + ant + '" aria-label="Mês anterior">‹</button>' +
-      '<span class="t">' + MESES[m] + ' ' + a + '</span><button type="button" class="btn" data-mes="' + prox + '" aria-label="Próximo mês">›</button></div>' +
-      '<div class="card"><div class="cal">' + cal + '</div></div>' +
+    return '<div class="card">' + htmlCal(ref) + '</div>' +
       '<div class="card"><h2>📊 RESUMO DO MÊS</h2><div class="stats">' +
       '<div class="stat"><div class="v roxo">' + feitos.length + '</div><div class="r">plantões feitos' + (escala.length ? ' · +' + escala.length + ' na escala' : '') + '</div></div>' +
       '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto (plantões do mês)</div></div>' +
@@ -304,7 +300,7 @@
     g.itens.sort((a, b) => a.data < b.data ? -1 : 1);
     return '<div class="grupo' + (d !== null && d < 0 ? ' atraso' : '') + '"><div class="cab"><b>' + esc(nomeLocal(g.localId)) + '</b>' + tag + '</div>' +
       '<div class="lista">' + (g.pagarEm ? 'Pagamento ' + DOW_L[dt(g.pagarEm).getDay()] + ', ' + dataBr(g.pagarEm, true) : 'Sem data de pagamento') + ' · ' + esc(FORMAS[g.forma] || 'forma não definida') + '<br>' +
-      g.itens.map((p) => DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data) + ' ' + TURNOS[p.turno].e + ' ' + brl(p.valor)).join(' · ') + '</div>' +
+      g.itens.map((p) => DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data) + ' ' + ic(p.turno) + ' ' + brl(p.valor)).join(' · ') + '</div>' +
       '<div class="tot"><span class="num">' + brl(g.total) + '</span><button type="button" class="btn mini roxo" data-recebi="' + esc(g.k) + '">✓ RECEBI</button></div></div>';
   }
   function telaReceber() {
@@ -368,7 +364,7 @@
   function telaLocais() {
     const at = locaisAtivos(), arq = D.locais.filter((l) => l.arquivado);
     const linha = (l) => {
-      const vs = ORDEM_T.filter((t) => l.valores && l.valores[t] > 0).map((t) => TURNOS[t].e + ' ' + brl(l.valores[t])).join(' · ') || 'sem valor fixo';
+      const vs = ORDEM_T.filter((t) => l.valores && l.valores[t] > 0).map((t) => ic(t) + ' ' + brl(l.valores[t])).join(' · ') || 'sem valor fixo';
       return '<div class="pl" data-local="' + l.id + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (TIPOS[l.tipo] || TIPOS.homecare).e + '</span><div class="meio"><b>' + esc(l.nome) +
         ' <span class="tag ' + l.tipo + '">' + (TIPOS[l.tipo] || TIPOS.homecare).n + '</span></b><small>' + vs + '<br>' + esc(textoRegra(l.regra)) + ' · ' + esc(FORMAS[l.forma] || '') + '</small></div><span class="v">›</span></div>';
     };
@@ -387,8 +383,9 @@
     const formas = Object.keys(FORMAS).map((f) => '<option value="' + f + '"' + (l.forma === f ? ' selected' : '') + '>' + FORMAS[f] + '</option>').join('');
     const dows = DOW_L.map((d, i) => '<option value="' + i + '"' + ((r.dow | 0) === i ? ' selected' : '') + '>' + d + '</option>').join('');
     const v = l.valores || {};
-    return '<div class="card"><h2>' + (novo ? '➕ NOVO LOCAL' : '✏️ ' + esc(l.nome)) + '</h2>' +
-      (arg && arg.primeiro ? '<p class="dica">Cadastre o primeiro local onde você dá plantão. Depois, lançar um plantão leva poucos toques.</p>' : '') +
+    const pri = arg && arg.primeiro;
+    return '<div class="card"><h2>' + (pri ? '👋 CADASTRE SEU LOCAL DE PLANTÃO' : novo ? '➕ NOVO LOCAL' : '✏️ ' + esc(l.nome)) + '</h2>' +
+      (pri ? '<p style="margin-bottom:4px">Onde você dá plantão, quanto cobra e como recebe. Depois é só tocar no dia do calendário para lançar.</p>' : '') +
       '<input type="hidden" id="lf-id" value="' + (novo ? '' : l.id) + '">' +
       '<label for="lf-nome">Nome (hospital, clínica, paciente, empresa)</label><input id="lf-nome" maxlength="40" value="' + esc(l.nome) + '" placeholder="ex: Hospital Central">' +
       '<label>Tipo</label><div class="chips" id="lf-tipo">' + Object.keys(TIPOS).map((k) => '<button type="button" class="chip' + (l.tipo === k ? ' on' : '') + '" data-tipo="' + k + '">' + TIPOS[k].e + ' ' + TIPOS[k].n + '</button>').join('') + '</div>' +
@@ -408,7 +405,7 @@
       '<p class="prev-pag" id="lf-prev"></p>' +
       '<button type="button" class="btn roxo cheio full" id="lf-salvar">SALVAR LOCAL</button>' +
       (novo ? '' : '<div class="acoes-folha"><button type="button" class="btn" id="lf-arq">' + (l.arquivado ? 'DESARQUIVAR' : 'ARQUIVAR') + '</button><button type="button" class="btn perigo" id="lf-del">EXCLUIR</button></div>') +
-      '</div><button type="button" class="btn full" data-ir="' + (arg && arg.primeiro ? 'inicio' : 'locais') + '">‹ VOLTAR</button>';
+      '</div>' + (pri && !D.locais.length ? '' : '<button type="button" class="btn full" data-ir="' + (pri ? 'inicio' : 'locais') + '">‹ VOLTAR</button>');
   }
   function lerRegra() {
     const t = $('lf-regra').value, r = { tipo: t };
@@ -468,10 +465,11 @@
       // regra nova vale para os plantões AINDA NÃO RECEBIDOS deste local (a data prevista é recalculada)
       let n = 0;
       if (regraMudou) D.plantoes.forEach((p) => { if (p.localId === l.id && !p.recebido && !p.pagarManual && p.valor > 0) { p.pagarEm = calcPagamento(p.data, regra); toque(p); n++; } });
-      salvar(); toast('LOCAL SALVO ✓' + (n ? ' · ' + n + ' pagamento(s) recalculado(s)' : ''));
+      if (!D.cfg.perfil) { D.cfg.perfil = tipo; D.cfg.mod = Date.now(); }
+      salvar();
       const primeiro = telaArg && telaArg.primeiro;
+      toast(primeiro ? 'PRONTO ✓ TOQUE NUM DIA DO CALENDÁRIO PARA LANÇAR' : 'LOCAL SALVO ✓' + (n ? ' · ' + n + ' pagamento(s) recalculado(s)' : ''));
       mostrar(primeiro ? 'inicio' : 'locais');
-      if (primeiro) abrirFolha({ data: hoje(), localId: l.id });
     };
     if ($('lf-arq')) $('lf-arq').onclick = () => { const l = local($('lf-id').value); l.arquivado = !l.arquivado; toque(l); salvar(); toast(l.arquivado ? 'LOCAL ARQUIVADO' : 'LOCAL DE VOLTA ✓'); mostrar('locais'); };
     if ($('lf-del')) $('lf-del').onclick = async () => {
@@ -488,7 +486,7 @@
   function aplicarLocalTurno() {
     const l = local(F.localId); if (!l) return;
     const ts = turnosDoLocal(l);
-    if (!F.turno || (!F.editId && ts.indexOf(F.turno) < 0)) F.turno = ts[0];
+    if (!F.turno || (!F.editId && !F.turnoFixo && ts.indexOf(F.turno) < 0)) F.turno = ts[0];
     if (l.tipo === 'clt') { if (F.extra === undefined || F.extra === null) F.extra = ORDEM_T.some((k) => l.valores && l.valores[k] > 0); }
     else F.extra = null;
     F.valor = l.tipo === 'clt' && !F.extra ? 0 : (l.valores && l.valores[F.turno]) || 0;
@@ -505,13 +503,36 @@
       const ult = D.plantoes.slice().sort((a, b) => (b.mod || 0) - (a.mod || 0)).find((p) => local(p.localId) && !local(p.localId).arquivado);
       F = { localId: o.localId || (ult ? ult.localId : locaisAtivos()[0].id), turno: o.turno || null, data: o.data || hoje(), obs: '', extra: null };
       if (!local(F.localId) || local(F.localId).arquivado) F.localId = locaisAtivos()[0].id;
+      // v1.2.0: lançamento novo começa pela pergunta do turno (☀️ / 🌙 / 24h); atalho já sabe local e turno
+      F.passo = o.turno ? 'dados' : 'turno'; F.turnoFixo = !!o.turno;
       aplicarLocalTurno();
     }
     desenharFolha(); $('folha').hidden = false;
     document.body.style.overflow = 'hidden';
   }
   function fecharFolha() { $('folha').hidden = true; F = null; document.body.style.overflow = ''; }
+  function desenharPasso() {
+    const d = dt(F.data), cab = '<h2 id="folha-tit">' + DOW_L[d.getDay()].toUpperCase() + ' · ' + dataBr(F.data, true) +
+      '<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>';
+    if (F.passo === 'turno') {
+      const L = plantoesDe(F.data, F.data), diaria = locaisAtivos().some((x) => x.valores && x.valores.diaria > 0);
+      $('folha-box').innerHTML = cab +
+        (L.length ? '<h3>JÁ LANÇADOS NESTE DIA</h3>' + L.map((x) => linhaPlantao(x).replace('data-edit=', 'data-f-edit=')).join('') : '') +
+        '<h3>' + (L.length ? 'LANÇAR OUTRO PLANTÃO' : 'QUAL PLANTÃO?') + '</h3><div class="turno-grande">' +
+        ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="tg-' + t + '" data-f-passo-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
+        (diaria ? '<button type="button" class="chip" data-f-passo-turno="diaria" style="margin-top:8px;width:100%;text-align:center">📅 Diária</button>' : '') +
+        '<p class="dim" style="font-size:12px;margin-top:10px">O plantão noturno conta no dia em que começa.</p>';
+      return;
+    }
+    const t = F.turno;   // passo 'local'
+    $('folha-box').innerHTML = cab + '<p class="dim" style="font-size:13px">' + ic(t) + ' ' + TURNOS[t].d + '</p><h3>ONDE?</h3><div class="perfis">' +
+      locaisAtivos().map((x) => '<button type="button" class="chip" data-f-escolhe-local="' + x.id + '">' + esc(x.nome) +
+        '<small>' + (x.valores && x.valores[t] > 0 ? brl(x.valores[t]) : x.tipo === 'clt' ? 'CLT · escala ou extra' : 'sem valor de ' + TURNOS[t].n.toLowerCase() + ' cadastrado') + '</small></button>').join('') +
+      '<button type="button" class="chip novo" data-f="novo-local">+ novo local</button></div>' +
+      '<button type="button" class="btn full" data-f="voltar">‹ VOLTAR</button>';
+  }
   function desenharFolha() {
+    if (!F.editId && (F.passo === 'turno' || F.passo === 'local')) return desenharPasso();
     const l = local(F.localId), p = F.editId && D.plantoes.find((x) => x.id === F.editId);
     const locs = D.locais.filter((x) => !x.arquivado || x.id === F.localId);
     const ts = turnosDoLocal(l);
@@ -520,7 +541,7 @@
     $('folha-box').innerHTML = '<h2 id="folha-tit">' + (F.editId ? '✏️ PLANTÃO' : '+ LANÇAR PLANTÃO') + '<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>' +
       '<h3>LOCAL</h3><div class="chips">' + locs.map((x) => '<button type="button" class="chip' + (x.id === F.localId ? ' on' : '') + '" data-f-local="' + x.id + '">' + esc(x.nome) + '</button>').join('') +
       (F.editId ? '' : '<button type="button" class="chip novo" data-f="novo-local">+ local</button>') + '</div>' +
-      '<h3>TURNO</h3><div class="turnos">' + ORDEM_T.map((t) => '<button type="button" class="chip' + (t === F.turno ? ' on' : '') + '" data-f-turno="' + t + '"' + (ts.indexOf(t) < 0 && t !== F.turno ? ' style="opacity:.45"' : '') + '><span class="e" aria-hidden="true">' + TURNOS[t].e + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
+      '<h3>TURNO</h3><div class="turnos">' + ORDEM_T.map((t) => '<button type="button" class="chip' + (t === F.turno ? ' on' : '') + '" data-f-turno="' + t + '"' + (ts.indexOf(t) < 0 && t !== F.turno ? ' style="opacity:.45"' : '') + '><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
       (l && l.tipo === 'clt' ? '<h3>CLT</h3><div class="chips"><button type="button" class="chip' + (!F.extra ? ' on' : '') + '" data-f-extra="0">Escala<small>já no salário</small></button><button type="button" class="chip' + (F.extra ? ' on' : '') + '" data-f-extra="1">Extra<small>pago à parte</small></button></div>' : '') +
       '<div class="linha"><div><label for="ff-data">Data (início)</label><input type="date" id="ff-data" value="' + F.data + '"></div>' +
       '<div><label for="ff-valor">Valor (R$)</label><input id="ff-valor" class="num" inputmode="decimal" value="' + fmtNum(F.valor) + '"' + (l && l.tipo === 'clt' && !F.extra ? ' disabled' : '') + '></div></div>' +
@@ -535,7 +556,8 @@
         '<button type="button" class="btn roxo cheio largo" data-f="salvar">SALVAR</button>' +
         (p && p.recebido ? '<button type="button" class="btn largo" data-f="desreceber">DESFAZER "RECEBI"</button>' : '') +
         '<button type="button" class="btn amarelo" data-f="cancelar">' + (p && p.status === 'cancelado' ? 'REATIVAR' : 'CANCELADO') + '</button><button type="button" class="btn perigo" data-f="excluir">EXCLUIR</button>' :
-        '<button type="button" class="btn roxo cheio largo" data-f="salvar">SALVAR</button><button type="button" class="btn largo" data-f="outro">SALVAR E LANÇAR OUTRO</button>') + '</div>';
+        '<button type="button" class="btn roxo cheio largo" data-f="salvar">SALVAR</button><button type="button" class="btn largo" data-f="outro">SALVAR E LANÇAR OUTRO</button>' +
+        '<button type="button" class="btn largo" data-f="voltar">‹ VOLTAR</button>') + '</div>';
   }
   function lerFolhaCampos() {
     if ($('ff-data')) F.data = $('ff-data').value || F.data;
@@ -562,15 +584,25 @@
     toast('PLANTÃO SALVO ✓ ' + TURNOS[p.turno].e + ' ' + (p.valor > 0 ? brl(p.valor) + (p.pagarEm ? ' · paga ' + dataBr(p.pagarEm) : '') : ''));
     if (outro) {   // mesmo dia e mesmo local; o próximo turno da lista
       const ts = turnosDoLocal(l), prox = ts[(ts.indexOf(F.turno) + 1) % ts.length];
-      F = { localId: F.localId, turno: prox, data: F.data, obs: '', extra: null }; aplicarLocalTurno(); desenharFolha(); redesenhar();
+      F = { localId: F.localId, turno: prox, data: F.data, obs: '', extra: null, passo: 'turno' }; aplicarLocalTurno(); desenharFolha(); redesenhar();
       $('folha-box').scrollTop = 0;
     } else { fecharFolha(); redesenhar(); }
   }
   $('folha').addEventListener('click', async (e) => {
     if (e.target === $('folha')) return fecharFolha();
+    const ed = e.target.closest('[data-f-edit]'); if (ed && F) return abrirFolha({ editId: ed.dataset.fEdit });
     const b = e.target.closest('button'); if (!b || !F) return;
+    if (b.dataset.fPassoTurno) {
+      F.turno = b.dataset.fPassoTurno; F.turnoFixo = true;
+      const at = locaisAtivos();
+      if (at.length === 1) { F.localId = at[0].id; F.extra = null; aplicarLocalTurno(); F.passo = 'dados'; }
+      else F.passo = 'local';
+      return desenharFolha();
+    }
+    if (b.dataset.fEscolheLocal) { F.localId = b.dataset.fEscolheLocal; F.extra = null; aplicarLocalTurno(); F.passo = 'dados'; return desenharFolha(); }
+    if (b.dataset.f === 'voltar') { F.passo = F.passo === 'dados' && locaisAtivos().length > 1 ? 'local' : 'turno'; return desenharFolha(); }
     if (b.dataset.fLocal) { lerFolhaCampos(); F.localId = b.dataset.fLocal; F.extra = null; aplicarLocalTurno(); desenharFolha(); return; }
-    if (b.dataset.fTurno) { lerFolhaCampos(); F.turno = b.dataset.fTurno; const l = local(F.localId); if (l && !(l.tipo === 'clt' && !F.extra)) F.valor = (l.valores && l.valores[F.turno]) || 0; desenharFolha(); return; }
+    if (b.dataset.fTurno) { lerFolhaCampos(); F.turno = b.dataset.fTurno; F.turnoFixo = true; const l = local(F.localId); if (l && !(l.tipo === 'clt' && !F.extra)) F.valor = (l.valores && l.valores[F.turno]) || 0; desenharFolha(); return; }
     if (b.dataset.fExtra) { lerFolhaCampos(); F.extra = b.dataset.fExtra === '1'; const l = local(F.localId); F.valor = F.extra ? (l.valores && l.valores[F.turno]) || 0 : 0; desenharFolha(); return; }
     const f = b.dataset.f;
     if (f === 'fechar') return fecharFolha();
@@ -686,8 +718,8 @@
     if (ds.atalho) { const a = ds.atalho.split('|'); return abrirFolha({ localId: a[0], turno: a[1], data: hoje() }); }
     if (ds.dia) return mostrar('semana', { ini: inicioSemana(ds.dia) });
     if (ds.sem) return mostrar('semana', { ini: ds.sem });
-    if (ds.mes) return mostrar('mes', { mes: ds.mes });
-    if (ds.cal) return mostrar('mes', { mes: ds.cal.slice(0, 7), dia: telaArg && telaArg.dia === ds.cal ? null : ds.cal });
+    if (ds.mes) return mostrar(tela === 'inicio' ? 'inicio' : 'mes', { mes: ds.mes });
+    if (ds.cal) return abrirFolha({ data: ds.cal });
     if (ds.recebi) return receberGrupo(ds.recebi);
     if (ds.desfazer) {
       const ids = ds.desfazer.split(','); if (!(await confirmar('Desfazer este recebimento? Os plantões voltam para "A receber".', { sim: 'Desfazer' }))) return;
@@ -707,7 +739,7 @@
   });
   $('app').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); } });
   $('app').addEventListener('change', (e) => { if (e.target.id === 'b-imp' && e.target.files[0]) importar(e.target.files[0]); });
-  $('fab').onclick = () => abrirFolha({ data: tela === 'mes' && telaArg && telaArg.dia ? telaArg.dia : hoje() });
+  $('fab').onclick = () => abrirFolha({ data: hoje() });
   document.querySelectorAll('#bottom-nav button').forEach((b) => { b.onclick = () => mostrar(b.dataset.tela); });
 
   function exportar() {

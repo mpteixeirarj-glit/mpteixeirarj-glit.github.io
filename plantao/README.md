@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.1.0** (Mais → Sobre e versões).
+Versão atual: **1.2.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -19,7 +19,10 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
 ```
 
 ## Como funciona
-- **Perfil:** Homecare, CLT ou os dois — define os padrões dos locais novos.
+- **Primeira abertura (v1.2.0):** direto no cadastro do local (tipo Homecare/CLT, valores, regra e forma de
+  pagamento); depois, a tela inicial é o calendário. Tocar no dia abre o lançamento em passos:
+  turno (☀️ Dia / 🌙 Noite / 24h, e Diária se algum local tiver) → local (pula se só houver um) → valor e pagamento.
+- **Perfil** (Mais): Homecare, CLT ou os dois — só define os padrões dos locais novos (o 1º local já define).
 - **Local:** nome, tipo (Homecare / CLT), valor do plantão de dia, noite, 24 h e da diária, regra de
   pagamento (escolhida pela pessoa) e forma (Pix, transferência, depósito, dinheiro, contracheque, outro).
 - **Regras de pagamento:** no dia; N dias depois; toda semana num dia fixo; dia fixo do mês seguinte;

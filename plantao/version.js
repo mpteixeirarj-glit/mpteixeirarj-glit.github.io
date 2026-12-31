@@ -1,8 +1,15 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.1.0';
+self.VP_VERSAO = '1.2.0';
 self.VP_NOVIDADES = [
+  { v: '1.2.0', data: '31/12/2026', itens: [
+    'Ao abrir pela primeira vez, o app vai direto para o cadastro do local de plantão (valores, quando paga e a forma de pagamento)',
+    'O calendário agora é a tela inicial: toque no dia para lançar o plantão',
+    'O lançamento começa pela pergunta "Qual plantão?" com botões grandes: ☀️ Dia, 🌙 Noite ou 24h; depois o local (se houver mais de um) e a confirmação do valor',
+    'Ao tocar num dia que já tem plantão, eles aparecem no topo para conferir ou editar',
+    'O plantão de 24 horas ganhou o selo "24h" no calendário, na semana e nas listas'
+  ] },
   { v: '1.1.0', data: '31/12/2026', itens: [
     'Relatório em PDF (Mais → Relatório em PDF, ou o botão no fim da tela Mês): resumo, plantões por local, cada plantão com a situação do pagamento, o que entrou no mês e o que falta receber',
     'O Vigia Plantão entra no Relatório do mês do HUB, junto com os outros Vigias',
