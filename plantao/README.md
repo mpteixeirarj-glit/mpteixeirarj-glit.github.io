@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.8.0** (Mais → Sobre e versões).
+Versão atual: **1.9.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -73,7 +73,10 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
   em `ferramentas/mock/`). **Mudou uma tela → rode de novo** (`node plantao/tutorial/ferramentas/gerar-prints.js` na raiz)
   e confira o guia; se um seletor mudar, o script avisa "(sem X em tela)".
 
-## v1.8.0 — treino prático
+## v1.8.0 / v1.9.0 — treinos práticos
+- Três treinos (`data-tour` = `treino-rapido` | `treino` | `treino-clt`; `passosTreino(modo)` e `dadosTreino(modo)`):
+  rápido (só o lançamento), completo (lançar + receber + troca) e CLT (escala do mês + extra; começa sem escala para o
+  Início perguntar). `espera: 'toque'` = avança quando a pessoa toca no alvo (para botões que já vêm marcados).
 - Mais → 🎓 Tutorial → 🎮 Treino prático (`passosTreino()` em `app.js`): mesmo motor do tour, mas o passo com `espera`
   só avança quando a pessoa faz a ação (o app é vigiado a cada 150 ms); `botao` libera o PRÓXIMO; `livre` = área onde
   também pode tocar; `volta` = desfez (ex.: cancelou o "Recebi") → volta um passo. Toques fora da caixa são barrados

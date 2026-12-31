@@ -99,7 +99,7 @@
     <div class="como"><span class="demo-alvo" aria-hidden="true"></span>
       <p style="flex:1;min-width:200px">Nas imagens, a <b>caixa amarela piscando</b> e a <b>seta</b> mostram cada função. Toque num número da lista para a seta ir até ela.
         Os números vão passando sozinhos enquanto a imagem está na tela.</p></div>
-    <p class="dim" style="margin-top:10px;font-size:13px">As telas usam dados de exemplo (locais e nomes fictícios). Prefere aprender fazendo? Em <b>Mais → 🎓 Tutorial → 🎮 Treino prático</b> o app te guia, passo a passo, num lançamento de exemplo (seus dados não são tocados). <a href="#treino">Veja como é</a>.</p>
+    <p class="dim" style="margin-top:10px;font-size:13px">As telas usam dados de exemplo (locais e nomes fictícios). Prefere aprender fazendo? Em <b>Mais → 🎓 Tutorial</b> há três <b>treinos práticos</b> (rápido, completo e CLT): o app te guia passo a passo com dados de exemplo, sem tocar nos seus. <a href="#treino">Veja como é</a>.</p>
     <ul class="sumario">
       <li><a href="#comeco">1. Primeiro acesso: cadastrar o local</a></li>
       <li><a href="#topo">2. O topo do app</a></li>
@@ -113,7 +113,7 @@
       <li><a href="#resumo">10. Resumo</a></li>
       <li><a href="#receber">11. Receber e a ligação com o Financeiro</a></li>
       <li><a href="#menu">12. Mais: locais, letra, PDF, conta, backup</a></li>
-      <li><a href="#treino">13. Treino prático (faça você mesmo)</a></li>
+      <li><a href="#treino">13. Treinos práticos (faça você mesmo)</a></li>
       <li><a href="#icones">14. Tabela de ícones e cores</a></li>
       <li><a href="#duvidas">15. Dúvidas comuns</a></li>
     </ul>
@@ -431,10 +431,12 @@
     <div class="tela" data-img="tutorial">
       <div class="print"><div class="cap">MAIS → TUTORIAL</div></div>
       <div><ol class="leg">
-        <li data-m="treino"><b>🎮 Treino prático</b>: você faz, tocando na tela, com dados de exemplo (veja a parte 13).</li>
+        <li data-m="rapido"><b>⚡ Treino rápido · 1 min</b>: lançar um plantão (dia → turno → local → salvar).</li>
+        <li data-m="completo"><b>🎮 Treino completo · 3 min</b>: lançar, marcar o recebimento e registrar uma troca.</li>
+        <li data-m="clt"><b>🏥 Treino CLT · 2 min</b>: informar a escala do mês e lançar um plantão extra. Os três usam dados de exemplo (veja a parte 13).</li>
         <li data-m="tour"><b>Tour guiado</b>: 1 minuto, com setas e caixas piscando no próprio app.</li>
         <li data-m="guia"><b>Guia completo com imagens</b>: esta página.</li>
-        <li data-m="icones"><b>Ícones do app</b> e as cores do calendário, para consulta rápida.</li>
+
       </ol></div>
     </div>
     <div class="tela" data-img="tour">
@@ -470,9 +472,15 @@
   </section>
 
   <section id="treino">
-    <h2><span class="n">13.</span> TREINO PRÁTICO (FAÇA VOCÊ MESMO)</h2>
-    <p>Em <b>Mais → 🎓 Tutorial → 🎮 Treino prático</b>, o app troca os seus dados por <b>dados de exemplo</b> e te guia em 13 tarefas reais.
+    <h2><span class="n">13.</span> TREINOS PRÁTICOS (FAÇA VOCÊ MESMO)</h2>
+    <p>Em <b>Mais → 🎓 Tutorial</b>, o app troca os seus dados por <b>dados de exemplo</b> e te guia em tarefas reais.
       Cada passo só avança quando você faz o que foi pedido. Nada do treino é salvo nem vai para a nuvem; ao terminar (ou tocar em SAIR), seus plantões voltam.</p>
+    <table>
+      <tr><th>TREINO</th><th>O QUE VOCÊ FAZ</th></tr>
+      <tr><td><b>⚡ Rápido</b><br><span style="color:var(--dim)">1 min · 5 tarefas</span></td><td>Lança um plantão: toca no dia, escolhe o turno e o local, confere e salva. Ideal para o primeiro acesso.</td></tr>
+      <tr><td><b>🎮 Completo</b><br><span style="color:var(--dim)">3 min · 13 tarefas</span></td><td>O lançamento, mais: marcar o recebimento em 💰 Receber e registrar uma troca pelo botão +.</td></tr>
+      <tr><td><b>🏥 CLT</b><br><span style="color:var(--dim)">2 min · 9 tarefas</span></td><td>Informa a escala do mês (tipo 12x36, dia do primeiro plantão, turno) e lança um plantão extra com o valor.</td></tr>
+    </table>
     <div class="tela" data-img="treino">
       <div class="print"><div class="cap">UM PASSO DO TREINO</div></div>
       <div><ol class="leg">
@@ -482,7 +490,7 @@
         <li data-m="sair"><b>Sair</b>: encerra o treino a qualquer momento e devolve os seus dados.</li>
       </ol></div>
     </div>
-    <h3>O QUE VOCÊ FAZ NO TREINO</h3>
+    <h3>O QUE VOCÊ FAZ NO TREINO COMPLETO</h3>
     <ol style="margin:8px 0 8px 22px">
       <li>Toca no dia de hoje no calendário;</li>
       <li>escolhe o turno 🌙 Noite;</li>
@@ -498,6 +506,14 @@
       <li>escolhe o dia que você deixa;</li>
       <li>salva a troca.</li>
     </ol>
+    <div class="tela" data-img="treino-clt">
+      <div class="print"><div class="cap">TREINO CLT · A ESCALA DO MÊS</div></div>
+      <div><ol class="leg">
+        <li data-m="form"><b>A pergunta da escala</b>: quando falta a escala do mês de um emprego CLT, ela aparece no Início. No treino CLT você responde a ela.</li>
+        <li data-m="caixa"><b>Toque em 12x36</b>: depois o treino pede o dia do primeiro plantão (par ou ímpar), o turno, e mostra a prévia de todos os dias do mês.</li>
+        <li data-m="balao">Em seguida você salva a escala, vê os dias azuis no calendário e lança um <b>plantão extra</b> pelo botão + (o valor é obrigatório no CLT).</li>
+      </ol></div>
+    </div>
     <div class="tela" data-img="treino-fim">
       <div class="print"><div class="cap">FIM DO TREINO</div></div>
       <div><ol class="leg">
@@ -550,7 +566,7 @@
     <details><summary>Os valores são brutos ou líquidos?</summary><p>Brutos: o valor que o local combinou com você, antes de descontos.</p></details>
     <details><summary>Por que o app pede a escala todo mês?</summary><p>Porque em 12x36 os dias pares e ímpares se alternam conforme o mês termina em dia 30 ou 31. O app já sugere o certo; é só confirmar.</p></details>
     <details><summary>Tenho dois empregos e caiu tudo no mesmo dia. E agora?</summary><p>O dia fica com a borda vermelha ⚠. Toque nele: o app mostra os dois compromissos e o botão <b>⇄ Trocar</b> para você registrar a troca (ou o pagamento) de um deles.</p></details>
-    <details><summary>O treino prático apaga ou muda meus plantões?</summary><p>Não. Durante o treino o app usa dados de exemplo só na memória: nada é gravado no aparelho nem enviado para a nuvem. Se o app fechar no meio, ao abrir de novo seus dados estão lá, como antes.</p></details>
+    <details><summary>Os treinos práticos apagam ou mudam meus plantões?</summary><p>Não. Durante o treino o app usa dados de exemplo só na memória: nada é gravado no aparelho nem enviado para a nuvem. Se o app fechar no meio, ao abrir de novo seus dados estão lá, como antes.</p></details>
     <details><summary>Onde vejo o que mudou no app?</summary><p>Toque na versão no topo, ou em <b>Mais → Sobre e versões</b>.</p></details>
   </section>
 </main>
