@@ -372,3 +372,7 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 .vrow { grid-template-columns: 1fr 1fr; gap: 4px 8px; border-bottom: 1px dashed var(--borda); padding-bottom: 8px; }
 .vrow .hh { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
 .vrow .hh input { flex: 1; padding: 6px 4px; font-size: 13px; }
+
+/* v1.5.1 — tipo obrigatório no local novo */
+#lf-tipo.pede .chip { border-color: var(--vermelho); animation: pisca 0.4s 2; }
+@keyframes pisca { 50% { border-color: var(--borda); } }

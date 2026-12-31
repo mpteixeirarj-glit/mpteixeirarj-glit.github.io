@@ -1,8 +1,11 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.5.0';
+self.VP_VERSAO = '1.5.1';
 self.VP_NOVIDADES = [
+  { v: '1.5.1', data: '31/12/2026', itens: [
+    'Local novo vem sem tipo marcado: é preciso escolher Homecare ou CLT antes de salvar (evita cadastrar homecare como CLT sem perceber)'
+  ] },
   { v: '1.5.0', data: '31/12/2026', itens: [
     'Cada local ganhou um símbolo do baralho (♠ ♥ ♦ ♣ e os vazados): aparece no calendário junto do ☀️ 🌙 24h, para saber onde é cada plantão',
     'Novo turno 💼 Diarista (padrão 8h–17h) e, para clínicas, 🌅 Abertura, 🌤️ Intermediário e 🌇 Fechamento',

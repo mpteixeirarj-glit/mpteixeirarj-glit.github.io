@@ -550,7 +550,7 @@
   }
   function telaLocal(arg) {
     const novo = !arg || arg.id === 'novo';
-    const tipoPadrao = (arg && arg.tipo) || (D.cfg.perfil === 'clt' ? 'clt' : 'homecare');
+    const tipoPadrao = (arg && arg.tipo) || null;   // v1.5.1: local novo sem tipo — a pessoa escolhe Homecare ou CLT
     const l = novo ? { nome: '', tipo: tipoPadrao, valores: {}, regra: tipoPadrao === 'clt' ? { tipo: 'util', n: 5, sab: true } : {}, forma: tipoPadrao === 'clt' ? 'contracheque' : 'pix' } : local(arg.id);
     if (!l) return telaLocais();
     const r = l.regra || {};
@@ -563,7 +563,7 @@
       (pri ? '<p style="margin-bottom:4px">Onde você dá plantão, quanto cobra e como recebe. Depois é só tocar no dia do calendário para lançar.</p>' : '') +
       '<input type="hidden" id="lf-id" value="' + (novo ? '' : l.id) + '">' +
       '<label for="lf-nome">Nome (hospital, clínica, paciente, empresa)</label><input id="lf-nome" maxlength="40" value="' + esc(l.nome) + '" placeholder="ex: Hospital Central">' +
-      '<label>Tipo</label><div class="chips" id="lf-tipo">' + Object.keys(TIPOS).map((k) => '<button type="button" class="chip' + (l.tipo === k ? ' on' : '') + '" data-tipo="' + k + '">' + TIPOS[k].e + ' ' + TIPOS[k].n + '</button>').join('') + '</div>' +
+      '<label>Tipo <b style="color:var(--amarelo)">*</b></label><div class="chips" id="lf-tipo">' + Object.keys(TIPOS).map((k) => '<button type="button" class="chip' + (l.tipo === k ? ' on' : '') + '" data-tipo="' + k + '">' + TIPOS[k].e + ' ' + TIPOS[k].n + '</button>').join('') + '</div>' +
       '<p class="dim" id="lf-tipo-d" style="font-size:12px;margin-top:6px"></p>' +
       '<label>Símbolo do local</label><div class="chips naipes" id="lf-naipe">' + NAIPES.map((n) => '<button type="button" class="chip' + (n === (novo ? naipeLivre() : naipeDe(l)) ? ' on' : '') + '" data-naipe="' + n + '" aria-label="Naipe ' + n + '">' + naipeHtml(n) + '</button>').join('') + '</div>' +
       '<h3>VALOR (R$) E HORÁRIO DE CADA PLANTÃO</h3><p class="dim" style="font-size:12px" id="lf-val-d">Preencha só os que você faz neste local.</p>' +
@@ -607,9 +607,11 @@
     return '';
   }
   function ligarFormLocal() {
-    let tipo = document.querySelector('#lf-tipo .chip.on').dataset.tipo;
+    const on0 = document.querySelector('#lf-tipo .chip.on');
+    let tipo = on0 ? on0.dataset.tipo : null;
     const atual = () => {
-      $('lf-tipo-d').textContent = TIPOS[tipo].d;
+      $('lf-tipo-d').textContent = tipo ? TIPOS[tipo].d : 'Escolha: Homecare (recebe por plantão ou diária) ou CLT (carteira assinada, com escala).';
+      $('lf-tipo-d').style.color = tipo ? '' : 'var(--amarelo)';
       $('lf-val-d').textContent = tipo === 'clt' ? 'Valor do plantão EXTRA (pago à parte). Os da escala normal já estão no salário: ao lançar, escolha "Escala" e o valor fica zero.' : 'Preencha só os que você faz neste local.';
       const t = $('lf-regra').value;
       $('lf-c-n').hidden = !(t === 'dias' || t === 'util'); $('lf-n-l').textContent = t === 'util' ? 'Qual dia útil (ex.: 5)' : 'Quantos dias depois';
@@ -622,7 +624,7 @@
     $('lf-naipe').onclick = (e) => { const b = e.target.closest('[data-naipe]'); if (b) document.querySelectorAll('#lf-naipe .chip').forEach((x) => x.classList.toggle('on', x === b)); };
     $('lf-tipo').onclick = (e) => {
       const b = e.target.closest('[data-tipo]'); if (!b) return;
-      tipo = b.dataset.tipo; document.querySelectorAll('#lf-tipo .chip').forEach((x) => x.classList.toggle('on', x === b));
+      tipo = b.dataset.tipo; $('lf-tipo').classList.remove('pede'); document.querySelectorAll('#lf-tipo .chip').forEach((x) => x.classList.toggle('on', x === b));
       if (!$('lf-id').value) {   // local novo: muda os padrões junto com o tipo
         if (tipo === 'clt') { $('lf-regra').value = 'util'; $('lf-n').value = '5'; $('lf-sab').checked = true; $('lf-forma').value = 'contracheque'; }
         else { if ($('lf-regra').value === 'util') $('lf-regra').value = ''; if ($('lf-forma').value === 'contracheque') $('lf-forma').value = 'pix'; }
@@ -633,6 +635,7 @@
     atual();
     $('lf-salvar').onclick = () => {
       const nome = $('lf-nome').value.trim(); if (!nome) { toast('Dê um nome ao local', 'erro'); $('lf-nome').focus(); return; }
+      if (!tipo) { toast('Escolha o tipo: Homecare ou CLT', 'erro'); $('lf-tipo').scrollIntoView({ block: 'center' }); $('lf-tipo').classList.add('pede'); return; }
       const valores = {};
       for (const t of ORDEM_T) {
         const txt = $('lf-' + t).value.trim(); if (!txt) continue;
