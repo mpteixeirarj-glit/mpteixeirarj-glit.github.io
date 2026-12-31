@@ -8,7 +8,8 @@ self.VP_NOVIDADES = [
     'O calendário, o resumo, os plantões do mês e o PDF passaram para o Início; a aba Mês ficou com os atalhos, os números do mês e os próximos recebimentos',
     'Local CLT não tem mais valor de plantão (o salário é fixo): o valor só é pedido ao lançar um plantão extra',
     'Botão +: quando há emprego CLT, abre um menu com Plantão homecare, Plantão extra (CLT), Troca de plantão e Escala do mês',
-    'Visual padronizado: caixas de confirmação, listas de opção, calendário e relógio de escolha, "mudar pagamento" e o botão de arquivo seguem as cores e fontes do app'
+    'Visual padronizado: caixas de confirmação, listas de opção, calendário e relógio de escolha, "mudar pagamento" e o botão de arquivo seguem as cores e fontes do app',
+    'Correção: ao digitar o valor e tocar logo em SALVAR, o toque não se perde mais (antes era preciso tocar duas vezes)'
   ] },
   { v: '1.5.2', data: '31/12/2026', itens: [
     'Saiu a tela "Como eu trabalho" do menu Mais: o tipo (Homecare ou CLT) é escolhido em cada local',
