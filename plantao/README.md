@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.4.0** (Mais → Sobre e versões).
+Versão atual: **1.5.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -30,6 +30,10 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
 - **Dois empregos (v1.4.0):** cada local CLT tem a própria escala. `compromissos(k)` junta escala, dias cobertos por troca
   e plantões lançados (com o que vem da noite anterior) em minutos; sobreposição = CONFLITO (vermelho, ⚠), encostado =
   dia EMENDADO (aviso). Dia que a pessoa deixa por troca (`sai`) não conta. Mesmo local não conflita consigo.
+- **v1.5.0:** turnos `dia noite h24 diaria(Diarista) ab in fe` (`ORDEM_T`); horário padrão `HORA_PADRAO`, por local
+  `locais[].horas[turno] = [ini, fim]` (só o que difere do padrão) e por plantão `plantoes[].hIni/hFim`.
+  `locais[].naipe` (♠♥♦♣♤♡♢♧; sem escolha = por ordem de cadastro). Escala `diarista` (semanal, `dows`, sem feriados
+  nacionais) se renova sozinha (`renovarDiaristas`, `auto: true`). Conflitos valem entre quaisquer locais.
 - **Trocas (v1.3.0):** `trocas[]` = `{id, localId, com, tipo 'simples'|'especial', modo, esp, sai[], entra[], qtd, valor,
   turno, plantaoId, obs}`. `sai` = dias que a pessoa deixa de fazer; `entra` = dias que faz no lugar. Data especial:
   `pagoPlantoes`/`receboPlantoes` (N plantões; datas podem ficar a combinar → pendência), `pagoCash` (anotação) e

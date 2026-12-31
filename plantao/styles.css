@@ -348,3 +348,27 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 .alerta-ok { border: 2px solid var(--verde); color: var(--verde); padding: 8px 10px; margin: 8px 0; font-size: 13px; }
 .pl.conf-l { border-left: 4px solid var(--vermelho); }
 .pl.emenda-l { border-left: 4px dashed var(--laranja); }
+
+/* v1.5.0 — naipes por local, diarista e turnos de clínica com horário */
+.naipe { font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; color: var(--txt); font-weight: bold; }
+.naipe.vm { color: #ff5c6c; }
+.cal button .ic .naipe { font-size: 10px; margin-right: 1px; }
+.cal button .ic { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.naipes { gap: 6px; }
+.naipes .chip { min-width: 38px; text-align: center; font-size: 20px; padding: 4px 8px; }
+.pl > .e .naipe { font-size: 24px; }
+.vrow { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 6px; align-items: center; margin-top: 6px; }
+.vrow label { margin: 0; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vrow input { padding: 8px 4px; font-size: 14px; min-width: 0; }
+.vrow input[type=time] { font-size: 13px; }
+.vrow.cab span { font-size: 10px; color: var(--dim); text-transform: uppercase; text-align: center; }
+#lf-clinica { margin-top: 10px; }
+#lf-clinica summary { font-size: 13px; color: var(--roxo); cursor: pointer; }
+.turno-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; margin-top: 8px; }
+.turno-mini .chip { text-align: center; padding: 8px 2px; font-size: 12px; }
+.turno-mini .chip .e { display: block; font-size: 22px; margin-bottom: 2px; }
+.turnos { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.dows .chip { min-width: 42px; text-align: center; }
+.vrow { grid-template-columns: 1fr 1fr; gap: 4px 8px; border-bottom: 1px dashed var(--borda); padding-bottom: 8px; }
+.vrow .hh { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+.vrow .hh input { flex: 1; padding: 6px 4px; font-size: 13px; }

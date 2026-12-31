@@ -1,8 +1,16 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.4.0';
+self.VP_VERSAO = '1.5.0';
 self.VP_NOVIDADES = [
+  { v: '1.5.0', data: '31/12/2026', itens: [
+    'Cada local ganhou um símbolo do baralho (♠ ♥ ♦ ♣ e os vazados): aparece no calendário junto do ☀️ 🌙 24h, para saber onde é cada plantão',
+    'Novo turno 💼 Diarista (padrão 8h–17h) e, para clínicas, 🌅 Abertura, 🌤️ Intermediário e 🌇 Fechamento',
+    'Cada local tem o horário de cada turno (entra e sai), e cada plantão pode ter o seu horário',
+    'Escala de diarista para CLT: escolha os dias da semana (ex.: seg a sex); feriados nacionais ficam de folga e a escala continua sozinha nos meses seguintes',
+    'Conflito de horário agora vale entre qualquer trabalho: CLT com homecare, homecare com homecare. Ao lançar, o app avisa se bate com a escala ou com outro plantão',
+    'O antigo turno "Diária" passou a se chamar "Diarista"'
+  ] },
   { v: '1.4.0', data: '31/12/2026', itens: [
     'Novas escalas: 24x48 (24 h de trabalho, 1 dia a cada 3) e 12x60 (12 h, 1 dia a cada 3), além da 12x36',
     'Dois empregos CLT: cadastre o segundo emprego em Mais → Escala e trocas, cada um com a sua escala e horário',
