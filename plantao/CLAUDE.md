@@ -29,5 +29,8 @@ Vale para TODA alteração entregue, por menor que seja:
   (no salário); a limpeza `limparEscalaAntiga` roda a cada tela e só pode apagar os antigos (sem `fixo`).
   Escala `fixos` (dias fixos da semana, turnos dia/noite/24h, trabalha nos feriados) renova sozinha como a diarista
   (`renovarDiaristas` vale para qualquer escala semanal; só a diarista folga no feriado: `folgaFeriado`).
+- Plantão fixo semanal (v1.12.0): `F.repetir` = 'nao' | 'mes' | 'ano' (12 meses) e `F.dias` (dias da semana; o da data
+  sempre entra, `diasRep`) → `datasRepetir`; cada dia é um
+  plantão próprio com o mesmo `serie`. Excluir pergunta "só este / este e os próximos" (os já recebidos ficam).
 - Treino prático (v1.8.0): durante o treino `TREINO` guarda os dados reais e `D` tem dados de exemplo. Toda função nova
   que grave no localStorage ou na nuvem deve sair cedo se `TREINO` estiver ligado (como `persistir`/`agendarEnvio`).

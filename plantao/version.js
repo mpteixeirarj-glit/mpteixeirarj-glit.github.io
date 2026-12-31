@@ -1,8 +1,15 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.11.0';
+self.VP_VERSAO = '1.12.0';
 self.VP_NOVIDADES = [
+  { v: '1.12.0', data: '31/12/2026', itens: [
+    'Plantão fixo (CLT) que se repete: ao lançar, escolha "Só este dia", "Até o fim do mês" ou "Por 1 ano" e marque os dias da semana (um ou vários, ex.: 24 h toda terça e sexta)',
+    'Outro turno fixo em outro dia (ex.: 12 h de dia toda quarta): use "SALVAR E LANÇAR OUTRO" e repita com o outro turno',
+    'Cada semana vira um plantão próprio: dá para trocar, cancelar ou excluir só aquele dia',
+    'Ao excluir um plantão da série, o app pergunta: só este dia ou este e os próximos',
+    'Dia que já tinha o mesmo plantão não é lançado duas vezes, e o aviso mostra se algum dia bate com outro trabalho'
+  ] },
   { v: '1.11.0', data: '31/12/2026', itens: [
     'Correção: no emprego CLT, o plantão fixo (que já está no salário) não pede mais valor. Valor só no plantão extra e no homecare',
     'Novo no botão +: 📋 Plantão fixo (CLT), sem valor. Na tela do plantão CLT dá para escolher 💼 Extra (com valor) ou 📋 Fixo (sem valor)',

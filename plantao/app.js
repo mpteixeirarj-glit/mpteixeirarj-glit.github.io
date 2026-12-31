@@ -727,6 +727,26 @@
     if (!F.editId || !F.hIni) { const h = horaDe(l, F.turno); F.hIni = h[0]; F.hFim = h[1]; }
     F.pagarEm = calcPagamento(F.data, l.regra);
   }
+  /* Plantão fixo semanal (v1.12.0): um ou mais dias da semana (ex.: 24 h toda terça e sexta) repetidos até o fim do mês
+   * ou por 1 ano. Cada dia vira um plantão próprio (dá para editar, cancelar ou trocar só aquele), ligados por `serie`.
+   * O dia da semana da data escolhida é sempre um deles. */
+  function diasRep() { const w = dt(F.data).getDay(), ds = Array.isArray(F.dias) ? F.dias.slice() : []; if (ds.indexOf(w) < 0) ds.push(w); return ds; }
+  function datasRepetir(k, modo, dows) {
+    if (modo !== 'mes' && modo !== 'ano') return [k];
+    const out = [], lim = modo === 'mes' ? k.slice(0, 7) + '-' + pad(diasNoMes(k.slice(0, 7))) : somaDias(k, 364);
+    for (let d = k; d <= lim; d = somaDias(d, 1)) if (d === k || dows.indexOf(dt(d).getDay()) >= 0) out.push(d);
+    return out;
+  }
+  function htmlRepetir() {
+    const ds = diasRep(), w = dt(F.data).getDay(), m = datasRepetir(F.data, 'mes', ds), a = datasRepetir(F.data, 'ano', ds);
+    const ch = (k, t, sub) => '<button type="button" class="chip' + (F.repetir === k ? ' on' : '') + '" data-f-repetir="' + k + '">' + t + '<small>' + sub + '</small></button>';
+    const qt = (L) => (L.length > 1 ? L.length + ' plantões' : '1 plantão') + ' · até ' + dataBr(L[L.length - 1], true);
+    return '<h3>REPETIR TODA SEMANA?</h3><div class="chips repetir">' +
+      ch('nao', 'Só este dia', dataBr(F.data, true)) + ch('mes', 'Até o fim do mês', qt(m)) + ch('ano', 'Por 1 ano', qt(a)) + '</div>' +
+      (F.repetir === 'nao' ? '' : '<p class="dim" style="font-size:13px;margin-top:10px">Em quais dias da semana? (este turno e horário)</p><div class="chips dows">' +
+        [1, 2, 3, 4, 5, 6, 0].map((d) => '<button type="button" class="chip' + (ds.indexOf(d) >= 0 ? ' on' : '') + '" data-f-dow="' + d + '"' + (d === w ? ' title="dia da data escolhida (para tirar, mude a data)"' : '') + '>' + DOW_C[d] + (d === w ? '<small>data</small>' : '') + '</button>').join('') + '</div>' +
+        '<p class="dim" style="font-size:12px;margin-top:6px">Toda ' + textoDows(ds) + '. Outro turno (ex.: 12 h de dia em outro dia)? Salve e lance de novo com "SALVAR E LANÇAR OUTRO".</p>');
+  }
   function abrirFolha(o) {
     if (!locaisAtivos().length && !(o && o.editId)) { mostrar('local', { id: 'novo', primeiro: true }); return; }
     o = o || {};
@@ -735,7 +755,7 @@
       F = { editId: p.id, localId: p.localId, turno: p.turno, data: p.data, valor: p.valor, forma: p.forma, pagarEm: p.pagarEm, pagarManual: !!p.pagarManual, extra: p.extra, obs: p.obs || '', hIni: horaPl(p)[0], hFim: horaPl(p)[1] };
     } else {
       const ult = D.plantoes.slice().sort((a, b) => (b.mod || 0) - (a.mod || 0)).find((p) => local(p.localId) && !local(p.localId).arquivado);
-      F = { localId: o.localId || (ult ? ult.localId : locaisAtivos()[0].id), turno: o.turno || null, data: o.data || hoje(), obs: '', extra: null, soTipo: o.soTipo || null, fixoInicial: !!o.fixo };
+      F = { localId: o.localId || (ult ? ult.localId : locaisAtivos()[0].id), turno: o.turno || null, data: o.data || hoje(), obs: '', extra: null, soTipo: o.soTipo || null, fixoInicial: !!o.fixo, repetir: 'mes', dias: null };
       if (!local(F.localId) || local(F.localId).arquivado || locaisDoF().indexOf(local(F.localId)) < 0) F.localId = (locaisDoF()[0] || locaisAtivos()[0]).id;
       // v1.2.0: lançamento novo começa pela pergunta do turno (☀️ / 🌙 / 24h); atalho já sabe local e turno
       F.passo = o.turno ? 'dados' : 'turno'; F.turnoFixo = !!o.turno;
@@ -786,7 +806,7 @@
       $('folha-box').innerHTML = '<h2 id="folha-tit">+ O QUE VOCÊ QUER LANÇAR?<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>' +
         (temHc ? it('hc', '🏠', 'Plantão homecare', 'com o valor de cada local') : '') +
         it('clt', '💼', 'Plantão extra (CLT)', 'pago à parte do salário · você informa o valor') +
-        it('fixo', '📋', 'Plantão fixo (CLT)', 'já está no salário · sem valor') +
+        it('fixo', '📋', 'Plantão fixo (CLT)', 'no salário, sem valor · pode repetir toda semana') +
         it('troca', '⇄', 'Troca de plantão', 'com quem trocou, dia especial, pagar ou receber') +
         it('escala', '📋', 'Escala do mês (CLT)', 'dias e horário de cada emprego');
       return;
@@ -804,12 +824,13 @@
       (l && l.tipo === 'clt' ? '<h3>TIPO DE PLANTÃO (CLT)</h3><div class="chips tipo-clt"><button type="button" class="chip' + (F.extra !== false ? ' on' : '') + '" data-f-extra="1">💼 Extra<small>pago à parte · com valor</small></button>' +
         '<button type="button" class="chip' + (F.extra === false ? ' on' : '') + '" data-f-extra="0">📋 Fixo<small>no salário · sem valor</small></button></div>' +
         (F.extra === false ? '<p class="nota-clt">📋 <b>Plantão fixo</b>: já está no salário, não pede valor. Cai sempre nos mesmos dias da semana? ' +
-          '<button type="button" class="link" data-f-menu="escala">Cadastre a escala "dias fixos"</button> e ele aparece sozinho todo mês.</p>' :
+          (F.editId ? '' : 'Escolha a data e, logo abaixo, se ele se repete toda semana.') + '</p>' :
           '<p class="nota-clt">💼 <b>Plantão extra (CLT)</b>: pago à parte do salário. Informe o valor.</p>') : '') +
       '<div class="linha"><div><label for="ff-data">Data (início)</label><input type="date" id="ff-data" value="' + F.data + '"></div>' +
       (l && l.tipo === 'clt' && F.extra === false ? '' : '<div><label for="ff-valor">Valor (R$)</label><input id="ff-valor" class="num" inputmode="decimal" placeholder="0,00" value="' + (F.valor > 0 ? fmtNum(F.valor) : '') + '"></div>') + '</div>' +
       '<p class="dim" style="font-size:12px;margin-top:4px">' + DOW_L[dt(F.data).getDay()] + (F.turno === 'noite' ? ' · o plantão noturno conta no dia em que começa' : '') + '</p>' +
       '<div class="linha"><div><label for="ff-hi">Entra</label><input type="time" id="ff-hi" value="' + (F.hIni || '') + '"></div><div><label for="ff-hf">Sai</label><input type="time" id="ff-hf" value="' + (F.hFim || '') + '"></div></div>' +
+      (l && l.tipo === 'clt' && F.extra === false && !F.editId ? htmlRepetir() : '') +
       conflitoDoLancamento() +
       // a área de pagamento só aparece/some ao digitar o valor (sem redesenhar a folha: o toque em SALVAR não se perde)
       '<div id="ff-pagbox"' + (temValor ? '' : ' hidden') + '><p class="prev-pag" id="ff-prev">' + textoPrevPag(l) + '</p>' +
@@ -852,11 +873,27 @@
     if (!F.pagarManual) F.pagarEm = calcPagamento(F.data, l.regra);
     Object.assign(p, { localId: F.localId, turno: F.turno, data: F.data, valor: Math.round(F.valor * 100) / 100, forma: F.forma,
       pagarEm: F.valor > 0 ? F.pagarEm : null, pagarManual: F.pagarManual || undefined, hIni: F.hIni || undefined, hFim: F.hFim || undefined, extra: l.tipo === 'clt' ? !!F.extra : undefined, fixo: l.tipo === 'clt' && F.extra === false ? true : undefined, obs: F.obs || undefined });
-    toque(p); salvar();
-    toast('PLANTÃO SALVO ✓ ' + TURNOS[p.turno].e + ' ' + (p.valor > 0 ? brl(p.valor) + (p.pagarEm ? ' · paga ' + dataBr(p.pagarEm) : '') : p.fixo ? 'FIXO · NO SALÁRIO' : ''));
+    toque(p);
+    const datas = !F.editId && p.fixo ? datasRepetir(F.data, F.repetir, diasRep()) : [F.data];
+    if (datas.length > 1) {
+      const serie = p.serie = novoId(); let n = 1, ja = 0, conf = 0;
+      datas.slice(1).forEach((k) => {
+        if (D.plantoes.some((x) => x.localId === p.localId && x.data === k && x.turno === p.turno && valido(x))) { ja++; return; }
+        const q = { id: novoId(), status: 'ok', recebido: null, criadoEm: new Date().toISOString(), localId: p.localId, turno: p.turno, data: k, valor: 0, forma: p.forma,
+          pagarEm: null, hIni: p.hIni, hFim: p.hFim, extra: false, fixo: true, serie: serie, obs: p.obs };
+        D.plantoes.push(q); toque(q); n++;
+      });
+      salvar();
+      datas.forEach((k) => { if (conflitosNoDia(k).conf.length) conf++; });
+      toast(n + ' PLANTÕES FIXOS SALVOS ✓ ' + TURNOS[p.turno].e + ' TODA ' + textoDows(diasRep()).toUpperCase() + ' ATÉ ' + dataBr(datas[datas.length - 1], true) +
+        (ja ? ' · ' + ja + ' JÁ EXISTIA' + (ja > 1 ? 'M' : '') : '') + (conf ? ' · ⚠ ' + conf + ' DIA(S) BATEM COM OUTRO TRABALHO' : ''));
+    } else {
+      salvar();
+      toast('PLANTÃO SALVO ✓ ' + TURNOS[p.turno].e + ' ' + (p.valor > 0 ? brl(p.valor) + (p.pagarEm ? ' · paga ' + dataBr(p.pagarEm) : '') : p.fixo ? 'FIXO · NO SALÁRIO' : ''));
+    }
     if (outro) {   // mesmo dia e mesmo local; o próximo turno da lista
       const ts = turnosDoLocal(l), prox = ts[(ts.indexOf(F.turno) + 1) % ts.length];
-      F = { localId: F.localId, turno: prox, data: F.data, obs: '', extra: null, passo: 'turno' }; aplicarLocalTurno(); desenharFolha(); redesenhar();
+      F = { localId: F.localId, turno: prox, data: F.data, obs: '', extra: null, passo: 'turno', soTipo: F.soTipo, fixoInicial: F.fixoInicial, repetir: F.repetir, dias: null }; aplicarLocalTurno(); desenharFolha(); redesenhar();
       $('folha-box').scrollTop = 0;
     } else { fecharFolha(); redesenhar(); }
   }
@@ -884,6 +921,12 @@
     if (b.dataset.f === 'voltar') { F.passo = F.passo === 'dados' && locaisDoF().length > 1 ? 'local' : 'turno'; return desenharFolha(); }
     if (b.dataset.fLocal) { lerFolhaCampos(); F.localId = b.dataset.fLocal; F.extra = null; aplicarLocalTurno(); desenharFolha(); return; }
     if (b.dataset.fTurno) { lerFolhaCampos(); F.turno = b.dataset.fTurno; F.turnoFixo = true; const l = local(F.localId); { const h = horaDe(l, F.turno); F.hIni = h[0]; F.hFim = h[1]; } if (l && !(l.tipo === 'clt' && !F.extra)) F.valor = (l.valores && l.valores[F.turno]) || 0; desenharFolha(); return; }
+    if (b.dataset.fRepetir) { lerFolhaCampos(); F.repetir = b.dataset.fRepetir; desenharFolha(); return; }
+    if (b.dataset.fDow) {
+      lerFolhaCampos(); const d = +b.dataset.fDow, ds = diasRep();
+      if (d === dt(F.data).getDay()) return toast('É o dia da data escolhida: para tirar, mude a data', 'erro');
+      F.dias = ds.indexOf(d) >= 0 ? ds.filter((x) => x !== d) : ds.concat([d]); desenharFolha(); return;
+    }
     if (b.dataset.fExtra) { lerFolhaCampos(); F.extra = b.dataset.fExtra === '1'; const l = local(F.localId); F.valor = F.extra ? ultimoExtra(l.id, F.turno) || (l.valores && l.valores[F.turno]) || 0 : 0; desenharFolha(); return; }
     const f = b.dataset.f;
     if (f === 'fechar') return fecharFolha();
@@ -893,8 +936,16 @@
     if (f === 'cancelar') { p.status = p.status === 'cancelado' ? 'ok' : 'cancelado'; toque(p); salvar(); toast(p.status === 'cancelado' ? 'PLANTÃO MARCADO COMO CANCELADO' : 'PLANTÃO REATIVADO ✓'); fecharFolha(); redesenhar(); }
     if (f === 'desreceber') { p.recebido = null; toque(p); salvar(); toast('"RECEBI" DESFEITO'); desenharFolha(); redesenhar(); }
     if (f === 'excluir') {
-      if (!(await confirmar('Excluir este plantão?', { sim: 'Excluir', perigo: true }))) return;
-      D.plantoes = D.plantoes.filter((x) => x.id !== p.id); D.apagados[p.id] = Date.now(); salvar(); toast('PLANTÃO EXCLUÍDO'); fecharFolha(); redesenhar();
+      const prox = p.serie ? D.plantoes.filter((x) => x.serie === p.serie && x.id !== p.id && x.data > p.data && !x.recebido) : [];
+      const campos = prox.length ? '<div class="chips" style="flex-direction:column;align-items:stretch;margin-top:8px">' +
+        '<label class="chip"><input type="radio" name="exc-serie" value="um" checked> Só este dia (' + dataBr(p.data, true) + ')</label>' +
+        '<label class="chip"><input type="radio" name="exc-serie" value="prox"> Este e os próximos ' + prox.length + ' da série (até ' + dataBr(prox.map((x) => x.data).sort().pop(), true) + ')</label></div>' : '';
+      if (!(await confirmar(prox.length ? 'Excluir plantão fixo semanal?' : 'Excluir este plantão?', { sim: 'Excluir', perigo: true, campos: campos }))) return;
+      const tudo = prox.length && (document.querySelector('input[name="exc-serie"]:checked') || {}).value === 'prox';
+      const ids = {}; ids[p.id] = 1; if (tudo) prox.forEach((x) => { ids[x.id] = 1; });
+      const agora = Date.now(); Object.keys(ids).forEach((id) => { D.apagados[id] = agora; });
+      D.plantoes = D.plantoes.filter((x) => !ids[x.id]); salvar();
+      toast(tudo ? (prox.length + 1) + ' PLANTÕES EXCLUÍDOS' : 'PLANTÃO EXCLUÍDO'); fecharFolha(); redesenhar();
     }
   });
   function atualizarPagbox() {
