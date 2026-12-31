@@ -25,3 +25,5 @@ Vale para TODA alteração entregue, por menor que seja:
   `tutorial/ferramentas/gerar-prints.js`. Mudou tela, texto de botão ou seletor citado → atualizar o tour/guia e rodar
   o script de novo (só dados fictícios nos prints). Tamanho da letra: `vp_fonte` + `zoom` no body; testar tela nova em
   Médio e Grande (375 px) para não sobrepor.
+- Treino prático (v1.8.0): durante o treino `TREINO` guarda os dados reais e `D` tem dados de exemplo. Toda função nova
+  que grave no localStorage ou na nuvem deve sair cedo se `TREINO` estiver ligado (como `persistir`/`agendarEnvio`).

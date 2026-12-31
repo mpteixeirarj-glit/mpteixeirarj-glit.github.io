@@ -140,7 +140,8 @@
   }
   let D = (() => { try { return normalizar(JSON.parse(localStorage.getItem(LS))); } catch (e) { return vazio(); } })();
   const veioNovato = !D.locais.length && !D.plantoes.length;   // abriu sem nada: usuário novo (ganha o tour)
-  function persistir() { try { localStorage.setItem(LS, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste aparelho', 'erro'); } }
+  let TREINO = null;   // treino prático: { D: dados de verdade } enquanto D tem os dados de exemplo
+  function persistir() { if (TREINO) return; try { localStorage.setItem(LS, JSON.stringify(D)); } catch (e) { toast('Não foi possível salvar neste aparelho', 'erro'); } }
   function salvar() { persistir(); agendarEnvio(); }
   const toque = (x) => { x.mod = Date.now(); return x; };
   const local = (id) => D.locais.find((l) => l.id === id);
@@ -1212,6 +1213,7 @@
   // ═════════ TUTORIAL (v1.7.0) ═════════
   function telaTutorial() {
     return '<div class="card"><h2>🎓 TUTORIAL</h2><p style="margin-bottom:12px">Aprenda a usar o Vigia Plantão do seu jeito:</p>' +
+      '<button type="button" class="menu-mais destaque" data-tour="treino"><span class="e" aria-hidden="true">🎮</span><span><b>Treino prático</b><small>faça você mesmo, tocando na tela: lance um plantão, marque o recebimento e registre uma troca. Usa dados de exemplo e não mexe nos seus</small></span></button>' +
       '<button type="button" class="menu-mais" data-tour="tour"><span class="e" aria-hidden="true">👆</span><span><b>Tour guiado na tela</b><small>1 minuto: setas e caixas piscando mostram cada função, no próprio app</small></span></button>' +
       '<button type="button" class="menu-mais" data-tour="guia"><span class="e" aria-hidden="true">📖</span><span><b>Guia completo com imagens</b><small>todas as funções, cada ícone e o passo a passo, com prints das telas</small></span></button></div>' +
       '<div class="card"><h2>🔣 ÍCONES DO APP</h2><div class="legenda-ic">' +
@@ -1224,8 +1226,10 @@
       '<div><span class="lg esc-sai"></span><span>Folga por troca</span></div><div><span class="lg conf"></span><span>Conflito de horário</span></div><div><span class="lg hoje"></span><span>Hoje</span></div></div></div>' +
       '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
   }
-  /* Tour guiado: caixa piscando em volta do alvo (o resto escurece), seta pulando e balão com Pular / ‹ / Próximo.
-   * Fica fora do <body> (no <html>) para não sofrer o zoom do tamanho da letra duas vezes. */
+  /* Tour guiado e treino prático (v1.7.0 / v1.8.0): caixa piscando em volta do alvo (o resto escurece), seta pulando e
+   * balão. Passo com `espera` só avança quando a pessoa FAZ o que foi pedido na tela (toques fora da caixa são
+   * bloqueados); `botao` = avança pelo PRÓXIMO depois que `espera` for verdade; `livre` = área onde também pode tocar.
+   * O overlay fica no <html> (fora do <body>) para não sofrer o zoom do tamanho da letra duas vezes. */
   const PASSOS_TOUR = [
     { t: '👋 BEM-VINDO AO VIGIA PLANTÃO', x: 'Em 1 minuto você conhece o app. Pode pular quando quiser: o tutorial fica em <b>Mais → 🎓 Tutorial</b>, para ver a qualquer hora.', ir: 'inicio' },
     { s: '#app .card.onde', t: '📍 ONDE VOCÊ TEM QUE ESTAR', x: 'Abriu o app, olhe aqui: o local, o turno e o horário de hoje (e se é <b>agora</b>). De folga, mostra o próximo plantão.', ir: 'inicio' },
@@ -1238,48 +1242,120 @@
     { s: 'nav [data-tela="mais"]', t: '⋯ MAIS', x: 'Locais e valores, escala e trocas (CLT), tamanho da letra, tutorial, PDF do mês, conta, backup e versões.' },
     { s: '#sync-status', t: '☁️ NUVEM', x: '<b>🔑 Entrar</b> usa o login único do Vigia para guardar seus plantões na nuvem. Sem login, tudo fica salvo neste aparelho.' },
     { s: 'header .hbtn[href="/hub/"]', t: '👁️ HUB', x: 'Volta para os outros apps da família Vigia (Financeiro, Energy, Auto).' },
-    { t: '✅ PRONTO!', x: 'Agora é com você: toque num dia do calendário para lançar o primeiro plantão.<br><br>Para rever, e para o <b>guia completo com imagens</b>: <b>Mais → 🎓 Tutorial</b>.', ir: 'inicio' }
+    { t: '✅ PRONTO!', x: 'Agora é com você: toque num dia do calendário para lançar o primeiro plantão.<br><br>Quer praticar antes? O <b>treino prático</b> te guia num lançamento de exemplo, sem mexer nos seus dados. Ele, este tour e o guia com imagens ficam em <b>Mais → 🎓 Tutorial</b>.', ir: 'inicio',
+      extra: ['🎮 TREINAR AGORA', () => iniciarTour('treino')] }
   ];
+  /* Treino prático: dados de exemplo só na memória (TREINO guarda os de verdade; nada é salvo nem vai para a nuvem). */
+  function dadosTreino() {
+    const h = hoje(), mes = h.slice(0, 7), prox = somaDias(mes + '-28', 7).slice(0, 7), par = +h.slice(8) % 2 === 0;
+    return normalizar({ v: 1, cfg: { mod: 1 }, plantoes: [], trocas: [], apagados: {},
+      locais: [
+        { id: 'tjo', nome: 'Paciente Sr. José', tipo: 'homecare', valores: { dia: 250, noite: 300 }, regra: { tipo: 'dias', n: 5 }, forma: 'pix', naipe: '♥', mod: 1, criadoEm: '1' },
+        { id: 'thc', nome: 'Hospital Central', tipo: 'clt', valores: {}, regra: { tipo: 'util', n: 5, sab: true }, forma: 'contracheque', naipe: '♠', mod: 1, criadoEm: '2' }],
+      escalas: [   // hoje fica de folga no hospital (escala nos dias de paridade oposta)
+        { id: 'te1', localId: 'thc', mes: mes, tipo: '12x36', inicio: par ? 1 : 2, turno: 'dia', hIni: '07:00', hFim: '19:00', mod: 1 },
+        { id: 'te2', localId: 'thc', mes: prox, tipo: '12x36', inicio: 1, turno: 'dia', hIni: '07:00', hFim: '19:00', mod: 1 }] });
+  }
+  function passosTreino() {
+    const h = hoje(), dia = '.cal [data-cal="' + h + '"]';
+    const meu = () => D.plantoes.find((p) => p.data === h && p.localId === 'tjo');
+    const modalAberto = () => !$('modal').hidden;
+    return [
+      { t: '🎮 TREINO PRÁTICO', x: 'Agora é você quem faz, tocando na tela: lançar um plantão, marcar que recebeu e registrar uma troca.<br><br>Usamos <b>dados de exemplo</b>: nada do que você fizer aqui fica salvo, e seus plantões voltam no final.', ir: 'inicio' },
+      { s: dia, t: '1. TOQUE NO DIA DE HOJE', x: 'Para lançar um plantão, toque no dia no calendário.', espera: () => F && F.passo === 'turno', ir: 'inicio' },
+      { s: '#folha-box [data-f-passo-turno="noite"]', t: '2. QUAL TURNO?', x: 'Toque em <b>🌙 NOITE</b>.', espera: () => F && (F.passo === 'local' || F.passo === 'dados') },
+      { s: '#folha-box [data-f-escolhe-local="tjo"]', t: '3. ONDE?', x: 'Toque em <b>♥ Paciente Sr. José</b> (homecare, R$ 300 a noite).', espera: () => F && F.passo === 'dados', pula: () => F && F.passo === 'dados' },
+      { s: '#ff-prev', t: '4. CONFIRA', x: 'O valor veio do cadastro do local e o app já calculou <b>quando você recebe</b> (5 dias depois, neste exemplo). Dá para mudar só deste plantão.' },
+      { s: '#folha-box [data-f="salvar"]', t: '5. SALVE', x: 'Toque em <b>SALVAR</b>.', espera: () => !F && !!meu() },
+      { s: dia, t: '✓ LANÇADO!', x: 'O plantão aparece no calendário: <b>♥</b> é o local e <b>🌙</b> o turno.', ir: 'inicio' },
+      { s: 'nav [data-tela="receber"]', t: '6. QUANTO VAI RECEBER?', x: 'Toque em <b>💰 RECEBER</b>.', espera: () => tela === 'receber' },
+      { s: '#app .grupo', t: 'A RECEBER', x: 'Cada local, quanto deve e quando paga. Quando o pagamento atrasa, a borda fica vermelha.' },
+      { s: '#app [data-recebi]', t: '7. CHEGOU O DINHEIRO?', x: 'Toque em <b>✓ RECEBI</b>.', espera: modalAberto },
+      { s: '#modal-sim', livre: '#modal .modal-box', t: '8. CONFIRME', x: 'Se veio valor diferente (um desconto, por exemplo), corrija antes. Depois toque em <b>RECEBI</b>.',
+        espera: () => !modalAberto() && !!(meu() && meu().recebido), volta: () => !modalAberto() && !(meu() && meu().recebido) },
+      { s: '#fab', t: '9. O BOTÃO +', x: 'Com emprego CLT, o <b>+</b> abre um menu. Toque nele.', espera: () => F && F.passo === 'menu' },
+      { s: '#folha-box [data-f-menu="troca"]', t: '10. TROCA DE PLANTÃO', x: 'Aqui ficam o plantão homecare, o <b>extra CLT</b> (você informa o valor), a troca e a escala do mês. Toque em <b>⇄ TROCA DE PLANTÃO</b>.', espera: () => F && F.passo === 'troca' },
+      { s: '#tr-com', t: '11. COM QUEM?', x: 'Escreva o nome do colega (ex.: Carla) e toque em <b>PRÓXIMO</b>.', espera: () => $('tr-com') && $('tr-com').value.trim().length >= 2, botao: true },
+      { s: '#tr-sai', livre: '#folha-box', t: '12. QUE DIA VOCÊ DEIXA?', x: 'Escolha o dia em que o colega faz por você. O dia em que você faz por ele já veio com hoje. Ainda vai combinar? Deixe em branco: vira pendência. Depois, <b>PRÓXIMO</b>.', espera: () => true, botao: true },
+      { s: '#folha-box [data-f="tr-salvar"]', t: '13. SALVE A TROCA', x: 'Toque em <b>SALVAR TROCA</b>.', espera: () => D.trocas.length > 0 },
+      { t: '🏆 TREINO CONCLUÍDO!', x: 'Você lançou um plantão, marcou o recebimento e registrou uma troca. Ao fechar, <b>seus dados de verdade voltam</b>.<br><br>Para treinar de novo: <b>Mais → 🎓 Tutorial</b>.' }
+    ];
+  }
   let TOUR = null;
-  function iniciarTour() {
-    fecharFolha();
+  function iniciarTour(tipo) {
+    if (TOUR) fimTour(true);
+    fecharFolha(); if (!$('modal').hidden) $('modal-nao').click();
     let el = $('tour');
     if (!el) {
       el = document.createElement('div'); el.id = 'tour'; el.className = 'tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
       el.innerHTML = '<div class="tour-fundo"></div><div class="tour-alvo" hidden></div><div class="tour-seta" hidden aria-hidden="true"></div>' +
-        '<div class="tour-balao" aria-live="polite"><div class="tour-n"></div><h2 class="tour-t"></h2><p class="tour-x"></p><div class="tour-bt">' +
+        '<div class="tour-balao" aria-live="polite"><div class="tour-n"></div><h2 class="tour-t"></h2><p class="tour-x"></p><p class="tour-faca" hidden><span aria-hidden="true">👆</span> FAÇA NA TELA</p><div class="tour-bt">' +
         '<button type="button" class="btn mini" data-t="pular">PULAR</button><span class="esp"></span><button type="button" class="btn mini" data-t="ant" aria-label="Voltar">‹</button>' +
-        '<button type="button" class="btn roxo cheio" data-t="prox">PRÓXIMO ›</button></div></div>';
+        '<button type="button" class="btn roxo cheio" data-t="prox">PRÓXIMO ›</button></div><button type="button" class="btn full tour-extra" data-t="extra" hidden></button></div>';
       document.documentElement.appendChild(el);   // fora do body: sem o zoom do tamanho da letra
-      el.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; const a = b.dataset.t;
-        if (a === 'pular') return fimTour(); if (a === 'ant') return passoTour(TOUR.i - 1); return TOUR.i >= PASSOS_TOUR.length - 1 ? fimTour() : passoTour(TOUR.i + 1); });
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b || !TOUR) return; const a = b.dataset.t, P = TOUR.passos[TOUR.i];
+        if (a === 'pular') return fimTour();
+        if (a === 'extra') return P.extra[1]();
+        if (a === 'ant') return passoTour(TOUR.i - 1);
+        if (b.disabled) return;
+        return TOUR.i >= TOUR.passos.length - 1 ? fimTour() : passoTour(TOUR.i + 1); });
       addEventListener('resize', () => TOUR && posTour());
       document.addEventListener('keydown', (e) => { if (TOUR && e.key === 'Escape') fimTour(); });
+      // toque fora da caixa (ou da área livre) não vale durante o tour
+      const barra = (e) => {
+        if (!TOUR || e.target.closest('#tour .tour-balao')) return;
+        const P = TOUR.passos[TOUR.i], alvo = TOUR.alvo;
+        if (P.espera && ((alvo && alvo.contains(e.target)) || (P.livre && e.target.closest(P.livre)))) return;
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        if (e.type === 'click') { const bal = $('tour').querySelector('.tour-balao'); bal.classList.remove('erra'); void bal.offsetWidth; bal.classList.add('erra'); clearTimeout(TOUR.tErra); TOUR.tErra = setTimeout(() => bal.classList.remove('erra'), 700); }
+      };
+      ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach((ev) => document.addEventListener(ev, barra, { capture: true, passive: false }));
     }
-    TOUR = { i: 0 }; el.hidden = false; document.body.style.overflow = 'hidden';
+    if (tipo === 'treino') { TREINO = { D: D, tela: 'tutorial' }; D = dadosTreino(); document.documentElement.classList.add('em-treino'); }
+    TOUR = { i: 0, tipo: tipo || 'tour', passos: tipo === 'treino' ? passosTreino() : PASSOS_TOUR };
+    el.hidden = false; document.documentElement.classList.add('em-tour'); document.body.style.overflow = 'hidden';
+    el.querySelector('[data-t="pular"]').textContent = tipo === 'treino' ? 'SAIR' : 'PULAR';
     try { localStorage.setItem('vp_tour', '1'); } catch (e) { /* ok */ }
+    clearInterval(TOUR.timer); TOUR.timer = setInterval(vigiaTour, 150);
     passoTour(0);
   }
   function passoTour(i) {
-    const P = PASSOS_TOUR[Math.max(0, Math.min(i, PASSOS_TOUR.length - 1))]; TOUR.i = PASSOS_TOUR.indexOf(P);
-    if (P.ir && tela !== P.ir) mostrar(P.ir);
-    const box = $('tour');
-    box.querySelector('.tour-n').textContent = (TOUR.i + 1) + ' / ' + PASSOS_TOUR.length;
+    const PS = TOUR.passos, P = PS[Math.max(0, Math.min(i, PS.length - 1))]; TOUR.i = PS.indexOf(P); TOUR.feito = false;
+    if (P.ir && tela !== P.ir) { fecharFolha(); mostrar(P.ir); }
+    const box = $('tour'), ult = TOUR.i === PS.length - 1;
+    box.querySelector('.tour-n').textContent = (TOUR.tipo === 'treino' ? '🎮 TREINO · ' : '') + (TOUR.i + 1) + ' / ' + PS.length;
     box.querySelector('.tour-t').textContent = P.t; box.querySelector('.tour-x').innerHTML = P.x;
-    box.querySelector('[data-t="ant"]').hidden = TOUR.i === 0;
-    box.querySelector('[data-t="pular"]').hidden = TOUR.i === PASSOS_TOUR.length - 1;
-    box.querySelector('[data-t="prox"]').textContent = TOUR.i === 0 ? 'COMEÇAR ›' : TOUR.i === PASSOS_TOUR.length - 1 ? 'ENTENDI ✓' : 'PRÓXIMO ›';
+    box.querySelector('.tour-faca').hidden = !P.espera || P.botao;
+    box.querySelector('[data-t="ant"]').hidden = TOUR.i === 0 || !!P.espera || !!(PS[TOUR.i - 1] || {}).espera;
+    box.querySelector('[data-t="pular"]').hidden = ult;
+    const prox = box.querySelector('[data-t="prox"]');
+    prox.hidden = !!P.espera && !P.botao; prox.disabled = !!P.espera;
+    prox.textContent = TOUR.i === 0 ? 'COMEÇAR ›' : ult ? (TOUR.tipo === 'treino' ? 'FECHAR ✓' : 'ENTENDI ✓') : 'PRÓXIMO ›';
+    const ex = box.querySelector('[data-t="extra"]'); ex.hidden = !P.extra; if (P.extra) ex.textContent = P.extra[0];
+    TOUR.alvo = null; TOUR.rolou = false;
+    vigiaTour();
+    if (!P.espera || P.botao) prox.focus();
+  }
+  /* A cada 150 ms: acha o alvo de novo (a tela muda quando a pessoa toca), reposiciona e confere se ela já fez o passo. */
+  function vigiaTour() {
+    if (!TOUR) return;
+    const P = TOUR.passos[TOUR.i];
     const alvo = P.s && document.querySelector(P.s), visivel = alvo && !alvo.hidden && alvo.getClientRects().length > 0;
-    if (visivel) {
-      document.body.style.overflow = '';
-      const r0 = alvo.getBoundingClientRect();
-      if (r0.top < 70 || r0.bottom > innerHeight - 90) alvo.scrollIntoView({ block: 'center' });
-      document.body.style.overflow = 'hidden';
-    }
     TOUR.alvo = visivel ? alvo : null;
+    if (visivel && !TOUR.rolou) {
+      TOUR.rolou = true;
+      const r0 = alvo.getBoundingClientRect();
+      if (r0.top < 70 || r0.bottom > innerHeight - 90) { document.body.style.overflow = ''; alvo.scrollIntoView({ block: 'center' }); document.body.style.overflow = 'hidden'; }
+    }
     posTour();
-    setTimeout(posTour, 120);
-    box.querySelector('[data-t="prox"]').focus();
+    if (!P.espera || TOUR.feito) return;
+    if (P.volta && P.volta()) { TOUR.feito = true; return passoTour(TOUR.i - 1); }
+    if (P.espera()) {
+      if (P.botao) { $('tour').querySelector('[data-t="prox"]').disabled = false; return; }
+      TOUR.feito = true;
+      $('tour').querySelector('.tour-alvo').classList.add('ok');
+      setTimeout(() => { if (!TOUR) return; $('tour').querySelector('.tour-alvo').classList.remove('ok'); let j = TOUR.i + 1; while (TOUR.passos[j] && TOUR.passos[j].pula && TOUR.passos[j].pula()) j++; passoTour(j); }, 450);
+    } else if (P.botao) $('tour').querySelector('[data-t="prox"]').disabled = true;
   }
   function posTour() {
     const box = $('tour'), a = box.querySelector('.tour-alvo'), seta = box.querySelector('.tour-seta'), bal = box.querySelector('.tour-balao');
@@ -1305,10 +1381,19 @@
       bal.style.top = Math.max(10, r.top - pad - 40 - bal.offsetHeight) + 'px';
     }
   }
-  function fimTour() {
-    const box = $('tour'); if (box) box.hidden = true; TOUR = null; document.body.style.overflow = '';
+  function fimTour(trocando) {
+    const box = $('tour'); if (box) box.hidden = true;
+    const eraTreino = TOUR && TOUR.tipo === 'treino';
+    if (TOUR) clearInterval(TOUR.timer);
+    TOUR = null; document.body.style.overflow = ''; document.documentElement.classList.remove('em-tour');
     try { localStorage.setItem('vp_tour', '1'); } catch (e) { /* ok */ }
-    toast('O TUTORIAL FICA EM MAIS → 🎓 TUTORIAL');
+    if (eraTreino) {   // devolve os dados de verdade (os do treino só existiram na memória)
+      fecharFolha(); if (!$('modal').hidden) $('modal-nao').click();
+      D = TREINO.D; TREINO = null; document.documentElement.classList.remove('em-treino');
+      if (!trocando) { mostrar('tutorial'); toast('TREINO ENCERRADO · SEUS DADOS VOLTARAM ✓'); }
+      return;
+    }
+    if (!trocando) toast('O TUTORIAL FICA EM MAIS → 🎓 TUTORIAL');
   }
 
   // ═════════ RELATÓRIO EM PDF (formato de /pdf/relatorio.js, o mesmo do HUB) ═════════
@@ -1422,7 +1507,7 @@
     if (ds.local) return mostrar('local', { id: ds.local, tipo: ds.localTipo });
     if (ds.pdf) return gerarPdf(ds.pdf);
     if (ds.fonte) { aplicarFonte(ds.fonte); toast('LETRA ' + FONTES[ds.fonte][0].toUpperCase() + ' ✓'); return mostrar('fonte'); }
-    if (ds.tour) { if (ds.tour === 'guia') { location.href = 'tutorial/'; return; } return iniciarTour(); }
+    if (ds.tour) { if (ds.tour === 'guia') { location.href = 'tutorial/'; return; } return iniciarTour(ds.tour === 'treino' ? 'treino' : 'tour'); }
     if (ds.esIni) { $('es-ini').value = ds.esIni; return previaEscala(); }
     if (ds.esDow) { b.classList.toggle('on'); return previaEscala(); }
     if (ds.esTurno) {
@@ -1529,8 +1614,9 @@
     el.classList.toggle('entrar', est === 'entrar'); el.classList.toggle('girando', est === 'sync');
     const st = $('conta-status'); if (st) st.textContent = tit;
   }
-  function agendarEnvio() { if (!NUVEM.fb) return; clearTimeout(NUVEM.timer); setSync('pendente'); NUVEM.timer = setTimeout(() => empurrar().catch(() => {}), 1200); }
+  function agendarEnvio() { if (!NUVEM.fb || TREINO) return; clearTimeout(NUVEM.timer); setSync('pendente'); NUVEM.timer = setTimeout(() => empurrar().catch(() => {}), 1200); }
   async function empurrar() {
+    if (TREINO) return;
     clearTimeout(NUVEM.timer);
     if (!NUVEM.fb) return;
     if (NUVEM.enviando) { NUVEM.deNovo = true; return; }
@@ -1547,7 +1633,7 @@
     finally { NUVEM.enviando = false; if (NUVEM.deNovo) { NUVEM.deNovo = false; empurrar().catch(() => {}); } }
   }
   async function puxar() {
-    if (!NUVEM.fb) return;
+    if (!NUVEM.fb || TREINO) return;
     if (!navigator.onLine) { setSync('offline'); return; }
     setSync('sync');
     try {
@@ -1612,7 +1698,7 @@
   window.addEventListener('online', () => { iniciarNuvem().catch(() => {}); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && NUVEM.fb) puxar().catch(() => {}); });
   // outra aba do app mudou os dados: recarrega daqui
-  window.addEventListener('storage', (e) => { if (e.key === LS && e.newValue) { try { D = normalizar(JSON.parse(e.newValue)); if (!F) redesenhar(); } catch (er) { /* ignora */ } } });
+  window.addEventListener('storage', (e) => { if (e.key === LS && e.newValue && !TREINO) { try { D = normalizar(JSON.parse(e.newValue)); if (!F) redesenhar(); } catch (er) { /* ignora */ } } });
 
   // ═════════ início ═════════
   $('versao-topo').textContent = 'v' + VERSAO;
@@ -1624,5 +1710,5 @@
   iniciarNuvem().catch(() => {});
 
   // para testes automatizados
-  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico, relatorioMes: relatorioMes, ir: (t, a) => mostrar(t, a), tour: () => iniciarTour() };
+  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico, relatorioMes: relatorioMes, ir: (t, a) => mostrar(t, a), tour: (t) => iniciarTour(t), tourPasso: (i) => TOUR && passoTour(i) };
 })();

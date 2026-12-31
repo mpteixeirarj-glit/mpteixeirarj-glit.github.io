@@ -456,3 +456,23 @@ html.fonte-g body { zoom: 1.3; }
 .legenda-ic .lg.esc-sai { border-style: dashed; } .legenda-ic .lg.conf { background: #2a0f12; border-color: var(--vermelho); } .legenda-ic .lg.hoje { border-color: var(--roxo); }
 html.fonte-m .tour-balao p { font-size: 17px; } html.fonte-g .tour-balao p { font-size: 19px; }
 html.fonte-m .tour-balao h2 { font-size: 12px; } html.fonte-g .tour-balao h2 { font-size: 13px; }
+
+/* ═════ v1.8.0 — treino prático ═════ */
+.tour { pointer-events: none; }                 /* os toques chegam no app; o JS só deixa passar os da caixa */
+.tour-balao, .tour-fundo { pointer-events: auto; }
+.tour-alvo.ok { border-color: var(--verde) !important; box-shadow: 0 0 0 9999px rgba(5, 6, 10, .78), 0 0 22px 4px var(--verde) !important; animation: none; }
+.tour-balao.erra { animation: tour-erra .4s ease; border-color: var(--laranja); }
+@keyframes tour-erra { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+.tour-balao .tour-faca { font-family: var(--pixel); font-size: 9px; color: var(--amarelo); margin-top: 10px; }
+.tour-faca span { display: inline-block; font-size: 18px; animation: tour-toque .7s ease-in-out infinite alternate; }
+@keyframes tour-toque { from { transform: translateY(0) scale(1); } to { transform: translateY(-5px) scale(1.15); } }
+.tour-bt .btn[disabled] { opacity: .45; cursor: default; }
+.tour-extra { margin: 10px 0 0 !important; border-color: var(--amarelo); color: var(--amarelo); }
+html.em-tour #toast { z-index: 110; pointer-events: none; }
+html.em-tour #toast:not(.erro) { display: none; }   /* no tour o retorno é a caixa verde; avisos de erro continuam */
+html.em-treino #app::before { content: '🎮 MODO TREINO · dados de exemplo, nada é salvo'; display: block; text-align: center; font-family: var(--pixel);
+  font-size: 9px; color: #0b0d14; background: var(--amarelo); padding: 7px 8px; margin: -4px 0 12px; letter-spacing: .5px; }
+.menu-mais.destaque { border-color: var(--amarelo); }
+html.fonte-m .tour-balao .tour-faca { font-size: 10px; } html.fonte-g .tour-balao .tour-faca { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .tour-faca span, .tour-balao.erra { animation: none !important; } }
+.menu-mais b { line-height: 1.5; }

@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.7.0** (Mais → Sobre e versões).
+Versão atual: **1.8.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -72,6 +72,15 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
   Prints e marcas são gerados por `tutorial/ferramentas/gerar-prints.js` (Playwright, dados fictícios, Firebase simulado
   em `ferramentas/mock/`). **Mudou uma tela → rode de novo** (`node plantao/tutorial/ferramentas/gerar-prints.js` na raiz)
   e confira o guia; se um seletor mudar, o script avisa "(sem X em tela)".
+
+## v1.8.0 — treino prático
+- Mais → 🎓 Tutorial → 🎮 Treino prático (`passosTreino()` em `app.js`): mesmo motor do tour, mas o passo com `espera`
+  só avança quando a pessoa faz a ação (o app é vigiado a cada 150 ms); `botao` libera o PRÓXIMO; `livre` = área onde
+  também pode tocar; `volta` = desfez (ex.: cancelou o "Recebi") → volta um passo. Toques fora da caixa são barrados
+  (captura de click/pointerdown/touchstart).
+- **Sandbox:** `TREINO = { D: dados de verdade }` e `D = dadosTreino()` (exemplo). Com `TREINO` ligado, `persistir`,
+  `agendarEnvio`, `puxar`, `empurrar` e o evento `storage` não fazem nada; `fimTour` devolve o `D` original. Fechou o app
+  no meio → nada foi gravado. Novos caminhos de gravação/sincronização precisam respeitar `TREINO`.
 
 ## Dados
 localStorage `vp_dados` (e `vp_sync` para a nuvem). Formato no topo de `app.js`.
