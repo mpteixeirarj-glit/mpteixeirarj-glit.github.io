@@ -267,7 +267,7 @@ protege é o `esc()`.
   meses: {
     "2026-08": {
       receitas:  [{ id, nome, valor, dia, cat, tipo, plantaoIds? }],   // plantaoIds: veio do Vigia Plantão (v36.0)
-      // consumo[] pode ter plantaoTrocaIds: pagamento a colega vindo do Vigia Plantão (v37.0, lancarPagosPlantao)
+      // consumo[] pode ter plantaoTrocaIds: pagamento a colega vindo do Vigia Plantão (v37.0, lancarPagosPlantao; cat 'Plantão' desde a v37.1)
       consumo:   [{ id, nome, valor, dia, cat, cartao, fonte }],
       reserva:   [{ id, nome, valor, dia }],
       vendas:    [{ id, desc, valor, custo, taxa, taxaPct, frete, embalagem, estoqueId, qtd, dia, canal, forma }],

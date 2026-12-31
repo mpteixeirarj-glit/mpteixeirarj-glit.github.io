@@ -2810,6 +2810,7 @@ var CATEGORIAS=[
   {id:'farmacia', nome:'Farmácia',     dia:null,sec:'consumo'},
   {id:'pet',      nome:'Pet',          dia:null,sec:'consumo'},
   {id:'lazer',    nome:'Lazer',        dia:null,sec:'consumo'},
+  {id:'plantao',  nome:'Plantão',      dia:null,sec:'consumo'},   // v37.1: só aparece para quem usa o Vigia Plantão (catVisivel)
   {id:'outros',   nome:'Outros',       dia:null,sec:'consumo'}
 ];
 var COFRE_PRESETS=['Viagem','Reserva de emergência','Presente','Casa própria','Carro novo','Educação'];
@@ -3999,7 +4000,7 @@ function plantaoPendentes(d){
   return Object.keys(G).map(function(k){ var g=G[k]; g.valor=Math.round(g.valor*100)/100; return g; }).sort(function(a,b){ return a.data<b.data?-1:1; });
 }
 /* Pagos a colegas no Plantão (v37.0): troca "colega cobre, eu pago" (tipo 'pago') ou dia especial pago em dinheiro
-   ('pagoCash') com "Paguei" (pagoEm). Viram despesa (consumo, categoria Outros) no mês do pagamento. Cada despesa guarda
+   ('pagoCash') com "Paguei" (pagoEm). Viram despesa (consumo, categoria Plantão desde a v37.1; Outros na v37.0) no mês do pagamento. Cada despesa guarda
    `plantaoTrocaIds` (campo opcional, sem migração): é o que impede lançar duas vezes. */
 function plantaoPagamentos(){
   var P=PLANTAO.dados; if(!P||!Array.isArray(P.trocas)) return [];
@@ -4081,12 +4082,12 @@ async function lancarPagosPlantao(){
   var tot=pg.reduce(function(s,x){ return s+x.valor; },0);
   var ok=await vConfirm('Lançar '+pg.length+' pagamento(s) a colegas do Vigia Plantão como despesa ('+fmt(tot)+')?\n\n'+
     pg.map(function(x){ return '• '+dataBrFin(x.data)+' · '+x.com+(x.dia?' (cobriu '+dataBrFin(x.dia).slice(0,5)+')':'')+' · '+fmt(x.valor); }).join('\n')+
-    '\n\nCada um entra no mês em que foi pago, na categoria Outros.','Despesas do Plantão','var(--red)','Lançar');
+    '\n\nCada um entra no mês em que foi pago, na categoria Plantão.','Despesas do Plantão','var(--red)','Lançar');
   if(!ok) return;
   d=getD(); pg=plantaoPagosPendentes(d);   // relê: outro aparelho pode ter lançado enquanto a caixa estava aberta
   pg.forEach(function(x){
     var p=x.data.split('-'), mm=getMes(d,+p[1]-1,+p[0]);
-    mm.consumo.push({id:idNovo('c'),nome:'Plantão pago · '+x.com+(x.dia?' ('+dataBrFin(x.dia).slice(0,5)+')':''),valor:x.valor,dia:+p[2],cat:'Outros',plantaoTrocaIds:[x.id]});
+    mm.consumo.push({id:idNovo('c'),nome:'Plantão pago · '+x.com+(x.dia?' ('+dataBrFin(x.dia).slice(0,5)+')':''),valor:x.valor,dia:+p[2],cat:'Plantão',plantaoTrocaIds:[x.id]});
   });
   salvar(d); renderInicio();
   mostrarToast('✓ '+pg.length+' despesa(s) do Plantão lançada(s)');
@@ -5005,11 +5006,16 @@ async function delHist(id){
 var L={tipo:'despesa',subtipoDespesa:null,cat:null,catObj:null,forma:null,cartao:null,prim:null,fixa:false,recTipo:null,
   despFixa:null,parcelamento:null,descontadoNaFonte:null,pcPrim:null,cofrinho:null};
 
+/* "Plantão" (v37.1) só faz sentido para quem usa o Vigia Plantão: aparece se o Plantão tem dados nesta conta. */
+function catVisivel(c){
+  if(c.id!=='plantao') return true;
+  var P=PLANTAO.dados; return !!(P&&((P.plantoes||[]).length||(P.trocas||[]).length||(P.locais||[]).length));
+}
 function abrirLanc(){
   L={tipo:'despesa',subtipoDespesa:null,cat:null,catObj:null,forma:null,cartao:null,prim:null,fixa:false,recTipo:null,
     despFixa:null,parcelamento:null,descontadoNaFonte:null,pcPrim:null,cofrinho:null};
   /* montar chips de categoria */
-  document.getElementById('catChips').innerHTML=CATEGORIAS.map(function(c){
+  document.getElementById('catChips').innerHTML=CATEGORIAS.filter(catVisivel).map(function(c){
     return '<div class="chip" onclick="pickCat(this,\''+c.id+'\')">'+c.nome+'</div>';}).join('');
   var perfilAtual=getD().perfil;
   document.getElementById('recChips').innerHTML=tiposReceita(perfilAtual).map(function(t){
@@ -6586,13 +6592,17 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='37.0';
+var VERSAO='37.1';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'37.1', data:'31/12/2026', itens:[
+    'Categoria de despesa nova: Plantão — aparece no lançamento para quem usa o Vigia Plantão',
+    'O que você paga a colegas que cobriram seus plantões passa a entrar na categoria Plantão (antes, Outros)'
+  ]},
   {v:'37.0', data:'31/12/2026', itens:[
     'Ligação com o Vigia Plantão, agora também nas despesas: o que você pagou a colegas que cobriram seus plantões aparece em Receitas, no quadro do Plantão; um toque em "Lançar despesa" cria a despesa (categoria Outros) no mês em que você pagou',
     'O que ainda falta pagar a colegas aparece só como informação: não mexe no saldo até você marcar "Paguei" no Plantão',
