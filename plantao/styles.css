@@ -337,3 +337,14 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 .bloco.esc-b { border-style: dashed; }
 .bloco.esc-b.sai { opacity: .6; }
 .escala-q { border-color: #2f6fb0; }
+
+/* v1.4.0 — 24x48 / 12x60 e dois empregos */
+.cal button.conf { border-color: var(--vermelho); background: #2a0f12; }
+.cal button .ic .cf { color: var(--vermelho); font-family: var(--mono); font-size: 10px; letter-spacing: 0; }
+.legenda .lg.conf { background: #2a0f12; border-color: var(--vermelho); }
+.alerta-conf { border: 2px solid var(--vermelho); background: #2a0f12; padding: 10px; margin: 8px 0; font-size: 13px; line-height: 1.5; }
+.alerta-conf b { color: var(--vermelho); }
+.alerta-emenda { border: 2px dashed var(--laranja); padding: 8px 10px; margin: 8px 0; font-size: 13px; line-height: 1.5; }
+.alerta-ok { border: 2px solid var(--verde); color: var(--verde); padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+.pl.conf-l { border-left: 4px solid var(--vermelho); }
+.pl.emenda-l { border-left: 4px dashed var(--laranja); }

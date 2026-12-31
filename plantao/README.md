@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.3.0** (Mais → Sobre e versões).
+Versão atual: **1.4.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -25,6 +25,11 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
 - **Escala CLT (v1.3.0):** `escalas[]` = `{id, localId, mes 'AAAA-MM', inicio, turno, hIni, hFim, semEscala}` — plantão em
   dia sim, dia não a partir de `inicio` (paridade). Perguntada todo mês (no Início, para cada local CLT; a partir do dia 20
   também o mês seguinte), com sugestão que continua a alternância. Dias da escala são PREVISTOS: não viram plantão lançado.
+- **Tipos de escala (v1.4.0):** `escalas[].tipo` = `12x36` (ciclo 2), `24x48` (ciclo 3, turno h24) ou `12x60` (ciclo 3);
+  sem `tipo` = 12x36. O local guarda o último tipo em `locais[].escalaTipo`.
+- **Dois empregos (v1.4.0):** cada local CLT tem a própria escala. `compromissos(k)` junta escala, dias cobertos por troca
+  e plantões lançados (com o que vem da noite anterior) em minutos; sobreposição = CONFLITO (vermelho, ⚠), encostado =
+  dia EMENDADO (aviso). Dia que a pessoa deixa por troca (`sai`) não conta. Mesmo local não conflita consigo.
 - **Trocas (v1.3.0):** `trocas[]` = `{id, localId, com, tipo 'simples'|'especial', modo, esp, sai[], entra[], qtd, valor,
   turno, plantaoId, obs}`. `sai` = dias que a pessoa deixa de fazer; `entra` = dias que faz no lugar. Data especial:
   `pagoPlantoes`/`receboPlantoes` (N plantões; datas podem ficar a combinar → pendência), `pagoCash` (anotação) e
