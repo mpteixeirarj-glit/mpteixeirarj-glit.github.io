@@ -469,7 +469,7 @@ html.fonte-m .tour-balao h2 { font-size: 12px; } html.fonte-g .tour-balao h2 { f
 .tour-bt .btn[disabled] { opacity: .45; cursor: default; }
 .tour-extra { margin: 10px 0 0 !important; border-color: var(--amarelo); color: var(--amarelo); }
 html.em-tour #toast { z-index: 110; pointer-events: none; }
-html.em-tour #toast:not(.erro) { display: none; }   /* no tour o retorno é a caixa verde; avisos de erro continuam */
+html.em-tour #toast { display: none; }   /* no tour/treino o retorno é a caixa (verde = acertou; balão treme = toque errado) */
 html.em-treino #app::before { content: '🎮 MODO TREINO · dados de exemplo, nada é salvo'; display: block; text-align: center; font-family: var(--pixel);
   font-size: 9px; color: #0b0d14; background: var(--amarelo); padding: 7px 8px; margin: -4px 0 12px; letter-spacing: .5px; }
 .menu-mais.destaque { border-color: var(--amarelo); }

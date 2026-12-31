@@ -1,8 +1,12 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.9.0';
+self.VP_VERSAO = '1.10.0';
 self.VP_NOVIDADES = [
+  { v: '1.10.0', data: '31/12/2026', itens: [
+    'Treino novo em Mais → 🎓 Tutorial: 👥 Dois empregos. Você cadastra o segundo emprego CLT, informa a escala dele, vê o app apontar os dias em conflito ⚠ e resolve um com uma troca',
+    'Durante o tour e os treinos, os avisos de rodapé não aparecem mais por cima das explicações'
+  ] },
   { v: '1.9.0', data: '31/12/2026', itens: [
     'Dois treinos novos em Mais → 🎓 Tutorial: ⚡ Treino rápido (1 minuto, só o lançamento de um plantão) e 🏥 Treino CLT (informar a escala do mês e lançar um plantão extra)',
     'O treino anterior virou o 🎮 Treino completo (lançar, receber e trocar)',

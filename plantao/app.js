@@ -1217,6 +1217,7 @@
       '<button type="button" class="menu-mais destaque" data-tour="treino-rapido"><span class="e" aria-hidden="true">⚡</span><span><b>Treino rápido · 1 min</b><small>lançar um plantão: dia → turno → local → salvar</small></span></button>' +
       '<button type="button" class="menu-mais" data-tour="treino"><span class="e" aria-hidden="true">🎮</span><span><b>Treino completo · 3 min</b><small>lançar um plantão, marcar o recebimento e registrar uma troca</small></span></button>' +
       '<button type="button" class="menu-mais" data-tour="treino-clt"><span class="e" aria-hidden="true">🏥</span><span><b>Treino CLT · 2 min</b><small>informar a escala do mês e lançar um plantão extra</small></span></button>' +
+      '<button type="button" class="menu-mais" data-tour="treino-dois"><span class="e" aria-hidden="true">👥</span><span><b>Treino dois empregos · 3 min</b><small>cadastrar o 2º emprego, ver os conflitos de horário e resolver um com uma troca</small></span></button>' +
       '<h3>👀 SÓ VER</h3>' +
       '<button type="button" class="menu-mais" data-tour="tour"><span class="e" aria-hidden="true">👆</span><span><b>Tour guiado na tela</b><small>1 minuto: setas e caixas piscando mostram cada função, no próprio app</small></span></button>' +
       '<button type="button" class="menu-mais" data-tour="guia"><span class="e" aria-hidden="true">📖</span><span><b>Guia completo com imagens</b><small>todas as funções, cada ícone e o passo a passo, com prints das telas</small></span></button></div>' +
@@ -1260,6 +1261,7 @@
         { id: 'te1', localId: 'thc', mes: mes, tipo: '12x36', inicio: par ? 1 : 2, turno: 'dia', hIni: '07:00', hFim: '19:00', mod: 1 },
         { id: 'te2', localId: 'thc', mes: prox, tipo: '12x36', inicio: 1, turno: 'dia', hIni: '07:00', hFim: '19:00', mod: 1 }] });
     if (modo === 'clt') d.escalas = [];   // treino CLT: a escala do mês ainda não foi informada (o Início pergunta)
+    if (modo === 'dois') d.escalas[0].inicio = par ? 2 : 1;   // dois empregos: hoje é dia de escala no hospital (o conflito aparece hoje)
     return d;
   }
   /* modo: 'completo' (lançar + receber + troca), 'rapido' (só o lançamento) ou 'clt' (escala do mês + plantão extra) */
@@ -1277,7 +1279,33 @@
     const aviso = 'Usamos <b>dados de exemplo</b>: nada do que você fizer aqui fica salvo, e seus plantões voltam no final.';
     if (modo === 'rapido') return [
       { t: '⚡ TREINO RÁPIDO · 1 MINUTO', x: 'Você vai lançar um plantão, tocando na tela.<br><br>' + aviso, ir: 'inicio' }].concat(lancar, [
-      { t: '🏆 PRONTO!', x: 'É assim, todo plantão: <b>dia → turno → local → salvar</b>.<br><br>Quer mais? Em <b>Mais → 🎓 Tutorial</b> tem o treino completo (receber e trocar) e o treino CLT (escala e plantão extra).' }]);
+      { t: '🏆 PRONTO!', x: 'É assim, todo plantão: <b>dia → turno → local → salvar</b>.<br><br>Quer mais? Em <b>Mais → 🎓 Tutorial</b> tem o treino completo (receber e trocar), o treino CLT (escala e plantão extra) e o de dois empregos (conflitos).' }]);
+    if (modo === 'dois') {
+      const ini = +h.slice(8) % 2 === 0 ? 2 : 1;   // a mesma alternância do hospital: as duas escalas caem nos mesmos dias
+      const nova = () => D.locais.find((l) => l.tipo === 'clt' && l.id !== 'thc');
+      const diaConf = () => { const bs = Array.from(document.querySelectorAll('#app .cal button.conf')); return bs.find((b) => b.dataset.cal >= h) || bs[0]; };
+      const diaTroca = () => { const t = D.trocas[0], k = t && (t.sai || [])[0]; return k && document.querySelector('#app .cal [data-cal="' + k + '"]'); };
+      const jan = +h.slice(8) >= 20 ? ' Perto do fim do mês ele também pergunta a escala do mês seguinte; fica para depois.' : '';
+      return [
+        { t: '👥 TREINO DOIS EMPREGOS', x: 'Você trabalha no <b>♠ Hospital Central</b> (12x36, de dia, nos dias ' + (ini === 1 ? 'ímpares' : 'pares') + ') e arrumou um <b>segundo emprego CLT</b>. Vai cadastrá-lo, informar a escala, ver os <b>conflitos de horário</b> e resolver um com uma troca.<br><br>' + aviso, ir: 'inicio' },
+        { s: 'nav [data-tela="mais"]', t: '1. ABRA O MAIS', x: 'Toque em <b>⋯ MAIS</b>.', espera: () => tela === 'mais' },
+        { s: '#app [data-ir="escala"]', t: '2. ESCALA E TROCAS', x: 'Toque em <b>📋 ESCALA E TROCAS</b>: é onde ficam os empregos CLT.', espera: () => tela === 'escala' },
+        { s: '#app [data-local="novo"][data-local-tipo="clt"]', t: '3. OUTRO EMPREGO', x: 'Toque em <b>+ OUTRO EMPREGO (CLT)</b>.', espera: () => tela === 'local' },
+        { s: '#lf-nome', t: '4. NOME DO EMPREGO', x: 'O tipo CLT já veio marcado. Escreva <b>UPA Norte</b> e toque em <b>PRÓXIMO</b>.', espera: () => $('lf-nome') && $('lf-nome').value.trim().length >= 2, botao: true },
+        { s: '#lf-salvar', t: '5. SALVE', x: 'O pagamento do CLT já vem como 5º dia útil, contracheque. Toque em <b>SALVAR</b>.', espera: () => !!nova() },
+        { s: '#app .escala-q', t: '6. A ESCALA DO NOVO EMPREGO', x: 'De volta ao Início, o app já pergunta a escala da UPA neste mês.' + jan, ir: 'inicio' },
+        { s: '#app .escala-q [data-es-ini="' + ini + '"]', t: '7. PRIMEIRO PLANTÃO', x: 'Neste exemplo, a UPA também começa no <b>dia ' + ini + '</b>, de dia. Toque em <b>Dia ' + ini + '</b>.', espera: 'toque' },
+        { s: '#es-conf', t: '⚠ O APP JÁ AVISA', x: 'Antes de salvar, o app confere a escala com o outro emprego: as duas caem nos <b>mesmos dias, no mesmo horário</b>.' },
+        { s: '#app .escala-q [data-es-salvar]', t: '8. SALVE ASSIM MESMO', x: 'Na vida real isso acontece: a escala é do empregador. Toque em <b>SALVAR ESCALA</b> e vamos resolver os conflitos.', espera: () => !!nova() && D.escalas.some((e) => e.localId === nova().id && e.mes === mes && !e.semEscala) },
+        { s: '#app .alerta-conf', t: '⚠ CONFLITOS DO MÊS', x: 'O Início lista os dias em que você teria que estar <b>nos dois lugares ao mesmo tempo</b>. Para cada um: troque ou pague um dos plantões.', ir: 'inicio' },
+        { s: diaConf, t: '9. TOQUE NUM DIA COM ⚠', x: 'Os dias em conflito ficam com a <b>borda vermelha</b>. Toque neste.', espera: () => F && F.passo === 'turno' },
+        { s: '#folha-box .alerta-conf', t: 'OS DOIS COMPROMISSOS', x: 'O dia mostra as duas escalas e o horário de cada uma.' },
+        { s: '#folha-box [data-f-trocar]', t: '10. TROQUE UM DELES', x: 'Toque em <b>⇄ TROCAR</b>: um colega cobre você nesse emprego.', espera: () => F && F.passo === 'troca' },
+        { s: '#tr-com', t: '11. COM QUEM?', x: 'O dia que você deixa já veio preenchido. Escreva o nome do colega (ex.: Carla) e toque em <b>PRÓXIMO</b>.', espera: () => $('tr-com') && $('tr-com').value.trim().length >= 2, botao: true },
+        { s: '#folha-box [data-f="tr-salvar"]', t: '12. SALVE A TROCA', x: 'Toque em <b>SALVAR TROCA</b>.', espera: () => D.trocas.length > 0 },
+        { s: diaTroca, t: '✓ CONFLITO RESOLVIDO', x: 'O <b>⚠ sumiu</b>: nesse dia você fica só no outro emprego (azul) e o colega te cobre neste. Toque no dia para ver os detalhes. O dia em que você cobre o colega fica como pendência até vocês combinarem.', ir: 'inicio' },
+        { t: '🏆 TREINO CONCLUÍDO!', x: 'Você cadastrou o segundo emprego, viu os conflitos e resolveu um com uma troca. Ao fechar, <b>seus dados de verdade voltam</b>.<br><br>Dica: a lista completa dos conflitos fica em <b>Mais → Escala e trocas</b>. Também dá para pagar o plantão em dinheiro ou com outros plantões (troca de data especial).' }];
+    }
     if (modo === 'clt') {
       const par = +h.slice(8) % 2 === 0, ini = par ? 1 : 2;   // escala no dia oposto ao de hoje: hoje fica de folga para o extra
       const extra = () => D.plantoes.find((p) => p.localId === 'thc' && p.extra);
@@ -1374,7 +1402,7 @@
   function vigiaTour() {
     if (!TOUR) return;
     const P = TOUR.passos[TOUR.i];
-    const alvo = P.s && document.querySelector(P.s), visivel = alvo && !alvo.hidden && alvo.getClientRects().length > 0;
+    const alvo = typeof P.s === 'function' ? P.s() : P.s && document.querySelector(P.s), visivel = alvo && !alvo.hidden && alvo.getClientRects().length > 0;
     TOUR.alvo = visivel ? alvo : null;
     if (visivel && !TOUR.rolou) {
       TOUR.rolou = true;
@@ -1541,7 +1569,7 @@
     if (ds.local) return mostrar('local', { id: ds.local, tipo: ds.localTipo });
     if (ds.pdf) return gerarPdf(ds.pdf);
     if (ds.fonte) { aplicarFonte(ds.fonte); toast('LETRA ' + FONTES[ds.fonte][0].toUpperCase() + ' ✓'); return mostrar('fonte'); }
-    if (ds.tour) { if (ds.tour === 'guia') { location.href = 'tutorial/'; return; } return iniciarTour(/^treino(-rapido|-clt)?$/.test(ds.tour) ? ds.tour : 'tour'); }
+    if (ds.tour) { if (ds.tour === 'guia') { location.href = 'tutorial/'; return; } return iniciarTour(/^treino(-rapido|-clt|-dois)?$/.test(ds.tour) ? ds.tour : 'tour'); }
     if (ds.esIni) { $('es-ini').value = ds.esIni; return previaEscala(); }
     if (ds.esDow) { b.classList.toggle('on'); return previaEscala(); }
     if (ds.esTurno) {

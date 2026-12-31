@@ -114,7 +114,7 @@ const TELAS = [
   { nome: 'locais', ir: async (p, c) => { await c.ir('locais'); }, m: { item: '#app .pl[data-local]', novo: '#app [data-local="novo"]' } },
   { nome: 'fonte', ir: async (p, c) => { await c.ir('fonte'); }, m: { opcoes: '#app .perfis', exemplo: '#app .prev-pag' } },
   { nome: 'fonte-grande', fonte: 'g', ir: async () => {}, m: {} },
-  { nome: 'tutorial', ir: async (p, c) => { await c.ir('tutorial'); }, m: { rapido: '[data-tour="treino-rapido"]', completo: '[data-tour="treino"]', clt: '[data-tour="treino-clt"]', tour: '[data-tour="tour"]', guia: '[data-tour="guia"]' } },
+  { nome: 'tutorial', ir: async (p, c) => { await c.ir('tutorial'); }, m: { rapido: '[data-tour="treino-rapido"]', completo: '[data-tour="treino"]', clt: '[data-tour="treino-clt"]', dois: '[data-tour="treino-dois"]', tour: '[data-tour="tour"]', guia: '[data-tour="guia"]' } },
   { nome: 'tour', ir: async (p, c) => { await c.tour(); await espera(300); await p.click('[data-t="prox"]'); await espera(250); await p.click('[data-t="prox"]'); await espera(500); },
     m: { caixa: '.tour-alvo', seta: '.tour-seta', balao: '.tour-balao', pular: '[data-t="pular"]', prox: '[data-t="prox"]' } },
   { nome: 'treino', ir: async (p, c) => { await c.ir('tutorial'); await p.click('[data-tour="treino"]'); await espera(400); await p.click('[data-t="prox"]'); await espera(700);
@@ -123,6 +123,14 @@ const TELAS = [
   { nome: 'treino-clt', ir: async (p, c) => { await c.ir('tutorial'); await p.click('[data-tour="treino-clt"]'); await espera(400); await p.click('[data-t="prox"]'); await espera(500);
       await p.click('[data-t="prox"]'); await espera(900); },
     m: { caixa: '.tour-alvo', balao: '.tour-balao', form: '#app .escala-q h2' } },
+  { nome: 'treino-dois', ir: async (p, c) => {   // faz o treino de verdade até o passo "toque num dia com ⚠"
+      const toca = async () => { await espera(500); const b = await p.evaluate(() => { const r = document.querySelector('.tour-alvo').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await p.mouse.click(b[0], b[1]); await espera(700); };
+      const prox = async () => { await p.click('[data-t="prox"]'); await espera(500); };
+      await c.ir('tutorial'); await p.click('[data-tour="treino-dois"]'); await espera(400);
+      await prox(); await toca(); await toca(); await toca();
+      await p.click('#lf-nome'); await p.keyboard.type('UPA Norte'); await espera(400); await prox(); await toca();
+      await prox(); await toca(); await prox(); await toca(); await prox(); await espera(600); },
+    m: { caixa: '.tour-alvo', balao: '.tour-balao' } },
   { nome: 'treino-fim', ir: async (p, c) => { await c.ir('tutorial'); await p.click('[data-tour="treino"]'); await espera(300);
       await p.evaluate(() => { /* pula direto para o último passo, só para o print */ document.querySelector('[data-t="prox"]').click(); }); await espera(300);
       for (let i = 0; i < 20 && !/CONCLU/.test(await p.textContent('.tour-t')); i++) { await p.evaluate(() => window.__vp.tourPasso(99)); await espera(200); } },
