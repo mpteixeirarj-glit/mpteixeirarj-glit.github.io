@@ -1,8 +1,11 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.6.0';
+self.VP_VERSAO = '1.6.1';
 self.VP_NOVIDADES = [
+  { v: '1.6.1', data: '31/12/2026', itens: [
+    'A aba "Mês" passou a se chamar "Resumo" (📊): números do mês, atalhos e próximos recebimentos'
+  ] },
   { v: '1.6.0', data: '31/12/2026', itens: [
     'Início mostra logo no topo ONDE você tem que estar hoje (local, turno, horário e se é agora) ou, se estiver de folga, qual é o próximo plantão',
     'O calendário, o resumo, os plantões do mês e o PDF passaram para o Início; a aba Mês ficou com os atalhos, os números do mês e os próximos recebimentos',
