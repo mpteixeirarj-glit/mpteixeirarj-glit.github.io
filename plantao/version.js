@@ -1,8 +1,17 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.2.1';
+self.VP_VERSAO = '1.3.0';
 self.VP_NOVIDADES = [
+  { v: '1.3.0', data: '31/12/2026', itens: [
+    'Escala do mês (CLT): o app pergunta em que dia começa o seu plantão no mês (dia 1 = ímpares, dia 2 = pares, ou outro dia) e o turno com horário',
+    'Os dias da escala ficam marcados no calendário e na semana; ao tocar no dia aparece onde você deve estar, o turno e o horário',
+    'No mês seguinte o app já sugere o dia certo (mês de 31 dias inverte par/ímpar)',
+    'Troca de plantão: com quem trocou, o dia que você deixa e o dia que faz no lugar (pode deixar "a combinar")',
+    'Troca de data especial: pagar ou receber o dia especial com 2 ou 3 plantões, ou em dinheiro (o dinheiro recebido entra em "A receber")',
+    'Nova tela Mais → Escala e trocas, com as pendências de cada colega (quem deve plantão a quem)',
+    'O PDF do mês traz a escala e as trocas'
+  ] },
   { v: '1.2.1', data: '31/12/2026', itens: [
     'Selo "24h" também no cadastro do local e com a escrita certa (minúsculo) nos botões do lançamento'
   ] },

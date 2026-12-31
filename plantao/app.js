@@ -108,12 +108,14 @@
   }
 
   // ═════════ dados ═════════
-  function vazio() { return { v: 1, cfg: { perfil: null, mod: 0 }, locais: [], plantoes: [], apagados: {} }; }
+  function vazio() { return { v: 1, cfg: { perfil: null, mod: 0 }, locais: [], plantoes: [], escalas: [], trocas: [], apagados: {} }; }
   function normalizar(d) {
     const v = vazio(); d = d && typeof d === 'object' ? d : {};
     v.cfg = Object.assign(v.cfg, d.cfg || {});
     v.locais = Array.isArray(d.locais) ? d.locais.filter((x) => x && x.id) : [];
     v.plantoes = Array.isArray(d.plantoes) ? d.plantoes.filter((x) => x && x.id && x.data) : [];
+    v.escalas = Array.isArray(d.escalas) ? d.escalas.filter((x) => x && x.id && x.mes) : [];
+    v.trocas = Array.isArray(d.trocas) ? d.trocas.filter((x) => x && x.id) : [];
     v.apagados = d.apagados && typeof d.apagados === 'object' ? d.apagados : {};
     return v;
   }
@@ -127,6 +129,68 @@
   const valido = (p) => p.status !== 'cancelado';
   const plantoesDe = (de, ate) => D.plantoes.filter((p) => p.data >= de && p.data <= ate).sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : ORDEM_T.indexOf(a.turno) - ORDEM_T.indexOf(b.turno));
   const valorRecebido = (p) => p.recebido ? (p.recebido.valor != null ? p.recebido.valor : p.valor) : 0;
+
+  // ═════════ ESCALA CLT (par/ímpar) E TROCAS (v1.3.0) ═════════
+  /* Escala 12x36 por local CLT e por MÊS: { id, localId, mes 'AAAA-MM', inicio (dia do 1º plantão), turno 'dia'|'noite',
+   *   hIni, hFim, semEscala }. Plantão em dia sim, dia não a partir de `inicio` → paridade do dia (par/ímpar).
+   * Pergunta-se todo mês porque, em mês de 31 dias, a paridade vira (31 e 1 são ímpares seguidos).
+   * Troca: { id, localId, com, tipo 'simples'|'especial', modo (especial: pagoPlantoes|receboPlantoes|pagoCash|receboCash),
+   *   esp (data especial), sai [dias que EU deixo de fazer], entra [dias que EU faço no lugar], qtd, valor, plantaoId, turno, obs }.
+   * Os dias da escala são PREVISTOS (não viram plantão lançado, valor zero, já estão no salário). */
+  const escalaDe = (localId, mes) => D.escalas.find((e) => e.localId === localId && e.mes === mes);
+  const locaisCLT = () => locaisAtivos().filter((l) => l.tipo === 'clt');
+  const diasNoMes = (mes) => new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate();
+  const mesVizinho = (mes, n) => iso(new Date(+mes.slice(0, 4), +mes.slice(5, 7) - 1 + n, 1, 12)).slice(0, 7);
+  const hm = (t) => { const p = String(t || '').split(':'); return p[0] ? p[0] + 'h' + (p[1] && p[1] !== '00' ? p[1] : '') : ''; };
+  const HORA_PADRAO = { dia: ['07:00', '19:00'], noite: ['19:00', '07:00'], h24: ['07:00', '07:00'] };
+  /** Continua a alternância do mês anterior (dia sim, dia não): devolve o dia sugerido para o 1º plantão. */
+  function sugerirInicio(localId, mes) {
+    const ant = mesVizinho(mes, -1), e = escalaDe(localId, ant);
+    if (!e || e.semEscala) return null;
+    const ult = diasNoMes(ant); let d = e.inicio; while (d + 2 <= ult) d += 2;
+    return d + 2 - ult;
+  }
+  function trocasDoDia(k, campo) { return D.trocas.filter((t) => (t[campo] || []).indexOf(k) >= 0); }
+  /** O que a pessoa tem de escala/troca num dia: [{ localId, tipo: 'escala'|'sai'|'entra', turno, hIni, hFim, troca }]. */
+  function escalaNoDia(k) {
+    const mes = k.slice(0, 7), d = +k.slice(8), out = [], vistos = {};
+    D.escalas.forEach((e) => {
+      if (e.mes !== mes || e.semEscala || !local(e.localId) || d < e.inicio || (d - e.inicio) % 2) return;
+      const t = trocasDoDia(k, 'sai').find((x) => x.localId === e.localId);
+      if (t) vistos[t.id] = 1;
+      out.push({ localId: e.localId, tipo: t ? 'sai' : 'escala', turno: e.turno, hIni: e.hIni, hFim: e.hFim, troca: t });
+    });
+    trocasDoDia(k, 'sai').forEach((t) => { if (!vistos[t.id]) out.push({ localId: t.localId, tipo: 'sai', turno: t.turno || 'dia', troca: t }); });
+    trocasDoDia(k, 'entra').forEach((t) => {
+      const e = escalaDe(t.localId, mes) || {}, tu = t.turno || e.turno || 'dia';
+      out.push({ localId: t.localId, tipo: 'entra', turno: tu, hIni: e.turno === tu ? e.hIni : HORA_PADRAO[tu][0], hFim: e.turno === tu ? e.hFim : HORA_PADRAO[tu][1], troca: t });
+    });
+    return out;
+  }
+  function escalaDoMes(mes) {
+    const r = { escala: 0, sai: 0, entra: 0 };
+    for (let d = 1, u = diasNoMes(mes); d <= u; d++) escalaNoDia(mes + '-' + pad(d)).forEach((x) => { r[x.tipo]++; });
+    return r;
+  }
+  const horario = (x) => x.hIni ? hm(x.hIni) + '–' + hm(x.hFim) : '';
+  /* Quanto falta de cada lado de uma troca (datas "a combinar"). */
+  function pendTroca(t) {
+    const n = (a) => (a || []).length, q = t.qtd || 2;
+    if (t.tipo === 'simples') return { euFaco: Math.max(0, 1 - n(t.entra)), meFazem: Math.max(0, 1 - n(t.sai)) };
+    if (t.modo === 'pagoPlantoes') return { euFaco: Math.max(0, q - n(t.entra)), meFazem: 0 };
+    if (t.modo === 'receboPlantoes') return { euFaco: 0, meFazem: Math.max(0, q - n(t.sai)) };
+    return { euFaco: 0, meFazem: 0 };
+  }
+  function textoTroca(t) {
+    const ds = (a) => (a || []).map((k) => dataBr(k)).join(', '), p = pendTroca(t), com = t.com || 'colega';
+    const falta = (n) => n ? (n === 1 ? ' + 1 a combinar' : ' + ' + n + ' a combinar') : '';
+    if (t.tipo === 'simples') return 'Troca com ' + com + ': você deixa ' + (ds(t.sai) || 'a combinar') + ' e faz ' + (ds(t.entra) || 'a combinar');
+    const esp = t.esp ? dataBr(t.esp) : '?';
+    if (t.modo === 'pagoPlantoes') return 'Dia especial ' + esp + ': ' + com + ' faz por você; você paga ' + (t.qtd || 2) + ' plantões (' + (ds(t.entra) || '') + falta(p.euFaco).replace(/^ \+ /, ds(t.entra) ? ' + ' : '') + ')';
+    if (t.modo === 'receboPlantoes') return 'Dia especial ' + esp + ': você faz por ' + com + '; recebe ' + (t.qtd || 2) + ' plantões (' + (ds(t.sai) || '') + falta(p.meFazem).replace(/^ \+ /, ds(t.sai) ? ' + ' : '') + ')';
+    if (t.modo === 'pagoCash') return 'Dia especial ' + esp + ': ' + com + ' faz por você; você paga ' + brl(t.valor);
+    return 'Dia especial ' + esp + ': você faz por ' + com + ' e recebe ' + brl(t.valor);
+  }
 
   // ═════════ interface: utilidades ═════════
   let toastT = null;
@@ -165,12 +229,13 @@
     if (novato && t !== 'local') { t = 'local'; arg = { id: 'novo', primeiro: true }; }
     tela = t; telaArg = arg === undefined ? null : arg;
     document.querySelectorAll('#bottom-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tela === t ||
-      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre', 'pdf'].indexOf(t) >= 0 && !novato)));
+      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre', 'pdf', 'escala'].indexOf(t) >= 0 && !novato)));
     $('fab').hidden = TELAS_FAB.indexOf(t) < 0;
     $('bottom-nav').hidden = novato;
     const fn = { inicio: telaInicio, semana: telaSemana, mes: telaMes, receber: telaReceber, mais: telaMais, locais: telaLocais,
-      local: telaLocal, perfil: telaPerfil, conta: telaConta, pdf: telaPdf, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
+      local: telaLocal, perfil: telaPerfil, conta: telaConta, pdf: telaPdf, escala: telaEscala, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
     $('app').innerHTML = fn(telaArg) || '';
+    previaEscala();
     if (t === 'local') ligarFormLocal();
     window.scrollTo(0, 0);
   }
@@ -212,24 +277,28 @@
     let cal = DOW.map((d) => '<span class="cab">' + d + '</span>').join('');
     for (let i = 0, pri = new Date(a, m, 1).getDay(); i < pri; i++) cal += '<button type="button" class="vazio" tabindex="-1" aria-hidden="true"></button>';
     for (let d = 1, ult = +fim.slice(8); d <= ult; d++) {
-      const k = ref + '-' + pad(d), L = M.filter((p) => p.data === k);
-      cal += '<button type="button" class="' + (k === h ? 'hoje' : '') + '" data-cal="' + k + '" aria-label="' + d + ' de ' + MESES[m] + ', lançar plantão">' + d + '<span class="ic">' + iconesDia(L) + '</span></button>';
+      const k = ref + '-' + pad(d), L = M.filter((p) => p.data === k), E = escalaNoDia(k);
+      const cls = (E.some((x) => x.tipo === 'entra') ? ' esc-entra' : E.some((x) => x.tipo === 'escala') ? ' esc' : E.length ? ' esc-sai' : '');
+      const ie = E.filter((x) => x.tipo !== 'sai').map((x) => '<i class="prev">' + ic(x.turno) + '</i>').join('') + (E.some((x) => x.troca) ? '<i class="tr">⇄</i>' : '');
+      cal += '<button type="button" class="' + (k === h ? 'hoje' : '') + cls + '" data-cal="' + k + '" aria-label="' + d + ' de ' + MESES[m] + (E.length ? ', dia de escala' : '') + ', lançar plantão">' + d + '<span class="ic">' + ie + iconesDia(L) + '</span></button>';
     }
     return '<div class="navper"><button type="button" class="btn" data-mes="' + ant + '" aria-label="Mês anterior">‹</button>' +
       '<span class="t">' + MESES[m] + ' ' + a + '</span><button type="button" class="btn" data-mes="' + prox + '" aria-label="Próximo mês">›</button></div>' +
-      '<div class="cal">' + cal + '</div>' + (ref !== h.slice(0, 7) ? '<button type="button" class="btn mini" data-mes="' + h.slice(0, 7) + '" style="margin-top:10px">VOLTAR PARA HOJE</button>' : '');
+      '<div class="cal">' + cal + '</div>' + (D.escalas.some((e) => e.mes === ref && !e.semEscala) || D.trocas.length ?
+        '<p class="legenda"><span class="lg esc"></span>escala <span class="lg esc-entra"></span>você cobre ⇄ <span class="lg esc-sai"></span>folga por troca</p>' : '') + (ref !== h.slice(0, 7) ? '<button type="button" class="btn mini" data-mes="' + h.slice(0, 7) + '" style="margin-top:10px">VOLTAR PARA HOJE</button>' : '');
   }
   function telaInicio(arg) {
     const h = hoje(), ref = (arg && arg.mes) || h.slice(0, 7), a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1;
     const M = plantoesDe(ref + '-01', diaDoMes(a, m, 31)), at = atalhos();
     const grupos = gruposAReceber(), aRec = grupos.reduce((s, g) => s + g.total, 0);
     return '<p class="saudacao">' + saudacao() + '</p>' +
+      perguntaEscala(ref) +
       '<div class="card">' + htmlCal(ref) + '<p class="dim" style="font-size:12px;margin-top:8px;text-align:center">Toque no dia para lançar o plantão</p></div>' +
       (at.length ? '<div class="atalhos-pl" style="margin:-4px 0 14px">' + at.map((x) => '<button type="button" class="chip" data-atalho="' + x[0] + '|' + x[1] + '">' + ic(x[1]) + ' ' + esc(nomeLocal(x[0])) + '<small>hoje · ' + TURNOS[x[1]].n + '</small></button>').join('') + '</div>' : '') +
       '<div class="card"><h2>📅 ' + MESES[m].toUpperCase() + '</h2><div class="stats">' +
       '<div class="stat"><div class="v roxo">' + M.filter((p) => valido(p) && p.data <= h).length + '</div><div class="r">plantões feitos</div></div>' +
       '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto do mês' + (M.some((p) => valido(p) && p.data > h) ? ' (com a escala)' : '') + '</div></div>' +
-      '</div><p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p></div>' +
+      '</div><p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p>' + linhaEscalaMes(ref) + '</div>' +
       '<div class="card"><h2>💰 PRÓXIMOS RECEBIMENTOS</h2>' +
       (grupos.length ? grupos.slice(0, 3).map(htmlGrupo).join('') + '<div class="total"><span>Total a receber</span><span class="num">' + brl(aRec) + '</span></div>' +
         '<button type="button" class="btn full" data-ir="receber">VER TUDO A RECEBER</button>' : '<p class="vazio">Nada a receber agora.</p>') + '</div>';
@@ -246,6 +315,8 @@
     for (let i = 0; i < 7; i++) {
       const k = somaDias(ini, i), L = S.filter((p) => p.data === k);
       dias += '<div class="dia' + (k === h ? ' hoje' : '') + '"><div class="rot">' + DOW[i] + '<b>' + dataBr(k) + '</b></div><div class="blocos">' +
+        escalaNoDia(k).map((x) => '<button type="button" class="bloco ' + x.turno + ' esc-b ' + x.tipo + '" data-cal="' + k + '"><span aria-hidden="true">' + (x.tipo === 'sai' ? '⇄' : ic(x.turno)) + '</span><span class="nm">' +
+          esc(nomeLocal(x.localId)) + (x.tipo === 'sai' ? ' · folga (' + esc(x.troca.com || 'troca') + ')' : x.tipo === 'entra' ? ' · cobre ' + esc(x.troca.com || '') : ' · escala') + '</span><span class="v">' + horario(x) + '</span></button>').join('') +
         L.map((p) => '<button type="button" class="bloco ' + p.turno + (p.status === 'cancelado' ? ' cancelado' : '') + '" data-edit="' + p.id + '">' +
           '<span aria-hidden="true">' + ic(p.turno) + '</span><span class="nm">' + esc(nomeLocal(p.localId)) + '</span><span class="v">' + (p.valor > 0 ? brl(p.valor) : TURNOS[p.turno].n) + '</span></button>').join('') +
         '<button type="button" class="mais-dia" data-novo="' + k + '">+ plantão em ' + DOW_L[i] + '</button></div></div>';
@@ -346,7 +417,7 @@
   // ═════════ MAIS ═════════
   function telaMais() {
     const it = (e, t, ir) => '<button type="button" class="mais-item" data-ir="' + ir + '"><span class="e" aria-hidden="true">' + e + '</span>' + t + '<span class="seta">›</span></button>';
-    return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + it(TIPOS[D.cfg.perfil] ? TIPOS[D.cfg.perfil].e : '👤', 'Como eu trabalho (Homecare / CLT)', 'perfil') +
+    return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + (locaisCLT().length || D.trocas.length ? it('📋', 'Escala e trocas (CLT)', 'escala') : '') + it(TIPOS[D.cfg.perfil] ? TIPOS[D.cfg.perfil].e : '👤', 'Como eu trabalho (Homecare / CLT)', 'perfil') +
       it('📄', 'Relatório em PDF', 'pdf') + it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
       '<a class="mais-item" href="/hub/"><span class="e" aria-hidden="true">👁️</span>Outros Vigias (HUB)<span class="seta">›</span></a></div>';
   }
@@ -516,9 +587,15 @@
       '<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>';
     if (F.passo === 'turno') {
       const L = plantoesDe(F.data, F.data), diaria = locaisAtivos().some((x) => x.valores && x.valores.diaria > 0);
+      const E = escalaNoDia(F.data);
       $('folha-box').innerHTML = cab +
+        (E.length ? '<h3>📋 SUA ESCALA NESTE DIA</h3>' + E.map((x) => '<div class="pl esc-l ' + x.tipo + '"' + (x.troca ? ' data-f-troca-edit="' + x.troca.id + '" role="button" tabindex="0"' : '') + '>' +
+          '<span class="e" aria-hidden="true">' + (x.tipo === 'sai' ? '⇄' : ic(x.turno)) + '</span><div class="meio"><b>' + esc(nomeLocal(x.localId)) + (horario(x) ? ' · ' + horario(x) : '') + '</b><small>' +
+          (x.tipo === 'escala' ? 'Plantão da escala (' + TURNOS[x.turno].n.toLowerCase() + ')' : esc(textoTroca(x.troca))) + '</small></div>' +
+          (x.tipo === 'escala' ? '<button type="button" class="btn mini roxo" data-f-trocar="' + x.localId + '">⇄ TROCAR</button>' : '<span class="v">›</span>') + '</div>').join('') : '') +
+        (locaisCLT().length && !E.some((x) => x.tipo === 'escala') ? '<button type="button" class="chip" data-f-trocar="" style="margin-top:8px;width:100%;text-align:center">⇄ Registrar troca ou dia especial neste dia</button>' : '') +
         (L.length ? '<h3>JÁ LANÇADOS NESTE DIA</h3>' + L.map((x) => linhaPlantao(x).replace('data-edit=', 'data-f-edit=')).join('') : '') +
-        '<h3>' + (L.length ? 'LANÇAR OUTRO PLANTÃO' : 'QUAL PLANTÃO?') + '</h3><div class="turno-grande">' +
+        '<h3>' + (L.length ? 'LANÇAR OUTRO PLANTÃO' : E.length ? 'LANÇAR PLANTÃO EXTRA OU DE OUTRO LOCAL' : 'QUAL PLANTÃO?') + '</h3><div class="turno-grande">' +
         ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="tg-' + t + '" data-f-passo-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + (t === 'h24' ? '24 horas' : TURNOS[t].n) + '</button>').join('') + '</div>' +
         (diaria ? '<button type="button" class="chip" data-f-passo-turno="diaria" style="margin-top:8px;width:100%;text-align:center">📅 Diária</button>' : '') +
         '<p class="dim" style="font-size:12px;margin-top:10px">O plantão noturno conta no dia em que começa.</p>';
@@ -532,6 +609,7 @@
       '<button type="button" class="btn full" data-f="voltar">‹ VOLTAR</button>';
   }
   function desenharFolha() {
+    if (F.passo === 'troca') return desenharTroca();
     if (!F.editId && (F.passo === 'turno' || F.passo === 'local')) return desenharPasso();
     const l = local(F.localId), p = F.editId && D.plantoes.find((x) => x.id === F.editId);
     const locs = D.locais.filter((x) => !x.arquivado || x.id === F.localId);
@@ -591,6 +669,9 @@
   $('folha').addEventListener('click', async (e) => {
     if (e.target === $('folha')) return fecharFolha();
     const ed = e.target.closest('[data-f-edit]'); if (ed && F) return abrirFolha({ editId: ed.dataset.fEdit });
+    const te = e.target.closest('[data-f-troca-edit]'); if (te && F && !e.target.closest('button')) return abrirTroca({ id: te.dataset.fTrocaEdit });
+    const tb = e.target.closest('[data-f-trocar]'); if (tb && F) return abrirTroca({ data: F.data, localId: tb.dataset.fTrocar });
+    if (F && F.passo === 'troca' && clicarTroca(e)) return;
     const b = e.target.closest('button'); if (!b || !F) return;
     if (b.dataset.fPassoTurno) {
       F.turno = b.dataset.fPassoTurno; F.turnoFixo = true;
@@ -618,10 +699,204 @@
   });
   $('folha').addEventListener('change', (e) => {
     if (!F) return;
+    if (F.passo === 'troca') { if (e.target.id === 'tr-qtd' || e.target.id === 'tr-local') { lerTroca(); desenharTroca(); } return; }
     if (e.target.id === 'ff-data') { lerFolhaCampos(); if (!F.pagarManual) F.pagarEm = calcPagamento(F.data, (local(F.localId) || {}).regra); desenharFolha(); }
     if (e.target.id === 'ff-valor') { const antes = F.valor > 0; lerFolhaCampos(); if ((F.valor > 0) !== antes) { if (!F.pagarEm) F.pagarEm = calcPagamento(F.data, (local(F.localId) || {}).regra); desenharFolha(); } }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('folha').hidden && $('modal').hidden) fecharFolha(); });
+
+  // ═════════ TROCA DE PLANTÃO (folha, passo 'troca') ═════════
+  const MODOS = {
+    pagoPlantoes: 'Eu folgo no dia especial e pago com plantões',
+    receboPlantoes: 'Eu faço o dia especial e recebo plantões',
+    pagoCash: 'Eu folgo no dia especial e pago em dinheiro',
+    receboCash: 'Eu faço o dia especial e recebo em dinheiro'
+  };
+  function abrirTroca(o) {
+    const t = o.id && D.trocas.find((x) => x.id === o.id);
+    const lid = (t && t.localId) || o.localId || (locaisCLT()[0] || locaisAtivos()[0] || {}).id;
+    const ehEscala = !t && escalaNoDia(o.data).some((x) => x.tipo === 'escala' && x.localId === lid);
+    const e = escalaDe(lid, (o.data || hoje()).slice(0, 7));
+    const tr = t ? JSON.parse(JSON.stringify(t)) : { tipo: 'simples', com: '', localId: lid, turno: (e && e.turno) || 'dia', sai: ehEscala ? [o.data] : [], entra: ehEscala ? [] : [o.data], modo: 'pagoPlantoes', qtd: 2, esp: o.data, forma: 'pix' };
+    tr.datas = t ? (t.modo === 'receboPlantoes' ? (t.sai || []).slice() : (t.entra || []).slice()) : [];
+    const deFora = !F || $('folha').hidden;
+    F = Object.assign(F && !deFora ? F : {}, { passo: 'troca', trDeFora: deFora, tr: tr, data: o.data || (t && (t.esp || (t.sai || [])[0] || (t.entra || [])[0])) || hoje() });
+    desenharTroca(); $('folha').hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function lerTroca() {
+    const T = F.tr, v = (id) => $(id) ? $(id).value.trim() : undefined;
+    if (v('tr-com') !== undefined) T.com = v('tr-com');
+    if (v('tr-local')) T.localId = v('tr-local');
+    if (v('tr-obs') !== undefined) T.obs = v('tr-obs');
+    if (T.tipo === 'simples') { if ($('tr-sai')) T.sai = [v('tr-sai')].filter(Boolean); if ($('tr-entra')) T.entra = [v('tr-entra')].filter(Boolean); }
+    else {
+      if ($('tr-esp')) T.esp = v('tr-esp');
+      if ($('tr-qtd')) T.qtd = +v('tr-qtd') || 2;
+      if ($('tr-d0')) { T.datas = []; for (let i = 0; $('tr-d' + i); i++) T.datas[i] = v('tr-d' + i); }
+      if ($('tr-valor')) T.valor = numero(v('tr-valor'));
+      if ($('tr-pag')) T.pagarEm = v('tr-pag');
+      if ($('tr-forma')) T.forma = v('tr-forma');
+    }
+  }
+  function desenharTroca() {
+    const T = F.tr, edit = !!T.id, nomes = Array.from(new Set(D.trocas.map((x) => x.com).filter(Boolean)));
+    const locs = locaisCLT().length ? locaisCLT() : locaisAtivos();
+    const formas = Object.keys(FORMAS).map((f) => '<option value="' + f + '"' + (T.forma === f ? ' selected' : '') + '>' + FORMAS[f] + '</option>').join('');
+    const dataIn = (id, lab, val) => '<label for="' + id + '">' + lab + '</label><input type="date" id="' + id + '" value="' + (val || '') + '">';
+    let corpo = '';
+    if (T.tipo === 'simples') {
+      corpo = dataIn('tr-sai', 'Dia que você deixa de fazer (a pessoa faz por você)', (T.sai || [])[0]) +
+        dataIn('tr-entra', 'Dia que você faz no lugar dela', (T.entra || [])[0]) +
+        '<p class="dim" style="font-size:12px;margin-top:4px">Deixe um dos dois em branco se ainda vai combinar a data.</p>';
+    } else {
+      const pl = T.modo === 'pagoPlantoes' || T.modo === 'receboPlantoes', q = T.qtd || 2;
+      corpo = dataIn('tr-esp', 'Data especial (Natal, Réveillon, aniversário…)', T.esp) +
+        '<h3>COMO FICA</h3><div class="perfis">' + Object.keys(MODOS).map((k) => '<button type="button" class="chip' + (T.modo === k ? ' on' : '') + '" data-tr-modo="' + k + '">' + MODOS[k] + '</button>').join('') + '</div>';
+      if (pl) {
+        corpo += '<label for="tr-qtd">Quantos plantões pelo dia especial</label><select id="tr-qtd">' + [1, 2, 3, 4].map((n) => '<option' + (n === q ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+          '<h3>' + (T.modo === 'pagoPlantoes' ? 'PLANTÕES QUE VOCÊ FAZ PARA PAGAR' : 'PLANTÕES QUE A PESSOA FAZ POR VOCÊ') + '</h3><div class="linha" style="flex-wrap:wrap">';
+        for (let i = 0; i < q; i++) corpo += '<div style="flex:1 1 45%"><label for="tr-d' + i + '">' + (i + 1) + 'º</label><input type="date" id="tr-d' + i + '" value="' + ((T.datas || [])[i] || '') + '"></div>';
+        corpo += '</div><p class="dim" style="font-size:12px;margin-top:4px">Pode deixar em branco o que ainda vai combinar: fica como pendência em Mais → Escala e trocas.</p>';
+      } else {
+        corpo += '<label for="tr-valor">' + (T.modo === 'pagoCash' ? 'Você paga (R$)' : 'Você recebe (R$)') + '</label><input id="tr-valor" class="num" inputmode="decimal" value="' + fmtNum(T.valor) + '">';
+        if (T.modo === 'receboCash') corpo += '<div class="linha"><div>' + dataIn('tr-pag', 'Quando recebe', T.pagarEm || T.esp) + '</div><div><label for="tr-forma">Forma</label><select id="tr-forma">' + formas + '</select></div></div>' +
+          '<p class="dim" style="font-size:12px;margin-top:4px">Entra em "A receber" (e no Vigia Financeiro quando você marcar "Recebi").</p>';
+        else corpo += '<p class="dim" style="font-size:12px;margin-top:4px">Fica anotado na troca para você lembrar de pagar.</p>';
+      }
+    }
+    $('folha-box').innerHTML = '<h2 id="folha-tit">⇄ ' + (edit ? 'TROCA' : 'TROCA DE PLANTÃO') + '<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>' +
+      '<div class="chips"><button type="button" class="chip' + (T.tipo === 'simples' ? ' on' : '') + '" data-tr-tipo="simples">⇄ Troca simples<small>um dia por outro</small></button>' +
+      '<button type="button" class="chip' + (T.tipo === 'especial' ? ' on' : '') + '" data-tr-tipo="especial">⭐ Data especial<small>vale 2 ou 3 plantões, ou dinheiro</small></button></div>' +
+      '<label for="tr-com">Com quem?</label><input id="tr-com" list="tr-nomes" maxlength="40" value="' + esc(T.com) + '" placeholder="nome do(a) colega"><datalist id="tr-nomes">' + nomes.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+      (locs.length > 1 ? '<label for="tr-local">Local</label><select id="tr-local">' + locs.map((l) => '<option value="' + l.id + '"' + (l.id === T.localId ? ' selected' : '') + '>' + esc(l.nome) + '</option>').join('') + '</select>' : '') +
+      '<h3>TURNO</h3><div class="turnos" style="grid-template-columns:repeat(3,1fr)">' + ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="chip' + (T.turno === t ? ' on' : '') + '" data-tr-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
+      corpo + '<label for="tr-obs">Observação</label><input id="tr-obs" maxlength="120" value="' + esc(T.obs || '') + '" placeholder="opcional">' +
+      '<div class="acoes-folha"><button type="button" class="btn roxo cheio largo" data-f="tr-salvar">SALVAR TROCA</button>' +
+      (edit ? '<button type="button" class="btn perigo largo" data-f="tr-excluir">EXCLUIR TROCA</button>' : '') +
+      '<button type="button" class="btn largo" data-f="tr-voltar">‹ VOLTAR</button></div>';
+  }
+  function clicarTroca(e) {
+    const b = e.target.closest('button'); if (!b) return false;
+    const ds = b.dataset;
+    if (ds.trTipo) { lerTroca(); F.tr.tipo = ds.trTipo; desenharTroca(); return true; }
+    if (ds.trModo) { lerTroca(); F.tr.modo = ds.trModo; desenharTroca(); return true; }
+    if (ds.trTurno) { lerTroca(); F.tr.turno = ds.trTurno; desenharTroca(); return true; }
+    if (ds.f === 'tr-voltar' && F.trDeFora) { fecharFolha(); return true; }
+    if (ds.f === 'tr-voltar') { F.passo = 'turno'; F.editId = null; desenharFolha(); return true; }
+    if (ds.f === 'tr-salvar') { salvarTroca(); return true; }
+    if (ds.f === 'tr-excluir') { excluirTroca(); return true; }
+    return false;
+  }
+  function salvarTroca() {
+    lerTroca();
+    const T = F.tr, ok = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k || '');
+    if (!T.com) { toast('Informe com quem foi a troca', 'erro'); return $('tr-com').focus(); }
+    let sai = [], entra = [];
+    if (T.tipo === 'simples') { sai = (T.sai || []).filter(ok); entra = (T.entra || []).filter(ok); if (!sai.length && !entra.length) return toast('Informe pelo menos um dos dias', 'erro'); }
+    else {
+      if (!ok(T.esp)) return toast('Informe a data especial', 'erro');
+      const ds = (T.datas || []).slice(0, T.qtd || 2).filter(ok);
+      if (T.modo === 'pagoPlantoes') { sai = [T.esp]; entra = ds; }
+      else if (T.modo === 'receboPlantoes') { entra = [T.esp]; sai = ds; }
+      else {
+        if (!(T.valor > 0)) return toast('Informe o valor', 'erro');
+        if (T.modo === 'pagoCash') sai = [T.esp]; else entra = [T.esp];
+      }
+    }
+    let t = T.id && D.trocas.find((x) => x.id === T.id);
+    if (!t) { t = { id: novoId(), criadoEm: new Date().toISOString() }; D.trocas.push(t); }
+    Object.assign(t, { localId: T.localId, com: T.com, tipo: T.tipo, turno: T.turno, sai: sai, entra: entra, obs: T.obs || undefined,
+      modo: T.tipo === 'especial' ? T.modo : undefined, esp: T.tipo === 'especial' ? T.esp : undefined,
+      qtd: T.tipo === 'especial' && /Plantoes$/.test(T.modo) ? T.qtd || 2 : undefined,
+      valor: T.tipo === 'especial' && /Cash$/.test(T.modo) ? Math.round(T.valor * 100) / 100 : undefined });
+    // recebo em dinheiro → vira um plantão com valor (A receber, Financeiro); senão, some o plantão ligado (se ainda não recebido)
+    const pl = t.plantaoId && D.plantoes.find((x) => x.id === t.plantaoId);
+    if (t.tipo === 'especial' && t.modo === 'receboCash') {
+      const p = pl || (() => { const n = { id: novoId(), status: 'ok', recebido: null, criadoEm: new Date().toISOString() }; D.plantoes.push(n); return n; })();
+      Object.assign(p, { localId: t.localId, data: t.esp, turno: t.turno, valor: t.valor, pagarEm: T.pagarEm || t.esp, pagarManual: true, forma: T.forma || 'pix', trocaId: t.id, obs: 'Dia especial de ' + t.com + ' (troca)' });
+      toque(p); t.plantaoId = p.id;
+    } else if (pl && !pl.recebido) { D.plantoes = D.plantoes.filter((x) => x.id !== pl.id); D.apagados[pl.id] = Date.now(); delete t.plantaoId; }
+    toque(t); salvar();
+    const pd = pendTroca(t);
+    toast('TROCA SALVA ✓' + (pd.euFaco ? ' · você ainda deve ' + pd.euFaco + ' plantão(ões)' : pd.meFazem ? ' · ' + t.com + ' ainda te deve ' + pd.meFazem : ''));
+    fecharFolha(); redesenhar();
+  }
+  async function excluirTroca() {
+    const t = D.trocas.find((x) => x.id === F.tr.id); if (!t) return;
+    if (!(await confirmar('Excluir a troca com ' + (t.com || 'colega') + '? Os dias voltam a seguir a escala.', { sim: 'Excluir', perigo: true }))) return;
+    const pl = t.plantaoId && D.plantoes.find((x) => x.id === t.plantaoId);
+    if (pl && !pl.recebido) { D.plantoes = D.plantoes.filter((x) => x.id !== pl.id); D.apagados[pl.id] = Date.now(); }
+    D.trocas = D.trocas.filter((x) => x.id !== t.id); D.apagados[t.id] = Date.now(); salvar(); toast('TROCA EXCLUÍDA'); fecharFolha(); redesenhar();
+  }
+
+  // ═════════ PERGUNTA DA ESCALA DO MÊS (CLT) ═════════
+  /* Para cada local CLT sem escala no mês mostrado (e no mês seguinte, a partir do dia 20), pergunta o dia do 1º plantão. */
+  function faltaEscala(ref) {
+    const meses = [ref]; if (ref === hoje().slice(0, 7) && +hoje().slice(8) >= 20) meses.push(mesVizinho(ref, 1));
+    if (ref < hoje().slice(0, 7)) return null;
+    for (const mes of meses) for (const l of locaisCLT()) if (!escalaDe(l.id, mes)) return { l: l, mes: mes };
+    return null;
+  }
+  function htmlFormEscala(l, mes, e) {
+    const m = +mes.slice(5, 7) - 1, sug = e ? e.inicio : sugerirInicio(l.id, mes), tu = (e && e.turno) || (escalaDe(l.id, mesVizinho(mes, -1)) || {}).turno || 'dia';
+    const hi = (e && e.hIni) || HORA_PADRAO[tu][0], hf = (e && e.hFim) || HORA_PADRAO[tu][1];
+    return '<div class="card escala-q" data-es="' + l.id + '|' + mes + '"><h2>📋 ESCALA DE ' + MESES[m].toUpperCase() + ' · ' + esc(l.nome) + '</h2>' +
+      '<p>Em que dia de ' + MESES[m] + ' começa o seu plantão da escala?</p>' +
+      '<div class="chips" style="margin-top:8px"><button type="button" class="chip' + (sug === 1 ? ' on' : '') + '" data-es-ini="1">Dia 1<small>dias ímpares</small></button>' +
+      '<button type="button" class="chip' + (sug === 2 ? ' on' : '') + '" data-es-ini="2">Dia 2<small>dias pares</small></button></div>' +
+      '<label for="es-ini">Ou outro dia (ex.: volta de férias)</label><input id="es-ini" class="num" inputmode="numeric" value="' + (sug || '') + '" placeholder="1 a ' + diasNoMes(mes) + '">' +
+      (sug && !e ? '<p class="dim" style="font-size:12px;margin-top:4px">Sugestão: continua a alternância de ' + MESES[(m + 11) % 12] + '.</p>' : '') +
+      '<h3>TURNO E HORÁRIO</h3><div class="turnos" style="grid-template-columns:repeat(2,1fr)">' + ['dia', 'noite'].map((t) => '<button type="button" class="chip' + (tu === t ? ' on' : '') + '" data-es-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
+      '<div class="linha"><div><label for="es-hi">Entrada</label><input type="time" id="es-hi" value="' + hi + '"></div><div><label for="es-hf">Saída</label><input type="time" id="es-hf" value="' + hf + '"></div></div>' +
+      '<p class="prev-pag" id="es-prev"></p>' +
+      '<button type="button" class="btn roxo cheio full" data-es-salvar="' + l.id + '|' + mes + '">SALVAR ESCALA</button>' +
+      '<button type="button" class="btn full" data-es-sem="' + l.id + '|' + mes + '">NÃO TENHO ESCALA NESTE MÊS</button></div>';
+  }
+  function perguntaEscala(ref) { const f = faltaEscala(ref); return f ? htmlFormEscala(f.l, f.mes, null) : ''; }
+  function previaEscala() {
+    const c = document.querySelector('.escala-q'); if (!c || !$('es-prev')) return;
+    const mes = c.dataset.es.split('|')[1], ini = numero($('es-ini').value), u = diasNoMes(mes);
+    document.querySelectorAll('[data-es-ini]').forEach((b) => b.classList.toggle('on', +b.dataset.esIni === ini));
+    if (!(ini >= 1 && ini <= u)) { $('es-prev').textContent = 'Informe o dia (1 a ' + u + ').'; return; }
+    const ds = []; for (let d = ini; d <= u; d += 2) ds.push(d);
+    $('es-prev').innerHTML = 'Você fica nos dias <b>' + (ini % 2 ? 'ímpares' : 'pares') + '</b>: ' + ds.join(', ') + ' (' + ds.length + ' plantões)' +
+      (u === 31 && ini % 2 ? '<br><small class="dim">Mês de 31 dias: o dia 31 e o dia 1 do mês seguinte são ímpares seguidos; o app vai sugerir o dia 2 em ' + MESES[(+mes.slice(5, 7)) % 12] + '.</small>' : '');
+  }
+  function salvarEscala(chave, sem) {
+    const [lid, mes] = chave.split('|');
+    let e = escalaDe(lid, mes);
+    if (!e) { e = { id: novoId(), localId: lid, mes: mes }; D.escalas.push(e); }
+    if (sem) { e.semEscala = true; }
+    else {
+      const ini = numero($('es-ini').value), tu = (document.querySelector('[data-es-turno].on') || {}).dataset;
+      if (!(ini >= 1 && ini <= diasNoMes(mes))) { toast('Informe o dia do primeiro plantão', 'erro'); return; }
+      Object.assign(e, { inicio: ini, turno: tu ? tu.esTurno : 'dia', hIni: $('es-hi').value || '', hFim: $('es-hf').value || '', semEscala: undefined });
+    }
+    toque(e); salvar(); toast(sem ? 'OK · SEM ESCALA EM ' + MESES[+mes.slice(5, 7) - 1].toUpperCase() : 'ESCALA SALVA ✓ DIAS ' + (e.inicio % 2 ? 'ÍMPARES' : 'PARES'));
+    mostrar(tela === 'escala' ? 'escala' : tela, tela === 'escala' ? null : telaArg);
+  }
+  function linhaEscalaMes(ref) {
+    if (!D.escalas.some((e) => e.mes === ref && !e.semEscala) && !D.trocas.length) return '';
+    const r = escalaDoMes(ref); if (!r.escala && !r.sai && !r.entra) return '';
+    return '<p style="margin-top:8px;font-size:13px">📋 Escala: <b>' + (r.escala + r.entra) + '</b> plantão(ões)' + (r.sai ? ' · ' + r.sai + ' de folga por troca' : '') + (r.entra ? ' · cobrindo ' + r.entra : '') + '</p>';
+  }
+  function telaEscala(arg) {
+    const h = hoje(), mes = h.slice(0, 7), lc = locaisCLT();
+    if (arg && arg.edit) { const [lid, m] = arg.edit.split('|'); const l = local(lid); if (l) return htmlFormEscala(l, m, escalaDe(lid, m)) + '<button type="button" class="btn full" data-ir="escala">‹ VOLTAR</button>'; }
+    const proximas = D.escalas.filter((e) => e.mes >= mesVizinho(mes, -1)).sort((a, b) => a.mes < b.mes ? -1 : 1);
+    const saldo = {};
+    D.trocas.forEach((t) => { const p = pendTroca(t), k = t.com || 'colega'; const o = saldo[k] = saldo[k] || { deve: 0, devem: 0 }; o.deve += p.euFaco; o.devem += p.meFazem; });
+    const tr = D.trocas.slice().sort((a, b) => ((b.esp || (b.sai || [])[0] || (b.entra || [])[0] || '') > (a.esp || (a.sai || [])[0] || (a.entra || [])[0] || '') ? 1 : -1));
+    return '<div class="card"><h2>📋 ESCALA (CLT)</h2>' + (!lc.length ? '<p class="vazio">Cadastre um local do tipo CLT para usar a escala.</p>' :
+      (proximas.length ? proximas.map((e) => '<div class="pl" data-es-edit="' + e.localId + '|' + e.mes + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (e.semEscala ? '—' : ic(e.turno)) + '</span><div class="meio"><b>' +
+        MESES[+e.mes.slice(5, 7) - 1] + ' ' + e.mes.slice(0, 4) + ' · ' + esc(nomeLocal(e.localId)) + '</b><small>' + (e.semEscala ? 'sem escala' : 'dias ' + (e.inicio % 2 ? 'ímpares' : 'pares') + ' a partir do dia ' + e.inicio + ' · ' + hm(e.hIni) + '–' + hm(e.hFim)) + '</small></div><span class="v">›</span></div>').join('') : '<p class="vazio">Nenhuma escala ainda.</p>') +
+      lc.map((l) => [mes, mesVizinho(mes, 1)].filter((m) => !escalaDe(l.id, m)).map((m) => '<button type="button" class="btn roxo full" data-es-edit="' + l.id + '|' + m + '">+ ESCALA DE ' + MESES[+m.slice(5, 7) - 1].toUpperCase() + ' · ' + esc(l.nome) + '</button>').join('')).join('')) + '</div>' +
+      '<div class="card"><h2>⇄ TROCAS</h2>' + (Object.keys(saldo).some((k) => saldo[k].deve || saldo[k].devem) ? '<h3>PENDÊNCIAS</h3>' + Object.keys(saldo).filter((k) => saldo[k].deve || saldo[k].devem).map((k) =>
+        '<p style="font-size:14px;margin:4px 0">' + esc(k) + ': ' + [saldo[k].deve ? '<b style="color:var(--amarelo)">você deve ' + saldo[k].deve + ' plantão(ões)</b>' : '', saldo[k].devem ? '<b style="color:var(--verde)">te deve ' + saldo[k].devem + '</b>' : ''].filter(Boolean).join(' · ') + '</p>').join('') : '') +
+      (tr.length ? '<h3>TODAS</h3>' + tr.map((t) => '<div class="pl" data-troca="' + t.id + '" role="button" tabindex="0"><span class="e" aria-hidden="true">' + (t.tipo === 'especial' ? '⭐' : '⇄') + '</span><div class="meio"><b>' + esc(t.com || 'colega') + ' · ' + esc(nomeLocal(t.localId)) + '</b><small>' + esc(textoTroca(t)) + '</small></div><span class="v">›</span></div>').join('') :
+        '<p class="vazio">Nenhuma troca. Toque num dia do calendário para registrar.</p>') + '</div>' +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
 
   // ═════════ RELATÓRIO EM PDF (formato de /pdf/relatorio.js, o mesmo do HUB) ═════════
   /* Um mês ('AAAA-MM'; padrão: o atual). Os números são os mesmos das telas Mês e Receber. */
@@ -654,6 +929,10 @@
         { titulo: 'Recebido neste mês (caixa)', tabela: { cols: ['Data', 'Local', 'Plantões', 'Forma', 'Valor'], larg: [26, 66, 22, 32, 36], alin: ['', '', 'd', '', 'd'],
           linhas: Object.values(CG).sort((x, y) => x.data < y.data ? -1 : 1).map((g) => [dataBr(g.data), nomeLocal(g.localId), String(g.n), FORMAS[g.forma] || '', brl(g.v)]),
           vazio: 'Nenhum recebimento neste mês.' } },
+        { titulo: 'Escala e trocas (CLT)', tabela: { cols: ['Data', 'Local', 'Turno', 'Situação'], larg: [26, 56, 34, 66], alin: ['', '', '', ''],
+          linhas: (() => { const L = []; for (let d = 1, u = diasNoMes(ref); d <= u; d++) { const k = ref + '-' + pad(d); escalaNoDia(k).forEach((x) => L.push([DOW[dt(k).getDay()] + ' ' + dataBr(k), nomeLocal(x.localId),
+            TURNOS[x.turno].n + (horario(x) ? ' ' + horario(x) : ''), x.tipo === 'escala' ? 'Escala' : x.tipo === 'sai' ? 'Folga: ' + (x.troca.com || '') + ' faz' : 'Cobre ' + (x.troca.com || '')])); } return L; })(),
+          vazio: 'Sem escala neste mês.' } },
         { titulo: 'A receber hoje (todos os meses)', tabela: { cols: ['Pagamento', 'Local', 'Plantões', 'Forma', 'Valor'], larg: [30, 62, 22, 32, 36], alin: ['', '', 'd', '', 'd'],
           linhas: abertos.map((g) => [(g.pagarEm ? dataBr(g.pagarEm, true) : 'sem data') + (g.pagarEm && g.pagarEm < h ? ' (atrasado)' : ''), nomeLocal(g.localId), String(g.itens.length), FORMAS[g.forma] || '', brl(g.total)]),
           vazio: 'Nada a receber.' } }
@@ -709,7 +988,7 @@
 
   // ═════════ cliques gerais ═════════
   $('app').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-perfil],[data-local],[data-pdf],#b-entrar,#b-sair,#b-exp,#b-pdf');
+    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-perfil],[data-local],[data-pdf],[data-es-ini],[data-es-turno],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
     if (!b) return;
     const ds = b.dataset;
     if (ds.ir) return mostrar(ds.ir);
@@ -732,6 +1011,15 @@
     }
     if (ds.local) return mostrar('local', { id: ds.local });
     if (ds.pdf) return gerarPdf(ds.pdf);
+    if (ds.esIni) { $('es-ini').value = ds.esIni; return previaEscala(); }
+    if (ds.esTurno) {
+      document.querySelectorAll('[data-es-turno]').forEach((x) => x.classList.toggle('on', x === b));
+      $('es-hi').value = HORA_PADRAO[ds.esTurno][0]; $('es-hf').value = HORA_PADRAO[ds.esTurno][1]; return;
+    }
+    if (ds.esSalvar) return salvarEscala(ds.esSalvar, false);
+    if (ds.esSem) return salvarEscala(ds.esSem, true);
+    if (ds.esEdit) return mostrar('escala', { edit: ds.esEdit });
+    if (ds.troca) return abrirTroca({ id: ds.troca });
     if (b.id === 'b-pdf') return /^\d{4}-\d{2}$/.test($('pdf-mes').value) ? gerarPdf($('pdf-mes').value) : toast('Escolha o mês', 'erro');
     if (b.id === 'b-entrar') return entrarNuvem();
     if (b.id === 'b-sair') return sairNuvem();
@@ -739,6 +1027,7 @@
   });
   $('app').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); } });
   $('app').addEventListener('change', (e) => { if (e.target.id === 'b-imp' && e.target.files[0]) importar(e.target.files[0]); });
+  $('app').addEventListener('input', (e) => { if (e.target.id === 'es-ini') previaEscala(); });
   $('fab').onclick = () => abrirFolha({ data: hoje() });
   document.querySelectorAll('#bottom-nav button').forEach((b) => { b.onclick = () => mostrar(b.dataset.tela); });
 
@@ -779,7 +1068,8 @@
   const porId = (a, b) => a.id < b.id ? -1 : 1;
   function canonico(d) {
     const ap = {}; Object.keys(d.apagados || {}).sort().forEach((k) => { ap[k] = d.apagados[k]; });
-    return JSON.stringify({ cfg: d.cfg, locais: d.locais.slice().sort(porId), plantoes: d.plantoes.slice().sort(porId), apagados: ap });
+    return JSON.stringify({ cfg: d.cfg, locais: d.locais.slice().sort(porId), plantoes: d.plantoes.slice().sort(porId),
+      escalas: (d.escalas || []).slice().sort(porId), trocas: (d.trocas || []).slice().sort(porId), apagados: ap });
   }
   function mesclar(A, B) {
     const ap = Object.assign({}, A.apagados);
@@ -791,7 +1081,8 @@
     };
     const corte = Date.now() - 180 * 864e5;   // lápides com mais de 6 meses já viajaram: limpa
     Object.keys(ap).forEach((k) => { if (ap[k] < corte) delete ap[k]; });
-    return { v: 1, cfg: (B.cfg && (B.cfg.mod || 0) > (A.cfg.mod || 0)) ? B.cfg : A.cfg, locais: junta(A.locais, B.locais || []), plantoes: junta(A.plantoes, B.plantoes || []), apagados: ap };
+    return { v: 1, cfg: (B.cfg && (B.cfg.mod || 0) > (A.cfg.mod || 0)) ? B.cfg : A.cfg, locais: junta(A.locais, B.locais || []), plantoes: junta(A.plantoes, B.plantoes || []),
+      escalas: junta(A.escalas || [], B.escalas || []), trocas: junta(A.trocas || [], B.trocas || []), apagados: ap };
   }
   const SYNC_UI = {
     entrar: ['🔑 ENTRAR', 'var(--amarelo)', 'Entrar (login único do Vigia) para guardar os plantões na nuvem'],

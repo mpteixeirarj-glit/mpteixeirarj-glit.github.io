@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.2.1** (Mais → Sobre e versões).
+Versão atual: **1.3.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -22,6 +22,13 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
 - **Primeira abertura (v1.2.0):** direto no cadastro do local (tipo Homecare/CLT, valores, regra e forma de
   pagamento); depois, a tela inicial é o calendário. Tocar no dia abre o lançamento em passos:
   turno (☀️ Dia / 🌙 Noite / 24h, e Diária se algum local tiver) → local (pula se só houver um) → valor e pagamento.
+- **Escala CLT (v1.3.0):** `escalas[]` = `{id, localId, mes 'AAAA-MM', inicio, turno, hIni, hFim, semEscala}` — plantão em
+  dia sim, dia não a partir de `inicio` (paridade). Perguntada todo mês (no Início, para cada local CLT; a partir do dia 20
+  também o mês seguinte), com sugestão que continua a alternância. Dias da escala são PREVISTOS: não viram plantão lançado.
+- **Trocas (v1.3.0):** `trocas[]` = `{id, localId, com, tipo 'simples'|'especial', modo, esp, sai[], entra[], qtd, valor,
+  turno, plantaoId, obs}`. `sai` = dias que a pessoa deixa de fazer; `entra` = dias que faz no lugar. Data especial:
+  `pagoPlantoes`/`receboPlantoes` (N plantões; datas podem ficar a combinar → pendência), `pagoCash` (anotação) e
+  `receboCash` (gera um plantão com valor e `trocaId` → A receber e Financeiro). Tela Mais → Escala e trocas.
 - **Perfil** (Mais): Homecare, CLT ou os dois — só define os padrões dos locais novos (o 1º local já define).
 - **Local:** nome, tipo (Homecare / CLT), valor do plantão de dia, noite, 24 h e da diária, regra de
   pagamento (escolhida pela pessoa) e forma (Pix, transferência, depósito, dinheiro, contracheque, outro).
