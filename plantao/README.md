@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.0.0** (Mais → Sobre e versões).
+Versão atual: **1.1.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -36,8 +36,13 @@ localStorage `vp_dados` (e `vp_sync` para a nuvem). Formato no topo de `app.js`.
 Nuvem: mescla item a item pelo id (vence o `mod` maior); exclusões viajam como lápides (`apagados`).
 Regra do Firestore: `match /plantao/{doc}` em `../firebase/firestore.rules` — **publicar no Console**.
 
-## Próxima etapa (combinada com o dono)
-- Enviar as receitas para o Vigia Financeiro. Atenção: o Financeiro grava `dados/principal` INTEIRO
-  (regra 2.1 do `financeiro/docs/REFERENCIA.md`), então o Plantão NÃO pode escrever lá: usar um documento
-  separado (caixa de entrada) que o Financeiro lê e importa com confirmação.
-- Entrar no Relatório do mês em PDF do HUB (`window.vigiaRelatorio`).
+## Ligação com o Vigia Financeiro (v1.1.0 / Financeiro v36.0)
+O Financeiro LÊ `usuarios/{uid}/plantao/dados` (só leitura) e oferece lançar como receita os plantões com
+`recebido` — um lançamento por data de recebimento + local, no mês do recebimento, com `plantaoIds` para não
+duplicar. O Plantão NUNCA escreve em `dados/principal` (o Financeiro grava aquele documento inteiro).
+**Contrato:** o Financeiro usa `locais[].{id,nome}` e `plantoes[].{id,localId,data,valor,status,pagarEm,recebido:{data,valor}}`.
+Mudou algum desses campos → ajuste `plantaoPendentes`/`renderPontePlantao` no `financeiro/index.html`.
+
+## PDF
+`relatorioMes('AAAA-MM')` monta o relatório no formato de `/pdf/relatorio.js` (o mesmo do HUB).
+`window.vigiaRelatorio()` = mês atual, chamado pelo HUB (iframe `/plantao/?relatorio=1`).

@@ -5,10 +5,11 @@
  *
  * IMPORTANTE: o Vigia Energy e o Vigia Financeiro vivem na MESMA origem
  * (mpteixeirarj-glit.github.io). Só mexemos em caches com prefixo "vp-". */
-var VERSAO = 'vp-1.0.0';
+var VERSAO = 'vp-1.1.0';
 var ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'version.js', 'manifest.json', 'nuvem.js',
   '../firebase/config.js', '../firebase/nuvem-base.js', '../fonts/vigia-pixel.woff2',
+  '../pdf/relatorio.js', '../vendor/jspdf.umd.min.js',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'
 ];
 

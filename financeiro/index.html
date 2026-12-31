@@ -1253,6 +1253,19 @@ window.Vigia = {
   },
   async removerVinculo(numero){
     await deleteDoc(doc(db,'whatsapp_usuarios',numero));
+  },
+
+  /* ── Vigia Plantão (v36.0) ── SÓ LEITURA do documento do Plantão (usuarios/{uid}/plantao/dados,
+     { json } com { locais, plantoes }). O Plantão nunca escreve em dados/principal (regra 2.1):
+     quem lança a receita aqui é o próprio Financeiro, com confirmação.
+     Retorna: objeto (tem dados), null (nunca usou o Plantão) ou undefined (falha/offline/regras). */
+  async lerPlantao(uid){
+    try{
+      var snap = await getDoc(doc(db,'usuarios',uid,'plantao','dados'));
+      if(!snap.exists()) return null;
+      var j = snap.data().json;
+      return j ? JSON.parse(j) : null;
+    }catch(e){ console.warn('[Vigia] Plantão não lido (regras ainda não publicadas ou sem internet).', e); return undefined; }
   }
 };
 
@@ -3941,6 +3954,99 @@ function renderSecaoVendedor(c,d,mm,conf){
   return h;
 }
 
+/* ══════ Ponte com o Vigia Plantão (v36.0) ══════
+   O Financeiro LÊ os plantões (usuarios/{uid}/plantao/dados) e oferece lançar como receita os que a pessoa
+   já marcou "Recebi" no Plantão — regime de caixa: entra no mês em que foi recebido. Um lançamento por
+   local + data de recebimento (igual ao "Recebi" do Plantão). Cada receita lançada guarda `plantaoIds`
+   (campo opcional, sem migração): é o que impede lançar duas vezes. O "a receber" do Plantão só aparece
+   como informação — não entra no saldo até ser recebido. */
+var PLANTAO={dados:null,lidoEm:0,lendo:false,uid:null,hash:''};
+function atualizarPlantao(forcar){
+  if(!uidAtual||!window.Vigia||!window.Vigia.lerPlantao||PLANTAO.lendo) return;
+  if(PLANTAO.uid!==uidAtual){ PLANTAO.dados=null; PLANTAO.hash=''; PLANTAO.lidoEm=0; PLANTAO.uid=uidAtual; }
+  if(!forcar&&Date.now()-PLANTAO.lidoEm<90000) return;
+  PLANTAO.lendo=true; PLANTAO.lidoEm=Date.now();
+  window.Vigia.lerPlantao(uidAtual).then(function(r){
+    PLANTAO.lendo=false;
+    if(r===undefined||PLANTAO.uid!==uidAtual) return;
+    var h=JSON.stringify(r||null);
+    if(h===PLANTAO.hash) return;
+    PLANTAO.hash=h; PLANTAO.dados=r;
+    try{ renderInicio(); }catch(e){}
+  },function(){ PLANTAO.lendo=false; });
+}
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') atualizarPlantao(true); });
+function plantaoIdsLancados(d){
+  var m={};
+  Object.keys(d.meses||{}).forEach(function(k){ (d.meses[k].receitas||[]).forEach(function(r){ (r.plantaoIds||[]).forEach(function(id){ m[id]=r; }); }); });
+  return m;
+}
+function hojeISOFin(){ var h=new Date(); return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0'); }
+function dataBrFin(s){ var p=String(s).split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
+/* Recebidos no Plantão e ainda não lançados aqui, agrupados por data de recebimento + local. */
+function plantaoPendentes(d){
+  var P=PLANTAO.dados; if(!P||!Array.isArray(P.plantoes)) return [];
+  var ja=plantaoIdsLancados(d), loc={}, G={};
+  (P.locais||[]).forEach(function(l){ loc[l.id]=l.nome; });
+  P.plantoes.forEach(function(p){
+    if(!p||p.status==='cancelado'||!p.recebido||ja[p.id]) return;
+    var v=p.recebido.valor!=null?Number(p.recebido.valor):Number(p.valor);
+    if(!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(p.recebido.data||'')) return;
+    var k=p.recebido.data+'|'+p.localId;
+    var g=G[k]=G[k]||{data:p.recebido.data,local:loc[p.localId]||'Plantão',ids:[],valor:0};
+    g.ids.push(p.id); g.valor+=v;
+  });
+  return Object.keys(G).map(function(k){ var g=G[k]; g.valor=Math.round(g.valor*100)/100; return g; }).sort(function(a,b){ return a.data<b.data?-1:1; });
+}
+/* Lançados aqui mas desfeitos (ou apagados) no Plantão: avisa, não apaga sozinho. */
+function plantaoDesfeitos(d){
+  var P=PLANTAO.dados; if(!P||!Array.isArray(P.plantoes)) return [];
+  var rec={}, out=[];
+  P.plantoes.forEach(function(p){ if(p&&p.recebido&&p.status!=='cancelado') rec[p.id]=1; });
+  Object.keys(d.meses||{}).forEach(function(k){ (d.meses[k].receitas||[]).forEach(function(r){
+    if(r.plantaoIds&&r.plantaoIds.length&&!r.plantaoIds.every(function(id){ return rec[id]; })) out.push({mes:k,r:r});
+  }); });
+  return out;
+}
+function renderPontePlantao(d){
+  var P=PLANTAO.dados; if(!P||!Array.isArray(P.plantoes)||!P.plantoes.length) return '';
+  var pend=plantaoPendentes(d), desf=plantaoDesfeitos(d), hoje=hojeISOFin(), loc={};
+  (P.locais||[]).forEach(function(l){ loc[l.id]=l.nome; });
+  var abertos=P.plantoes.filter(function(p){ return p&&p.status!=='cancelado'&&!p.recebido&&Number(p.valor)>0&&p.data<=hoje; });
+  var aRec=abertos.reduce(function(s,p){ return s+Number(p.valor); },0);
+  var prox=abertos.filter(function(p){ return p.pagarEm; }).sort(function(a,b){ return a.pagarEm<b.pagarEm?-1:1; })[0];
+  var atras=abertos.filter(function(p){ return p.pagarEm&&p.pagarEm<hoje; }).reduce(function(s,p){ return s+Number(p.valor); },0);
+  if(!pend.length&&!desf.length&&!aRec) return '';
+  var totPend=pend.reduce(function(s,g){ return s+g.valor; },0);
+  var h='<div class="it bl" style="border-left-color:#b388ff"><div class="it-t"><div class="it-n">🩺 Vigia Plantão</div>'+
+    (pend.length?'<div class="it-v gr">'+fmt(totPend)+'</div>':'')+'</div>';
+  if(pend.length) h+='<div class="it-m">Recebido no Plantão e ainda não lançado aqui: '+pend.length+' recebimento(s)<br>'+
+    pend.slice(0,4).map(function(g){ return esc(g.local)+' · '+dataBrFin(g.data).slice(0,5)+' · '+fmt(g.valor); }).join('<br>')+(pend.length>4?'<br>…':'')+'</div>';
+  if(aRec) h+='<div class="it-m">A receber no Plantão: <b>'+fmt(aRec)+'</b>'+(atras?' · <b style="color:var(--red)">'+fmt(atras)+' atrasado</b>':'')+
+    (prox?'<br>Próximo: '+esc(loc[prox.localId]||'')+' em '+dataBrFin(prox.pagarEm).slice(0,5):'')+'<br><span style="opacity:.75">Só entra no saldo quando você marcar "Recebi" no Plantão e lançar aqui.</span></div>';
+  if(desf.length) h+='<div class="it-m" style="color:var(--yellow)">⚠ '+desf.length+' lançamento(s) vindo(s) do Plantão foram desfeitos ou apagados lá: '+
+    desf.slice(0,3).map(function(x){ return esc(x.r.nome)+' ('+x.mes.slice(5)+'/'+x.mes.slice(0,4)+')'; }).join(', ')+'. Confira e remova aqui se for o caso.</div>';
+  h+='<div class="it-a">'+(pend.length?'<button class="ba" style="color:var(--green);border-color:var(--green)" onclick="lancarPlantao()">✓ Lançar no Financeiro</button>':'')+
+    '<a class="ba" href="/plantao/" style="text-decoration:none">Abrir o Plantão</a></div></div>';
+  return h;
+}
+async function lancarPlantao(){
+  var d=getD(), pend=plantaoPendentes(d); if(!pend.length) return;
+  var tot=pend.reduce(function(s,g){ return s+g.valor; },0);
+  var ok=await vConfirm('Lançar '+pend.length+' recebimento(s) do Vigia Plantão como receita ('+fmt(tot)+')?\n\n'+
+    pend.map(function(g){ return '• '+dataBrFin(g.data)+' · '+g.local+' ('+g.ids.length+' plantão'+(g.ids.length>1?'ões':'')+') · '+fmt(g.valor); }).join('\n')+
+    '\n\nCada um entra no mês em que foi recebido.','Receitas do Plantão','var(--green)','Lançar');
+  if(!ok) return;
+  d=getD(); pend=plantaoPendentes(d);   // relê: outro aparelho pode ter lançado enquanto a caixa estava aberta
+  pend.forEach(function(g){
+    var p=g.data.split('-'), mm=getMes(d,+p[1]-1,+p[0]);
+    mm.receitas.push({id:idNovo('pl'),nome:'Plantão · '+g.local+(g.ids.length>1?' ('+g.ids.length+')':''),valor:g.valor,dia:+p[2],
+      cat:'Plantão',tipo:'plantao',plantaoIds:g.ids});
+  });
+  salvar(d); renderInicio();
+  mostrarToast('✓ '+pend.length+' receita(s) do Plantão lançada(s)');
+}
+
 function renderSecaoReceitas(c,d,mm,conf){
   if(d.perfil==='vendedor') return renderSecaoVendedor(c,d,mm,conf);
   var fixas=itensReceitasFixas(d,conf);
@@ -4010,8 +4116,9 @@ function renderInicio(){
   document.getElementById('barF').style.width=Math.min(pct,100)+'%';
   document.getElementById('barS').textContent=fmt(c.despesas)+' de '+fmt(c.receitas);
 
-  /* receitas — o formato muda conforme o perfil */
-  document.getElementById('sReceitas').innerHTML=renderSecaoReceitas(c,d,mm,conf);
+  /* receitas — o formato muda conforme o perfil; no topo, o que veio do Vigia Plantão (v36.0) */
+  document.getElementById('sReceitas').innerHTML=renderPontePlantao(d)+renderSecaoReceitas(c,d,mm,conf);
+  atualizarPlantao(false);
   document.getElementById('totReceitas').textContent=fmt(c.receitas);
 
   /* receitas parceladas — só faz sentido para quem recebe por serviço */
@@ -6434,13 +6541,18 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='35.2';
+var VERSAO='36.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'36.0', data:'31/12/2026', itens:[
+    'Ligação com o Vigia Plantão: em Receitas aparece o que você já recebeu dos plantões e ainda não lançou aqui; um toque em "Lançar no Financeiro" cria as receitas no mês em que cada uma foi recebida',
+    'O que ainda falta receber dos plantões aparece só como informação (com o atrasado em destaque): não mexe no saldo até você receber',
+    'Aviso se um recebimento lançado aqui for desfeito ou apagado no Plantão'
+  ]},
   {v:'35.2', data:'30/11/2026', itens:[
     'Créditos: © 2026 Marcos Paulo R. Teixeira, feito com Claude (Anthropic) — em Configurações → Aplicativo'
   ]},

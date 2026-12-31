@@ -127,6 +127,7 @@
     <div class="mes" id="exp-mes"></div>
     <label class="chk"><input type="checkbox" id="exp-energy" checked><i style="background:var(--ciano)"></i>Vigia Energy</label>
     <label class="chk"><input type="checkbox" id="exp-auto" checked><i style="background:var(--laranja)"></i>Vigia Auto</label>
+    <label class="chk"><input type="checkbox" id="exp-plantao" checked><i style="background:#b388ff"></i>Vigia Plantão</label>
     <label class="chk"><input type="checkbox" id="exp-fin"><i style="background:var(--amarelo)"></i>Vigia Financeiro</label>
     <p class="aviso-fin" id="exp-aviso" hidden>⚠ O PDF vai mostrar seus dados financeiros (saldo, contas, cartões) num arquivo
       fora da proteção do login. Guarde como um extrato do banco.</p>
@@ -211,6 +212,7 @@
     if (document.getElementById('exp-energy').checked) pedidos.push(['/energy/app/?relatorio=1', 'Vigia Energy']);
     if (document.getElementById('exp-fin').checked) pedidos.push(['/financeiro/?relatorio=1', 'Vigia Financeiro', function (w) { return w.vigiaFinPronto === true; }]);
     if (document.getElementById('exp-auto').checked) pedidos.push(['/auto/?relatorio=1', 'Vigia Auto']);
+    if (document.getElementById('exp-plantao').checked) pedidos.push(['/plantao/?relatorio=1', 'Vigia Plantão']);
     if (!pedidos.length) { st.style.color = 'var(--vermelho)'; st.textContent = 'Marque pelo menos um Vigia.'; return; }
     btn.disabled = true; st.style.color = 'var(--dim)';
     try { sessionStorage.setItem('hub_carregou', '1'); } catch (e) {}
@@ -225,7 +227,7 @@
       if (!rels.length) throw new Error(falhas.join(' '));
       var ym = hojeR.getFullYear() + '-' + String(hojeR.getMonth() + 1).padStart(2, '0');
       window.VigiaPDF.gerar(rels, { titulo: rels.length > 1 ? 'Relatório do mês' : 'Relatório do mês · ' + rels[0].app,
-        nomeArquivo: (rels.length > 1 ? 'vigia-relatorio-' : 'vigia-' + rels[0].app.split(' ')[1].toLowerCase() + '-') + ym + '.pdf' });
+        nomeArquivo: (rels.length > 1 ? 'vigia-relatorio-' : 'vigia-' + rels[0].app.split(' ')[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + '-') + ym + '.pdf' });
       st.style.color = falhas.length ? 'var(--amarelo)' : 'var(--verde)';
       st.textContent = 'PDF gerado ✓' + (falhas.length ? ' — ficou de fora: ' + falhas.join(' ') : '');
     } catch (e) {

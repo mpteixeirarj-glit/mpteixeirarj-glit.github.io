@@ -17,5 +17,7 @@ Vale para TODA alteração entregue, por menor que seja:
   (`/hub/?volta=/plantao/`). Regra do Firestore `match /plantao/{doc}` precisa estar publicada no Console.
 - Valores brutos (decisão do dono). Regra de pagamento: a pessoa escolhe e define (não inventar padrão para Homecare).
 - Homecare × CLT é por LOCAL (o perfil só define os padrões dos locais novos).
-- Ponte com o Financeiro (próxima etapa): NUNCA escrever em `usuarios/{uid}/dados/principal` (o Financeiro grava
-  o documento inteiro e apagaria o que o Plantão pusesse lá). Usar documento separado + importação com confirmação.
+- Ponte com o Financeiro (v1.1.0): o Financeiro LÊ `usuarios/{uid}/plantao/dados`; o Plantão NUNCA escreve em
+  `usuarios/{uid}/dados/principal`. Campos usados pelo Financeiro (contrato, ver README): `locais[].{id,nome}` e
+  `plantoes[].{id,localId,data,valor,status,pagarEm,recebido}` — mudou algum → ajustar o Financeiro junto.
+- PDF: `relatorioMes()` no formato de `/pdf/relatorio.js`; `window.vigiaRelatorio` é usado pelo HUB.

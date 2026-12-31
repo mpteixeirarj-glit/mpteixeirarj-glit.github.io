@@ -2,8 +2,11 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.9.0';
+self.HUB_VERSAO = '1.10.0';
 self.HUB_NOVIDADES = [
+  { v: '1.10.0', data: '31/12/2026', itens: [
+    'Relatório do mês em PDF: agora com o Vigia Plantão (plantões, por local, recebido e a receber)'
+  ] },
   { v: '1.9.0', data: '30/12/2026', itens: [
     'Novo app na família: Vigia Plantão — plantões de dia e de noite, valores, quando cada local paga e o que falta receber',
     'O login único do HUB também vale para o Vigia Plantão (entrar por lá traz de volta para o app)'

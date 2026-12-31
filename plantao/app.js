@@ -162,10 +162,10 @@
     if (!D.cfg.perfil && t !== 'perfil') { t = 'perfil'; arg = { primeira: true }; }
     tela = t; telaArg = arg === undefined ? null : arg;
     document.querySelectorAll('#bottom-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tela === t ||
-      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre'].indexOf(t) >= 0 && D.cfg.perfil)));
+      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre', 'pdf'].indexOf(t) >= 0 && D.cfg.perfil)));
     $('fab').hidden = TELAS_FAB.indexOf(t) < 0;
     const fn = { inicio: telaInicio, semana: telaSemana, mes: telaMes, receber: telaReceber, mais: telaMais, locais: telaLocais,
-      local: telaLocal, perfil: telaPerfil, conta: telaConta, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
+      local: telaLocal, perfil: telaPerfil, conta: telaConta, pdf: telaPdf, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
     $('app').innerHTML = fn(telaArg) || '';
     if (t === 'local') ligarFormLocal();
     window.scrollTo(0, 0);
@@ -282,7 +282,8 @@
         '<div class="total" style="margin-top:6px;padding-top:6px;border-top-style:dashed"><span>' + esc(nomeLocal(id)) + ' · ' + porLocal[id].n + ' plantão(ões)</span><span class="num">' + brl(porLocal[id].v) + '</span></div>').join('') : '') + '</div>' +
       '<div class="card"><h2>' + (sel ? '📍 ' + DOW_L[dt(sel).getDay()].toUpperCase() + ' ' + dataBr(sel) : '📋 PLANTÕES DO MÊS') + '</h2>' +
       (lista.length ? lista.map((p) => linhaPlantao(p, !sel)).join('') : '<p class="vazio">Nenhum plantão' + (sel ? ' neste dia' : ' neste mês') + '.</p>') +
-      (sel ? '<button type="button" class="btn roxo full" data-novo="' + sel + '">+ PLANTÃO EM ' + dataBr(sel) + '</button>' : '') + '</div>';
+      (sel ? '<button type="button" class="btn roxo full" data-novo="' + sel + '">+ PLANTÃO EM ' + dataBr(sel) + '</button>' : '') + '</div>' +
+      '<button type="button" class="btn full" data-pdf="' + ref + '">📄 PDF DE ' + MESES[m].toUpperCase() + '</button>';
   }
 
   // ═════════ RECEBER ═════════
@@ -322,7 +323,9 @@
         '<div class="grupo"><div class="cab"><b>' + esc(nomeLocal(g.localId)) + '</b><span class="tag ok">' + dataBr(g.data) + '</span></div>' +
         '<div class="tot"><span><span class="num" style="color:var(--verde)">' + brl(g.v) + '</span> <small class="dim">' + g.ids.length + ' plantão(ões) · ' + esc(FORMAS[g.forma] || '') +
         (Math.abs(g.v - g.esperado) > 0.005 ? ' · esperado ' + brl(g.esperado) : '') + '</small></span>' +
-        '<button type="button" class="btn mini" data-desfazer="' + g.ids.join(',') + '">DESFAZER</button></div></div>').join('') : '<p class="vazio">Nenhum recebimento registrado.</p>') + '</div>';
+        '<button type="button" class="btn mini" data-desfazer="' + g.ids.join(',') + '">DESFAZER</button></div></div>').join('') : '<p class="vazio">Nenhum recebimento registrado.</p>') +
+      '<p class="dim" style="font-size:12px;margin-top:10px">💛 ' + (NUVEM.fb ? 'Os recebimentos aparecem no Vigia Financeiro (Início → Receitas) para lançar com um toque.' :
+        'Entre com o login do Vigia para os recebimentos aparecerem no Vigia Financeiro.') + '</p></div>';
   }
   async function receberGrupo(k) {
     const g = gruposAReceber().find((x) => x.k === k); if (!g) return;
@@ -348,7 +351,7 @@
   function telaMais() {
     const it = (e, t, ir) => '<button type="button" class="mais-item" data-ir="' + ir + '"><span class="e" aria-hidden="true">' + e + '</span>' + t + '<span class="seta">›</span></button>';
     return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + it(TIPOS[D.cfg.perfil] ? TIPOS[D.cfg.perfil].e : '👤', 'Como eu trabalho (Homecare / CLT)', 'perfil') +
-      it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
+      it('📄', 'Relatório em PDF', 'pdf') + it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
       '<a class="mais-item" href="/hub/"><span class="e" aria-hidden="true">👁️</span>Outros Vigias (HUB)<span class="seta">›</span></a></div>';
   }
   function telaPerfil(arg) {
@@ -588,6 +591,63 @@
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('folha').hidden && $('modal').hidden) fecharFolha(); });
 
+  // ═════════ RELATÓRIO EM PDF (formato de /pdf/relatorio.js, o mesmo do HUB) ═════════
+  /* Um mês ('AAAA-MM'; padrão: o atual). Os números são os mesmos das telas Mês e Receber. */
+  function relatorioMes(ref) {
+    const h = hoje(); ref = ref || h.slice(0, 7);
+    const a = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1, ini = ref + '-01', fim = diaDoMes(a, m, 31);
+    const M = plantoesDe(ini, fim), V = M.filter(valido), feitos = V.filter((p) => p.data <= h), escala = V.filter((p) => p.data > h);
+    const rec = V.reduce((s, p) => s + valorRecebido(p), 0), falta = V.filter((p) => !p.recebido && p.valor > 0).reduce((s, p) => s + p.valor, 0);
+    const c = { dia: 0, noite: 0, h24: 0, diaria: 0 }; V.forEach((p) => { c[p.turno]++; });
+    const porLocal = {};
+    V.forEach((p) => { const o = porLocal[p.localId] = porLocal[p.localId] || { n: 0, v: 0, r: 0 }; o.n++; o.v += p.valor || 0; o.r += valorRecebido(p); });
+    const caixa = D.plantoes.filter((p) => p.recebido && p.recebido.data >= ini && p.recebido.data <= fim), CG = {};
+    caixa.forEach((p) => { const k = p.recebido.data + '|' + p.localId; const g = CG[k] = CG[k] || { data: p.recebido.data, localId: p.localId, forma: p.recebido.forma, n: 0, v: 0 }; g.n++; g.v += valorRecebido(p); });
+    const abertos = gruposAReceber();
+    const situacao = (p) => p.status === 'cancelado' ? 'Cancelado' : p.recebido ? 'Recebido ' + dataBr(p.recebido.data) + (Math.abs(valorRecebido(p) - p.valor) > 0.005 ? ' (' + brl(valorRecebido(p)) + ')' : '') :
+      !(p.valor > 0) ? 'Escala (no salário)' : p.data > h ? 'Na escala · paga ' + (p.pagarEm ? dataBr(p.pagarEm) : '?') : (p.pagarEm && p.pagarEm < h ? 'ATRASADO · ' : 'Paga ') + (p.pagarEm ? dataBr(p.pagarEm) : 'sem data');
+    return {
+      app: 'Vigia Plantão', cor: '#b388ff', periodo: MESES[m].charAt(0).toUpperCase() + MESES[m].slice(1) + ' de ' + a,
+      aviso: 'Valores brutos, como lançados no app (sem descontos de INSS, ISS ou IR). Plantão noturno conta no dia em que começou.',
+      secoes: [
+        { titulo: 'Resumo do mês', itens: [
+          ['Plantões feitos', String(feitos.length)], ['Na escala (ainda não feitos)', String(escala.length)],
+          ['Dia / noite / 24 h / diária', c.dia + ' / ' + c.noite + ' / ' + c.h24 + ' / ' + c.diaria],
+          ['Bruto dos plantões do mês', brl(somaV(M)), true], ['Já recebido', brl(rec)], ['Falta receber', brl(falta), true]] },
+        { titulo: 'Por local', tabela: { cols: ['Local', 'Tipo', 'Plantões', 'Bruto', 'Recebido'], larg: [62, 26, 22, 36, 36], alin: ['', '', 'd', 'd', 'd'],
+          linhas: Object.keys(porLocal).sort((x, y) => porLocal[y].v - porLocal[x].v).map((id) => [nomeLocal(id), (TIPOS[(local(id) || {}).tipo] || {}).n || '', String(porLocal[id].n), brl(porLocal[id].v), brl(porLocal[id].r)]),
+          vazio: 'Nenhum plantão neste mês.' } },
+        { titulo: 'Plantões', tabela: { cols: ['Data', 'Turno', 'Local', 'Valor', 'Pagamento'], larg: [26, 20, 54, 28, 54], alin: ['', '', '', 'd', ''],
+          linhas: M.map((p) => [DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data), TURNOS[p.turno].n, nomeLocal(p.localId), p.valor > 0 ? brl(p.valor) : '-', situacao(p)]), vazio: 'Nenhum plantão neste mês.' } },
+        { titulo: 'Recebido neste mês (caixa)', tabela: { cols: ['Data', 'Local', 'Plantões', 'Forma', 'Valor'], larg: [26, 66, 22, 32, 36], alin: ['', '', 'd', '', 'd'],
+          linhas: Object.values(CG).sort((x, y) => x.data < y.data ? -1 : 1).map((g) => [dataBr(g.data), nomeLocal(g.localId), String(g.n), FORMAS[g.forma] || '', brl(g.v)]),
+          vazio: 'Nenhum recebimento neste mês.' } },
+        { titulo: 'A receber hoje (todos os meses)', tabela: { cols: ['Pagamento', 'Local', 'Plantões', 'Forma', 'Valor'], larg: [30, 62, 22, 32, 36], alin: ['', '', 'd', '', 'd'],
+          linhas: abertos.map((g) => [(g.pagarEm ? dataBr(g.pagarEm, true) : 'sem data') + (g.pagarEm && g.pagarEm < h ? ' (atrasado)' : ''), nomeLocal(g.localId), String(g.itens.length), FORMAS[g.forma] || '', brl(g.total)]),
+          vazio: 'Nada a receber.' } }
+      ]
+    };
+  }
+  /* Para o PDF do mês do HUB (/hub → Relatório do mês): o HUB abre /plantao/?relatorio=1 escondido e chama isto. */
+  window.vigiaRelatorio = async function () { return relatorioMes(); };
+  function carregarJs(src) { return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('Sem internet para carregar o gerador de PDF.')); document.head.appendChild(sc); }); }
+  async function gerarPdf(ref) {
+    try {
+      toast('Montando o PDF…');
+      if (!window.VigiaPDF) await carregarJs('/pdf/relatorio.js');
+      await window.VigiaPDF.carregar();
+      window.VigiaPDF.gerar([relatorioMes(ref)], { titulo: 'Relatório do mês · Vigia Plantão', nomeArquivo: 'vigia-plantao-' + ref + '.pdf' });
+      toast('PDF GERADO ✓');
+    } catch (e) { toast('Não foi possível gerar o PDF: ' + (e.message || e), 'erro'); }
+  }
+  function telaPdf() {
+    return '<div class="card"><h2>📄 RELATÓRIO EM PDF</h2><p>Resumo do mês, plantões por local, cada plantão com a situação do pagamento, o que entrou no mês e o que falta receber.</p>' +
+      '<label for="pdf-mes">Mês</label><input type="month" id="pdf-mes" value="' + hoje().slice(0, 7) + '">' +
+      '<button type="button" class="btn roxo cheio full" id="b-pdf">GERAR PDF</button>' +
+      '<p class="dim" style="font-size:12px;margin-top:8px">O relatório de todos os Vigias juntos fica no HUB → Relatório do mês.</p></div>' +
+      '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>';
+  }
+
   // ═════════ conta, backup, sobre ═════════
   function telaConta() {
     const u = NUVEM.user;
@@ -617,7 +677,7 @@
 
   // ═════════ cliques gerais ═════════
   $('app').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-perfil],[data-local],#b-entrar,#b-sair,#b-exp');
+    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-perfil],[data-local],[data-pdf],#b-entrar,#b-sair,#b-exp,#b-pdf');
     if (!b) return;
     const ds = b.dataset;
     if (ds.ir) return mostrar(ds.ir);
@@ -639,6 +699,8 @@
       toast('PERFIL SALVO ✓'); return mostrar(primeira ? 'inicio' : 'mais');
     }
     if (ds.local) return mostrar('local', { id: ds.local });
+    if (ds.pdf) return gerarPdf(ds.pdf);
+    if (b.id === 'b-pdf') return /^\d{4}-\d{2}$/.test($('pdf-mes').value) ? gerarPdf($('pdf-mes').value) : toast('Escolha o mês', 'erro');
     if (b.id === 'b-entrar') return entrarNuvem();
     if (b.id === 'b-sair') return sairNuvem();
     if (b.id === 'b-exp') return exportar();
@@ -811,5 +873,5 @@
   iniciarNuvem().catch(() => {});
 
   // para testes automatizados
-  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico };
+  window.__vp = { dados: () => D, calcPagamento: calcPagamento, mesclar: mesclar, canonico: canonico, relatorioMes: relatorioMes };
 })();
