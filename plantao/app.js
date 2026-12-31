@@ -393,7 +393,7 @@
       '<h3>VALOR DE CADA PLANTÃO (R$)</h3><p class="dim" style="font-size:12px" id="lf-val-d">Preencha só os que você faz neste local.</p>' +
       '<div class="linha"><div><label for="lf-dia">☀️ Dia</label><input id="lf-dia" class="num" inputmode="decimal" value="' + fmtNum(v.dia) + '"></div>' +
       '<div><label for="lf-noite">🌙 Noite</label><input id="lf-noite" class="num" inputmode="decimal" value="' + fmtNum(v.noite) + '"></div></div>' +
-      '<div class="linha"><div><label for="lf-h24">🔁 24 horas</label><input id="lf-h24" class="num" inputmode="decimal" value="' + fmtNum(v.h24) + '"></div>' +
+      '<div class="linha"><div><label for="lf-h24">' + ic('h24') + ' 24 horas</label><input id="lf-h24" class="num" inputmode="decimal" value="' + fmtNum(v.h24) + '"></div>' +
       '<div><label for="lf-diaria">📅 Diária</label><input id="lf-diaria" class="num" inputmode="decimal" value="' + fmtNum(v.diaria) + '"></div></div>' +
       '<h3>PAGAMENTO</h3><label for="lf-regra">Quando paga</label><select id="lf-regra">' + regras + '</select>' +
       '<div id="lf-c-n" hidden><label for="lf-n" id="lf-n-l">Quantos dias</label><input id="lf-n" class="num" inputmode="numeric" value="' + (r.n || '') + '"></div>' +
@@ -519,7 +519,7 @@
       $('folha-box').innerHTML = cab +
         (L.length ? '<h3>JÁ LANÇADOS NESTE DIA</h3>' + L.map((x) => linhaPlantao(x).replace('data-edit=', 'data-f-edit=')).join('') : '') +
         '<h3>' + (L.length ? 'LANÇAR OUTRO PLANTÃO' : 'QUAL PLANTÃO?') + '</h3><div class="turno-grande">' +
-        ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="tg-' + t + '" data-f-passo-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
+        ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="tg-' + t + '" data-f-passo-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + (t === 'h24' ? '24 horas' : TURNOS[t].n) + '</button>').join('') + '</div>' +
         (diaria ? '<button type="button" class="chip" data-f-passo-turno="diaria" style="margin-top:8px;width:100%;text-align:center">📅 Diária</button>' : '') +
         '<p class="dim" style="font-size:12px;margin-top:10px">O plantão noturno conta no dia em que começa.</p>';
       return;

@@ -304,7 +304,7 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 .atalhos-pl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 /* v1.2.0 — lançamento começa pelo turno; selo 24h */
-.i24 { display: inline-block; font-family: var(--pixel); font-size: 7px; line-height: 1; color: var(--roxo); border: 2px solid var(--roxo); padding: 2px 2px 1px; letter-spacing: 0; vertical-align: middle; }
+.i24 { text-transform: none; display: inline-block; font-family: var(--pixel); font-size: 7px; line-height: 1; color: var(--roxo); border: 2px solid var(--roxo); padding: 2px 2px 1px; letter-spacing: 0; vertical-align: middle; }
 .turno-grande { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .turno-grande button { background: var(--bg); border: 2px solid var(--borda); color: var(--txt); padding: 18px 4px 14px; cursor: pointer;
   font-family: var(--pixel); font-size: 10px; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 10px; }

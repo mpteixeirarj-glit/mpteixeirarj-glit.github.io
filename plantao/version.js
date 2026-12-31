@@ -1,8 +1,11 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.2.0';
+self.VP_VERSAO = '1.2.1';
 self.VP_NOVIDADES = [
+  { v: '1.2.1', data: '31/12/2026', itens: [
+    'Selo "24h" também no cadastro do local e com a escrita certa (minúsculo) nos botões do lançamento'
+  ] },
   { v: '1.2.0', data: '31/12/2026', itens: [
     'Ao abrir pela primeira vez, o app vai direto para o cadastro do local de plantão (valores, quando paga e a forma de pagamento)',
     'O calendário agora é a tela inicial: toque no dia para lançar o plantão',

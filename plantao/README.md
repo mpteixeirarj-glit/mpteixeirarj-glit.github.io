@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.2.0** (Mais → Sobre e versões).
+Versão atual: **1.2.1** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
