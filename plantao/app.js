@@ -163,9 +163,11 @@
     '12x36': { ciclo: 2, turnos: ['dia', 'noite'], d: '12 h de trabalho, 36 h de folga · dia sim, dia não' },
     '24x48': { ciclo: 3, turnos: ['h24'], d: '24 h de trabalho, 48 h de folga · 1 dia a cada 3' },
     '12x60': { ciclo: 3, turnos: ['dia', 'noite'], d: '12 h de trabalho, 60 h de folga · 1 dia a cada 3' },
-    diarista: { ciclo: 1, semanal: true, turnos: ['diaria'], d: 'expediente nos dias da semana escolhidos (ex.: seg a sex, 8h–17h); feriados nacionais de folga' }
+    fixos: { ciclo: 1, semanal: true, n: 'dias fixos', turnos: ['dia', 'noite', 'h24'], d: 'plantão nos mesmos dias da semana (ex.: toda terça e sexta), de dia, de noite ou 24 h · vale também nos feriados · no salário, sem valor' },
+    diarista: { ciclo: 1, semanal: true, folgaFeriado: true, turnos: ['diaria'], d: 'expediente nos dias da semana escolhidos (ex.: seg a sex, 8h–17h); feriados nacionais de folga' }
   };
   const semanal = (e) => !!ESCALAS[tipoEsc(e)].semanal;
+  const nomeEsc = (k) => ESCALAS[k].n || k;
   const dowsDe = (e) => Array.isArray(e && e.dows) && e.dows.length ? e.dows : [1, 2, 3, 4, 5];
   const DOW_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   function textoDows(ds) {
@@ -177,7 +179,7 @@
   const ciclo = (e) => ESCALAS[tipoEsc(e)].ciclo;
   function textoEscala(e) {
     if (e.semEscala) return 'sem escala';
-    if (semanal(e)) return 'Diarista · ' + textoDows(dowsDe(e)) + (e.inicio > 1 ? ' a partir do dia ' + e.inicio : '') + (e.hIni ? ' · ' + hm(e.hIni) + '–' + hm(e.hFim) : '');
+    if (semanal(e)) return (tipoEsc(e) === 'fixos' ? 'Dias fixos · ' + TURNOS[e.turno || 'dia'].n.toLowerCase() + ' · ' : 'Diarista · ') + textoDows(dowsDe(e)) + (e.inicio > 1 ? ' a partir do dia ' + e.inicio : '') + (e.hIni ? ' · ' + hm(e.hIni) + '–' + hm(e.hFim) : '');
     const c = ciclo(e);
     return tipoEsc(e) + ' · ' + (c === 2 ? 'dias ' + (e.inicio % 2 ? 'ímpares' : 'pares') + ' a partir do dia ' + e.inicio : 'a cada 3 dias a partir do dia ' + e.inicio) + (e.hIni ? ' · ' + hm(e.hIni) + '–' + hm(e.hFim) : '');
   }
@@ -200,7 +202,7 @@
     const mes = k.slice(0, 7), d = +k.slice(8), out = [], vistos = {};
     D.escalas.forEach((e) => {
       if (e.mes !== mes || e.semEscala || !local(e.localId) || d < e.inicio) return;
-      if (semanal(e) ? (dowsDe(e).indexOf(dt(k).getDay()) < 0 || feriado(dt(k))) : (d - e.inicio) % ciclo(e)) return;
+      if (semanal(e) ? (dowsDe(e).indexOf(dt(k).getDay()) < 0 || (ESCALAS[tipoEsc(e)].folgaFeriado && feriado(dt(k)))) : (d - e.inicio) % ciclo(e)) return;
       const t = trocasDoDia(k, 'sai').find((x) => x.localId === e.localId);
       if (t) vistos[t.id] = 1;
       out.push({ localId: e.localId, tipo: t ? 'sai' : 'escala', turno: e.turno, hIni: e.hIni, hFim: e.hFim, troca: t });
@@ -355,7 +357,7 @@
   function linhaPlantao(p, comData) {
     const T = TURNOS[p.turno] || TURNOS.dia, fut = p.data > hoje();
     const pag = p.recebido ? '✓ recebido ' + dataBr(p.recebido.data) : p.valor > 0 && p.pagarEm ? (fut ? 'previsto ' : 'paga ') + dataBr(p.pagarEm) + ' · ' + (FORMAS[p.forma] || '') :
-      local(p.localId) && local(p.localId).tipo === 'clt' && !p.extra ? 'escala (no salário)' : '';
+      local(p.localId) && local(p.localId).tipo === 'clt' && !p.extra ? (p.fixo ? 'fixo · no salário' : 'escala (no salário)') : '';
     return '<div class="pl' + (p.status === 'cancelado' ? ' cancelado' : '') + (fut ? ' futuro' : '') + '" data-edit="' + p.id + '" role="button" tabindex="0">' +
       '<span class="e" aria-hidden="true">' + ic(p.turno) + '</span><div class="meio"><b>' + nl((p.localId)) + '</b><small>' +
       (comData ? DOW[dt(p.data).getDay()] + ' ' + dataBr(p.data) + ' · ' : '') + T.n + (p.status === 'cancelado' ? ' · cancelado' : pag ? ' · ' + esc(pag) : '') +
@@ -719,8 +721,8 @@
     const ts = turnosDoLocal(l);
     if (!F.turno || (!F.editId && !F.turnoFixo && ts.indexOf(F.turno) < 0)) F.turno = ts[0];
     // CLT: todo lançamento é plantão EXTRA (a escala vem da tela de escala); valor sugerido = último extra
-    if (l.tipo === 'clt') { if (!F.editId || F.extra !== false) F.extra = true; } else F.extra = null;
-    if (!F.editId) F.valor = l.tipo === 'clt' ? ultimoExtra(l.id, F.turno) || (l.valores && l.valores[F.turno]) || 0 : (l.valores && l.valores[F.turno]) || 0;
+    if (l.tipo === 'clt') { if (F.editId) { if (F.extra !== false) F.extra = true; } else if (F.extra !== false) F.extra = !F.fixoInicial; } else F.extra = null;
+    if (!F.editId) F.valor = l.tipo === 'clt' ? (F.extra === false ? 0 : ultimoExtra(l.id, F.turno) || (l.valores && l.valores[F.turno]) || 0) : (l.valores && l.valores[F.turno]) || 0;
     F.forma = l.forma; F.pagarManual = false;
     if (!F.editId || !F.hIni) { const h = horaDe(l, F.turno); F.hIni = h[0]; F.hFim = h[1]; }
     F.pagarEm = calcPagamento(F.data, l.regra);
@@ -733,7 +735,7 @@
       F = { editId: p.id, localId: p.localId, turno: p.turno, data: p.data, valor: p.valor, forma: p.forma, pagarEm: p.pagarEm, pagarManual: !!p.pagarManual, extra: p.extra, obs: p.obs || '', hIni: horaPl(p)[0], hFim: horaPl(p)[1] };
     } else {
       const ult = D.plantoes.slice().sort((a, b) => (b.mod || 0) - (a.mod || 0)).find((p) => local(p.localId) && !local(p.localId).arquivado);
-      F = { localId: o.localId || (ult ? ult.localId : locaisAtivos()[0].id), turno: o.turno || null, data: o.data || hoje(), obs: '', extra: null, soTipo: o.soTipo || null };
+      F = { localId: o.localId || (ult ? ult.localId : locaisAtivos()[0].id), turno: o.turno || null, data: o.data || hoje(), obs: '', extra: null, soTipo: o.soTipo || null, fixoInicial: !!o.fixo };
       if (!local(F.localId) || local(F.localId).arquivado || locaisDoF().indexOf(local(F.localId)) < 0) F.localId = (locaisDoF()[0] || locaisAtivos()[0]).id;
       // v1.2.0: lançamento novo começa pela pergunta do turno (☀️ / 🌙 / 24h); atalho já sabe local e turno
       F.passo = o.turno ? 'dados' : 'turno'; F.turnoFixo = !!o.turno;
@@ -763,7 +765,7 @@
         htmlConflitosDia(F.data) +
         (locaisCLT().length && !E.some((x) => x.tipo === 'escala') ? '<button type="button" class="chip" data-f-trocar="" style="margin-top:8px;width:100%;text-align:center">⇄ Registrar troca ou dia especial neste dia</button>' : '') +
         (L.length ? '<h3>JÁ LANÇADOS NESTE DIA</h3>' + L.map((x) => linhaPlantao(x).replace('data-edit=', 'data-f-edit=')).join('') : '') +
-        '<h3>' + (F.soTipo === 'clt' ? '💼 PLANTÃO EXTRA (CLT) · QUAL TURNO?' : L.length ? 'LANÇAR OUTRO PLANTÃO' : E.length ? 'LANÇAR PLANTÃO EXTRA OU DE OUTRO LOCAL' : 'QUAL PLANTÃO?') + '</h3><div class="turno-grande">' +
+        '<h3>' + (F.soTipo === 'clt' ? (F.fixoInicial ? '📋 PLANTÃO FIXO (CLT) · QUAL TURNO?' : '💼 PLANTÃO EXTRA (CLT) · QUAL TURNO?') : L.length ? 'LANÇAR OUTRO PLANTÃO' : E.length ? 'LANÇAR PLANTÃO EXTRA OU DE OUTRO LOCAL' : 'QUAL PLANTÃO?') + '</h3><div class="turno-grande">' +
         ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="tg-' + t + '" data-f-passo-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + (t === 'h24' ? '24 horas' : TURNOS[t].n) + '</button>').join('') + '</div>' +
         '<div class="turno-mini">' + ['diaria'].concat(clin).map((t) => '<button type="button" class="chip" data-f-passo-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '<small>' + hm(HORA_PADRAO[t][0]) + '–' + hm(HORA_PADRAO[t][1]) + '</small></button>').join('') + '</div>' +
         '<p class="dim" style="font-size:12px;margin-top:10px">O plantão noturno conta no dia em que começa.</p>';
@@ -772,7 +774,7 @@
     const t = F.turno;   // passo 'local'
     $('folha-box').innerHTML = cab + '<p class="dim" style="font-size:13px">' + ic(t) + ' ' + TURNOS[t].d + '</p><h3>ONDE?</h3><div class="perfis">' +
       locaisDoF().map((x) => '<button type="button" class="chip" data-f-escolhe-local="' + x.id + '">' + naipeHtml(naipeDe(x)) + ' ' + esc(x.nome) +
-        '<small>' + (x.tipo === 'clt' ? 'CLT · plantão extra (valor na hora)' : x.valores && x.valores[t] > 0 ? brl(x.valores[t]) : 'sem valor de ' + TURNOS[t].n.toLowerCase() + ' cadastrado') + '</small></button>').join('') +
+        '<small>' + (x.tipo === 'clt' ? (F.fixoInicial ? 'CLT · plantão fixo (sem valor, no salário)' : 'CLT · extra (com valor) ou fixo (sem valor)') : x.valores && x.valores[t] > 0 ? brl(x.valores[t]) : 'sem valor de ' + TURNOS[t].n.toLowerCase() + ' cadastrado') + '</small></button>').join('') +
       '<button type="button" class="chip novo" data-f="novo-local">+ novo local</button></div>' +
       '<button type="button" class="btn full" data-f="voltar">‹ VOLTAR</button>';
   }
@@ -784,6 +786,7 @@
       $('folha-box').innerHTML = '<h2 id="folha-tit">+ O QUE VOCÊ QUER LANÇAR?<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>' +
         (temHc ? it('hc', '🏠', 'Plantão homecare', 'com o valor de cada local') : '') +
         it('clt', '💼', 'Plantão extra (CLT)', 'pago à parte do salário · você informa o valor') +
+        it('fixo', '📋', 'Plantão fixo (CLT)', 'já está no salário · sem valor') +
         it('troca', '⇄', 'Troca de plantão', 'com quem trocou, dia especial, pagar ou receber') +
         it('escala', '📋', 'Escala do mês (CLT)', 'dias e horário de cada emprego');
       return;
@@ -798,10 +801,13 @@
       '<h3>LOCAL</h3><div class="chips">' + locs.map((x) => '<button type="button" class="chip' + (x.id === F.localId ? ' on' : '') + '" data-f-local="' + x.id + '">' + naipeHtml(naipeDe(x)) + ' ' + esc(x.nome) + '</button>').join('') +
       (F.editId ? '' : '<button type="button" class="chip novo" data-f="novo-local">+ local</button>') + '</div>' +
       '<h3>TURNO</h3><div class="turnos">' + ORDEM_T.filter((t) => T_BASE.indexOf(t) >= 0 || ts.indexOf(t) >= 0 || t === F.turno).map((t) => '<button type="button" class="chip' + (t === F.turno ? ' on' : '') + '" data-f-turno="' + t + '"' + (ts.indexOf(t) < 0 && t !== F.turno ? ' style="opacity:.45"' : '') + '><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
-      (l && l.tipo === 'clt' ? (F.extra === false ? '<p class="nota-clt">Plantão da escala lançado numa versão antiga (sem valor, já no salário).</p>' :
-        '<p class="nota-clt">💼 <b>Plantão extra (CLT)</b>: pago à parte do salário. Informe o valor.</p>') : '') +
+      (l && l.tipo === 'clt' ? '<h3>TIPO DE PLANTÃO (CLT)</h3><div class="chips tipo-clt"><button type="button" class="chip' + (F.extra !== false ? ' on' : '') + '" data-f-extra="1">💼 Extra<small>pago à parte · com valor</small></button>' +
+        '<button type="button" class="chip' + (F.extra === false ? ' on' : '') + '" data-f-extra="0">📋 Fixo<small>no salário · sem valor</small></button></div>' +
+        (F.extra === false ? '<p class="nota-clt">📋 <b>Plantão fixo</b>: já está no salário, não pede valor. Cai sempre nos mesmos dias da semana? ' +
+          '<button type="button" class="link" data-f-menu="escala">Cadastre a escala "dias fixos"</button> e ele aparece sozinho todo mês.</p>' :
+          '<p class="nota-clt">💼 <b>Plantão extra (CLT)</b>: pago à parte do salário. Informe o valor.</p>') : '') +
       '<div class="linha"><div><label for="ff-data">Data (início)</label><input type="date" id="ff-data" value="' + F.data + '"></div>' +
-      '<div><label for="ff-valor">Valor (R$)</label><input id="ff-valor" class="num" inputmode="decimal" placeholder="0,00" value="' + (F.valor > 0 ? fmtNum(F.valor) : '') + '"' + (l && l.tipo === 'clt' && !F.extra ? ' disabled' : '') + '></div></div>' +
+      (l && l.tipo === 'clt' && F.extra === false ? '' : '<div><label for="ff-valor">Valor (R$)</label><input id="ff-valor" class="num" inputmode="decimal" placeholder="0,00" value="' + (F.valor > 0 ? fmtNum(F.valor) : '') + '"></div>') + '</div>' +
       '<p class="dim" style="font-size:12px;margin-top:4px">' + DOW_L[dt(F.data).getDay()] + (F.turno === 'noite' ? ' · o plantão noturno conta no dia em que começa' : '') + '</p>' +
       '<div class="linha"><div><label for="ff-hi">Entra</label><input type="time" id="ff-hi" value="' + (F.hIni || '') + '"></div><div><label for="ff-hf">Sai</label><input type="time" id="ff-hf" value="' + (F.hFim || '') + '"></div></div>' +
       conflitoDoLancamento() +
@@ -836,6 +842,7 @@
     if (!l) return toast('Escolha o local', 'erro');
     if (!F.turno) return toast('Escolha o turno', 'erro');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(F.data)) return toast('Data inválida', 'erro');
+    if (l.tipo === 'clt' && F.extra === false) F.valor = 0;   // fixo: no salário, nunca tem valor
     if (!(F.valor >= 0 && F.valor < 100000)) return toast('Valor inválido', 'erro');
     if (l.tipo === 'clt' && F.extra !== false && !(F.valor > 0)) { toast('Informe o valor do plantão extra', 'erro'); if ($('ff-valor')) $('ff-valor').focus(); return; }
     const dup = D.plantoes.find((x) => x.id !== F.editId && x.localId === F.localId && x.data === F.data && x.turno === F.turno && valido(x));
@@ -844,9 +851,9 @@
     if (!p) { p = { id: novoId(), status: 'ok', recebido: null, criadoEm: new Date().toISOString() }; D.plantoes.push(p); }
     if (!F.pagarManual) F.pagarEm = calcPagamento(F.data, l.regra);
     Object.assign(p, { localId: F.localId, turno: F.turno, data: F.data, valor: Math.round(F.valor * 100) / 100, forma: F.forma,
-      pagarEm: F.valor > 0 ? F.pagarEm : null, pagarManual: F.pagarManual || undefined, hIni: F.hIni || undefined, hFim: F.hFim || undefined, extra: l.tipo === 'clt' ? !!F.extra : undefined, obs: F.obs || undefined });
+      pagarEm: F.valor > 0 ? F.pagarEm : null, pagarManual: F.pagarManual || undefined, hIni: F.hIni || undefined, hFim: F.hFim || undefined, extra: l.tipo === 'clt' ? !!F.extra : undefined, fixo: l.tipo === 'clt' && F.extra === false ? true : undefined, obs: F.obs || undefined });
     toque(p); salvar();
-    toast('PLANTÃO SALVO ✓ ' + TURNOS[p.turno].e + ' ' + (p.valor > 0 ? brl(p.valor) + (p.pagarEm ? ' · paga ' + dataBr(p.pagarEm) : '') : ''));
+    toast('PLANTÃO SALVO ✓ ' + TURNOS[p.turno].e + ' ' + (p.valor > 0 ? brl(p.valor) + (p.pagarEm ? ' · paga ' + dataBr(p.pagarEm) : '') : p.fixo ? 'FIXO · NO SALÁRIO' : ''));
     if (outro) {   // mesmo dia e mesmo local; o próximo turno da lista
       const ts = turnosDoLocal(l), prox = ts[(ts.indexOf(F.turno) + 1) % ts.length];
       F = { localId: F.localId, turno: prox, data: F.data, obs: '', extra: null, passo: 'turno' }; aplicarLocalTurno(); desenharFolha(); redesenhar();
@@ -864,7 +871,7 @@
       const k = b.dataset.fMenu, dia = F.data;
       if (k === 'troca') { F = null; return abrirTroca({ data: dia }); }
       if (k === 'escala') { fecharFolha(); return mostrar('escala'); }
-      return abrirFolha({ data: dia, soTipo: k === 'clt' ? 'clt' : 'homecare' });
+      return abrirFolha({ data: dia, soTipo: k === 'clt' || k === 'fixo' ? 'clt' : 'homecare', fixo: k === 'fixo' });
     }
     if (b.dataset.fPassoTurno) {
       F.turno = b.dataset.fPassoTurno; F.turnoFixo = true;
@@ -877,7 +884,7 @@
     if (b.dataset.f === 'voltar') { F.passo = F.passo === 'dados' && locaisDoF().length > 1 ? 'local' : 'turno'; return desenharFolha(); }
     if (b.dataset.fLocal) { lerFolhaCampos(); F.localId = b.dataset.fLocal; F.extra = null; aplicarLocalTurno(); desenharFolha(); return; }
     if (b.dataset.fTurno) { lerFolhaCampos(); F.turno = b.dataset.fTurno; F.turnoFixo = true; const l = local(F.localId); { const h = horaDe(l, F.turno); F.hIni = h[0]; F.hFim = h[1]; } if (l && !(l.tipo === 'clt' && !F.extra)) F.valor = (l.valores && l.valores[F.turno]) || 0; desenharFolha(); return; }
-    if (b.dataset.fExtra) { lerFolhaCampos(); F.extra = b.dataset.fExtra === '1'; const l = local(F.localId); F.valor = F.extra ? (l.valores && l.valores[F.turno]) || 0 : 0; desenharFolha(); return; }
+    if (b.dataset.fExtra) { lerFolhaCampos(); F.extra = b.dataset.fExtra === '1'; const l = local(F.localId); F.valor = F.extra ? ultimoExtra(l.id, F.turno) || (l.valores && l.valores[F.turno]) || 0 : 0; desenharFolha(); return; }
     const f = b.dataset.f;
     if (f === 'fechar') return fecharFolha();
     if (f === 'novo-local') { fecharFolha(); return mostrar('local', { id: 'novo' }); }
@@ -1044,7 +1051,7 @@
    *  de escala. Lápide em `apagados` para a nuvem apagar também nos outros aparelhos. Pedido do dono (v1.7.0). */
   const tourVisto = () => { try { return !!localStorage.getItem('vp_tour'); } catch (e) { return true; } };
   function limparEscalaAntiga() {
-    const velhos = D.plantoes.filter((p) => { const l = local(p.localId); return l && l.tipo === 'clt' && !(p.valor > 0) && p.extra !== true && !p.recebido && !p.trocaId; });
+    const velhos = D.plantoes.filter((p) => { const l = local(p.localId); return l && l.tipo === 'clt' && !(p.valor > 0) && p.extra !== true && !p.fixo && !p.recebido && !p.trocaId; });
     if (!velhos.length) return 0;
     const agora = Date.now(), ids = {};
     velhos.forEach((p) => { ids[p.id] = 1; D.apagados[p.id] = agora; });
@@ -1057,7 +1064,7 @@
     [m0, mesVizinho(m0, 1)].forEach((mes) => locaisCLT().forEach((l) => {
       const ant = escalaDe(l.id, mesVizinho(mes, -1));
       if (escalaDe(l.id, mes) || !ant || ant.semEscala || !semanal(ant)) return;
-      const e = { id: novoId(), localId: l.id, mes: mes, tipo: 'diarista', dows: dowsDe(ant).slice(), inicio: 1, turno: 'diaria', hIni: ant.hIni, hFim: ant.hFim, auto: true };
+      const ti = tipoEsc(ant), e = { id: novoId(), localId: l.id, mes: mes, tipo: ti, dows: dowsDe(ant).slice(), inicio: 1, turno: ESCALAS[ti].turnos.indexOf(ant.turno) >= 0 ? ant.turno : ESCALAS[ti].turnos[0], hIni: ant.hIni, hFim: ant.hFim, auto: true };
       toque(e); D.escalas.push(e); mudou = true;
     }));
     if (mudou) salvar();
@@ -1073,10 +1080,10 @@
     const m = +mes.slice(5, 7) - 1, sug = e ? e.inicio : sugerirInicio(l.id, mes);
     let tu = (e && e.turno) || ant.turno || 'dia'; if (ESCALAS[ti].turnos.indexOf(tu) < 0) tu = ESCALAS[ti].turnos[0];
  const hi = (e && e.hIni) || horaDe(l, tu)[0], hf = (e && e.hFim) || horaDe(l, tu)[1], c = ESCALAS[ti].ciclo, sem7 = !!ESCALAS[ti].semanal;
-    const dw = dowsDe(e && e.dows ? e : ant);
+    const dw = e && Array.isArray(e.dows) && e.dows.length ? e.dows : tipoEsc(ant) === ti && ant.dows ? dowsDe(ant) : ti === 'fixos' ? [] : dowsDe(null);
     const chipsIni = sem7 ? '' : [1, 2, 3].slice(0, c).map((n) => '<button type="button" class="chip' + (sug === n ? ' on' : '') + '" data-es-ini="' + n + '">Dia ' + n + '<small>' + (c === 2 ? (n % 2 ? 'dias ímpares' : 'dias pares') : n + ', ' + (n + 3) + ', ' + (n + 6) + '…') + '</small></button>').join('');
     return '<div class="card escala-q" data-es="' + l.id + '|' + mes + '"><h2>📋 ESCALA DE ' + MESES[m].toUpperCase() + ' · ' + esc(l.nome) + '</h2>' +
-      '<h3 style="margin-top:4px">TIPO DE ESCALA</h3><div class="chips">' + Object.keys(ESCALAS).map((k) => '<button type="button" class="chip' + (k === ti ? ' on' : '') + '" data-es-tipo="' + k + '">' + k + '</button>').join('') + '</div>' +
+      '<h3 style="margin-top:4px">TIPO DE ESCALA</h3><div class="chips">' + Object.keys(ESCALAS).map((k) => '<button type="button" class="chip' + (k === ti ? ' on' : '') + '" data-es-tipo="' + k + '">' + nomeEsc(k) + '</button>').join('') + '</div>' +
       '<p class="dim" style="font-size:12px;margin-top:4px">' + ESCALAS[ti].d + '</p>' +
       (sem7 ? '<p style="margin-top:10px">Em que dias da semana você trabalha?</p><div class="chips dows" style="margin-top:8px">' +
         [1, 2, 3, 4, 5, 6, 0].map((d) => '<button type="button" class="chip' + (dw.indexOf(d) >= 0 ? ' on' : '') + '" data-es-dow="' + d + '">' + DOW_C[d] + '</button>').join('') + '</div>' :
@@ -1100,9 +1107,9 @@
     if (!(ini >= 1 && ini <= u)) { $('es-prev').textContent = 'Informe o dia (1 a ' + u + ').'; return; }
     if (ESCALAS[ti].semanal) {
       const dw = Array.from(document.querySelectorAll('[data-es-dow].on')).map((b) => +b.dataset.esDow), fer = [], ds = [];
-      for (let d = ini; d <= u; d++) { const k = mes + '-' + pad(d); if (dw.indexOf(dt(k).getDay()) >= 0) (feriado(dt(k)) ? fer : ds).push(d); }
+      for (let d = ini; d <= u; d++) { const k = mes + '-' + pad(d); if (dw.indexOf(dt(k).getDay()) >= 0) (ESCALAS[ti].folgaFeriado && feriado(dt(k)) ? fer : ds).push(d); }
       $('es-prev').innerHTML = dw.length ? 'Você trabalha nos dias: ' + ds.join(', ') + ' (' + ds.length + ' dias)' + (fer.length ? '<br><small class="dim">Feriado nacional (folga): ' + fer.join(', ') + '. Feriado da sua cidade: registre como troca/folga no dia.</small>' : '') +
-        '<br><small class="dim">Nos próximos meses a escala de diarista continua sozinha (pode mudar em Mais → Escala e trocas).</small>' : 'Escolha os dias da semana.';
+        '<br><small class="dim">Nos próximos meses a escala de ' + nomeEsc(ti) + ' continua sozinha (pode mudar em Mais → Escala e trocas).</small>' : 'Escolha os dias da semana.';
     } else {
     const ds = []; for (let d = ini; d <= u; d += cc) ds.push(d);
     const prox = ds[ds.length - 1] + cc - u;
@@ -1136,7 +1143,7 @@
     if (!sem) { const l = local(lid); if (l && l.escalaTipo !== e.tipo) { l.escalaTipo = e.tipo; toque(l); } }
     toque(e); salvar();
     const nc = sem ? 0 : conflitosDoMes(mes, lid).filter((r) => r.conf.length).length;
-    toast(sem ? 'OK · SEM ESCALA EM ' + MESES[+mes.slice(5, 7) - 1].toUpperCase() : 'ESCALA SALVA ✓ ' + (semanal(e) ? 'DIARISTA ' + textoDows(dowsDe(e)).toUpperCase() : ciclo(e) === 2 ? 'DIAS ' + (e.inicio % 2 ? 'ÍMPARES' : 'PARES') : e.tipo) + (nc ? ' · ⚠ ' + nc + ' CONFLITO(S)' : ''), nc ? 'erro' : undefined);
+    toast(sem ? 'OK · SEM ESCALA EM ' + MESES[+mes.slice(5, 7) - 1].toUpperCase() : 'ESCALA SALVA ✓ ' + (semanal(e) ? nomeEsc(tipoEsc(e)).toUpperCase() + ' ' + textoDows(dowsDe(e)).toUpperCase() : ciclo(e) === 2 ? 'DIAS ' + (e.inicio % 2 ? 'ÍMPARES' : 'PARES') : e.tipo) + (nc ? ' · ⚠ ' + nc + ' CONFLITO(S)' : ''), nc ? 'erro' : undefined);
     mostrar(tela === 'escala' ? 'escala' : tela, tela === 'escala' ? null : telaArg);
   }
   /** Bloco "Escala do mês" do Início: pergunta da escala (se faltar), escala de cada emprego CLT, trocas e conflitos. */
@@ -1312,7 +1319,7 @@
       return [
         { t: '🏥 TREINO CLT', x: 'Você tem um emprego CLT de exemplo: <b>♠ Hospital Central</b>. Vai informar a <b>escala do mês</b> e lançar um <b>plantão extra</b>.<br><br>' + aviso, ir: 'inicio' },
         { s: '#app .escala-q', t: '1. A ESCALA DO MÊS', x: 'Quando falta a escala do mês, o app pergunta aqui mesmo, no Início. Ele pergunta de novo a cada mês, porque os dias pares e ímpares se alternam.', ir: 'inicio' },
-        { s: '#app .escala-q [data-es-tipo="12x36"]', t: '2. TIPO DE ESCALA', x: 'Toque em <b>12x36</b> (12 h de trabalho e 36 h de folga: um dia sim, um dia não). Também há 24x48, 12x60 e diarista.', espera: 'toque' },
+        { s: '#app .escala-q [data-es-tipo="12x36"]', t: '2. TIPO DE ESCALA', x: 'Toque em <b>12x36</b> (12 h de trabalho e 36 h de folga: um dia sim, um dia não). Também há 24x48, 12x60, dias fixos e diarista.', espera: 'toque' },
         { s: '#app .escala-q [data-es-ini="' + ini + '"]', t: '3. PRIMEIRO PLANTÃO', x: 'Neste exemplo, seu primeiro plantão de ' + nMes + ' é no <b>dia ' + ini + '</b>. Toque em <b>Dia ' + ini + '</b>: você fica nos dias ' + (ini === 1 ? 'ímpares' : 'pares') + '.', espera: 'toque' },
         { s: '#app .escala-q [data-es-turno="dia"]', t: '4. TURNO', x: 'Toque em <b>☀️ DIA</b>. O horário (07h–19h) vem do cadastro do local e pode ser mudado.', espera: 'toque' },
         { s: '#es-prev', t: '5. CONFIRA', x: 'A prévia mostra <b>todos os dias do mês</b> em que você estará na escala. Logo abaixo, o app avisa se a escala bate com outro emprego ou plantão.' },

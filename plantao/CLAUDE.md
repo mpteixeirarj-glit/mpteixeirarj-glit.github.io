@@ -25,5 +25,9 @@ Vale para TODA alteração entregue, por menor que seja:
   `tutorial/ferramentas/gerar-prints.js`. Mudou tela, texto de botão ou seletor citado → atualizar o tour/guia e rodar
   o script de novo (só dados fictícios nos prints). Tamanho da letra: `vp_fonte` + `zoom` no body; testar tela nova em
   Médio e Grande (375 px) para não sobrepor.
+- CLT (v1.11.0): valor SÓ no plantão extra (e no homecare). Plantão fixo CLT = `extra:false, fixo:true, valor:0`
+  (no salário); a limpeza `limparEscalaAntiga` roda a cada tela e só pode apagar os antigos (sem `fixo`).
+  Escala `fixos` (dias fixos da semana, turnos dia/noite/24h, trabalha nos feriados) renova sozinha como a diarista
+  (`renovarDiaristas` vale para qualquer escala semanal; só a diarista folga no feriado: `folgaFeriado`).
 - Treino prático (v1.8.0): durante o treino `TREINO` guarda os dados reais e `D` tem dados de exemplo. Toda função nova
   que grave no localStorage ou na nuvem deve sair cedo se `TREINO` estiver ligado (como `persistir`/`agendarEnvio`).

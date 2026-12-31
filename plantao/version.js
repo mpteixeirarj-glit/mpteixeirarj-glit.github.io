@@ -1,8 +1,15 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.10.0';
+self.VP_VERSAO = '1.11.0';
 self.VP_NOVIDADES = [
+  { v: '1.11.0', data: '31/12/2026', itens: [
+    'Correção: no emprego CLT, o plantão fixo (que já está no salário) não pede mais valor. Valor só no plantão extra e no homecare',
+    'Novo no botão +: 📋 Plantão fixo (CLT), sem valor. Na tela do plantão CLT dá para escolher 💼 Extra (com valor) ou 📋 Fixo (sem valor)',
+    'Novo tipo de escala: dias fixos. Plantão sempre nos mesmos dias da semana (ex.: toda terça e sexta), de dia, de noite ou 24 h. Vale também nos feriados e continua sozinho nos meses seguintes',
+    'Correção: um plantão CLT sem valor não some mais ao trocar de tela (a limpeza dos plantões antigos de escala só pega os antigos)',
+    'Tutorial e prints atualizados'
+  ] },
   { v: '1.10.0', data: '31/12/2026', itens: [
     'Treino novo em Mais → 🎓 Tutorial: 👥 Dois empregos. Você cadastra o segundo emprego CLT, informa a escala dele, vê o app apontar os dias em conflito ⚠ e resolve um com uma troca',
     'Durante o tour e os treinos, os avisos de rodapé não aparecem mais por cima das explicações'

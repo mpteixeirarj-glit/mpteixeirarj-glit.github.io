@@ -147,7 +147,7 @@
       <div class="print"><div class="cap">LOCAL CLT</div></div>
       <div><ol class="leg">
         <li data-m="tipo">Escolhendo <b>🏥 CLT</b>, somem os valores por turno: o salário é fixo.</li>
-        <li data-m="nota">O que muda no CLT é só o <b>plantão extra</b>. Você informa o valor de cada extra quando lança (pelo botão <b>+</b>).</li>
+        <li data-m="nota">No CLT, valor só no <b>plantão extra</b>: você informa quando lança (pelo botão <b>+</b>). Plantão fixo (da escala, no salário) não pede valor.</li>
         <li data-m="pag">O <b>pagamento</b> do CLT já vem como <b>5º dia útil do mês seguinte · contracheque</b>. Mude se o seu emprego paga diferente.</li>
       </ol></div>
     </div>
@@ -189,7 +189,7 @@
       <div class="print"><div class="cap">INÍCIO · ESCALA E RESUMO</div></div>
       <div><ol class="leg">
         <li data-m="escala"><b>📋 Escala do mês</b>: aparece quando você tem local CLT ou trocas. Mostra a escala de cada emprego, o total de plantões da escala, as folgas por troca e quantos você cobre. Se faltar a escala do mês, o app pergunta aqui.</li>
-        <li data-m="emprego"><b>Escala de um emprego</b>: tipo (12x36, 24x48, 12x60, diarista), dias pares/ímpares e horário. Toque para mudar.</li>
+        <li data-m="emprego"><b>Escala de um emprego</b>: tipo (12x36, 24x48, 12x60, dias fixos, diarista), dias pares/ímpares e horário. Toque para mudar.</li>
         <li data-m="trocasmes"><b>Trocas do mês</b>: com quem você trocou (⇄ simples, ⭐ data especial). Toque para editar.</li>
         <li data-m="resumo"><b>📊 Resumo do mês</b>: plantões feitos, valor bruto, a receber, e o total <b>por local</b>.</li>
       </ol></div>
@@ -258,6 +258,7 @@
       <div><ol class="leg">
         <li data-m="hc"><b>🏠 Plantão homecare</b>: com o valor que você cadastrou em cada local.</li>
         <li data-m="clt"><b>💼 Plantão extra (CLT)</b>: o plantão a mais, pago à parte do salário. Você informa o valor.</li>
+        <li><b>📋 Plantão fixo (CLT)</b>: plantão que já está no salário. Não pede valor. Se ele cai sempre nos mesmos dias da semana, prefira a escala <b>dias fixos</b>: ele aparece sozinho todo mês.</li>
         <li data-m="troca"><b>⇄ Troca de plantão</b>: com quem trocou, data especial, pagar ou receber.</li>
         <li data-m="escala"><b>📋 Escala do mês (CLT)</b>: os dias e o horário de cada emprego.</li>
       </ol></div>
@@ -285,7 +286,7 @@
     <div class="tela" data-img="escala-form">
       <div class="print"><div class="cap">ESCALA DE UM EMPREGO</div></div>
       <div><ol class="leg">
-        <li data-m="tipo"><b>Tipo de escala</b>: 12x36, 24x48, 12x60 ou diarista.</li>
+        <li data-m="tipo"><b>Tipo de escala</b>: 12x36, 24x48, 12x60, <b>dias fixos</b> (plantão sempre nos mesmos dias da semana, ex.: toda terça e sexta) ou diarista.</li>
         <li data-m="inicio"><b>Primeiro plantão do mês</b>: dia 1 (ímpares) ou dia 2 (pares). O app já sugere o certo pela escala do mês anterior.</li>
         <li data-m="outro"><b>Outro dia</b>: para quando você começa mais tarde (ex.: volta de férias).</li>
         <li data-m="turno"><b>Turno</b>: dia, noite ou 24h.</li>
