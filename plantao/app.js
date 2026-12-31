@@ -291,6 +291,7 @@
     const ds = (a) => (a || []).map((k) => dataBr(k)).join(', '), p = pendTroca(t), com = t.com || 'colega';
     const falta = (n) => n ? (n === 1 ? ' + 1 a combinar' : ' + ' + n + ' a combinar') : '';
     if (t.tipo === 'simples') return 'Troca com ' + com + ': você deixa ' + (ds(t.sai) || 'a combinar') + ' e faz ' + (ds(t.entra) || 'a combinar');
+    if (t.tipo === 'pago') return com + ' faz o seu plantão de ' + (ds(t.sai) || '?') + '; você paga ' + brl(t.valor) + (t.pagoEm ? ' (pago em ' + dataBr(t.pagoEm) + ')' : ' (a pagar' + (t.pagarEm ? ' até ' + dataBr(t.pagarEm) : '') + ')');
     const esp = t.esp ? dataBr(t.esp) : '?';
     if (t.modo === 'pagoPlantoes') return 'Dia especial ' + esp + ': ' + com + ' faz por você; você paga ' + (t.qtd || 2) + ' plantões (' + (ds(t.entra) || '') + falta(p.euFaco).replace(/^ \+ /, ds(t.entra) ? ' + ' : '') + ')';
     if (t.modo === 'receboPlantoes') return 'Dia especial ' + esp + ': você faz por ' + com + '; recebe ' + (t.qtd || 2) + ' plantões (' + (ds(t.sai) || '') + falta(p.meFazem).replace(/^ \+ /, ds(t.sai) ? ' + ' : '') + ')';
@@ -419,7 +420,7 @@
       '<div class="card"><h2>📅 ' + MESES[m].toUpperCase() + '</h2><div class="stats">' +
       '<div class="stat"><div class="v roxo">' + M.filter((p) => valido(p) && p.data <= h).length + '</div><div class="r">plantões feitos</div></div>' +
       '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto do mês' + (M.some((p) => valido(p) && p.data > h) ? ' (com a escala)' : '') + '</div></div>' +
-      '</div><p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p>' + linhaEscalaMes(ref) + '</div>' +
+      '</div>' + linhasPagos(M, ref + '-01', diaDoMes(a, m, 31)) + '<p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p>' + linhaEscalaMes(ref) + '</div>' +
       '<div class="card"><h2>💰 PRÓXIMOS RECEBIMENTOS</h2>' +
       (grupos.length ? grupos.slice(0, 3).map(htmlGrupo).join('') + '<div class="total"><span>Total a receber</span><span class="num">' + brl(aRec) + '</span></div>' +
         '<button type="button" class="btn full" data-ir="receber">VER TUDO A RECEBER</button>' : '<p class="vazio">Nada a receber agora.</p>') + '</div>';
@@ -492,7 +493,7 @@
       '<div class="stat"><div class="v roxo">' + feitos.length + '</div><div class="r">plantões feitos' + (escala.length ? ' · +' + escala.length + ' na escala' : '') + '</div></div>' +
       '<div class="stat"><div class="v verde">' + brl(somaV(M)) + '</div><div class="r">bruto (plantões do mês)</div></div>' +
       '<div class="stat"><div class="v">' + brl(rec) + '</div><div class="r">já recebido</div></div>' +
-      '<div class="stat"><div class="v amarelo">' + brl(falta) + '</div><div class="r">falta receber</div></div></div>' +
+      '<div class="stat"><div class="v amarelo">' + brl(falta) + '</div><div class="r">falta receber</div></div></div>' + linhasPagos(M, ini, fim) +
       '<p class="dim" style="margin-top:8px;font-size:13px">' + contagem(M) + '</p>' +
       (Object.keys(porLocal).length ? '<h3>POR LOCAL</h3>' + Object.keys(porLocal).sort((x, y) => porLocal[y].v - porLocal[x].v).map((id) =>
         '<div class="total" style="margin-top:6px;padding-top:6px;border-top-style:dashed"><span>' + nl((id)) + ' · ' + porLocal[id].n + ' plantão(ões)</span><span class="num">' + brl(porLocal[id].v) + '</span></div>').join('') : '') + '</div>' +
@@ -535,6 +536,7 @@
       (G.length ? G.map(htmlGrupo).join('') : '<p class="vazio">Nada a receber. 🎉</p>') + '</div>' +
       (futuros.length ? '<div class="card"><h2>🗓️ NA ESCALA (AINDA NÃO FEITOS)</h2><p>' + futuros.length + ' plantão(ões) · <b class="num">' + brl(somaV(futuros)) + '</b> previstos</p>' +
         '<p class="dim" style="font-size:12px;margin-top:4px">Entram em "A receber" no dia do plantão.</p></div>' : '') +
+      htmlAPagar() +
       '<div class="card"><h2>✓ RECEBIDOS (ÚLTIMOS 45 DIAS)</h2>' + (Object.keys(RG).length ? Object.values(RG).map((g) =>
         '<div class="grupo"><div class="cab"><b>' + nl((g.localId)) + '</b><span class="tag ok">' + dataBr(g.data) + '</span></div>' +
         '<div class="tot"><span><span class="num" style="color:var(--verde)">' + brl(g.v) + '</span> <small class="dim">' + g.ids.length + ' plantão(ões) · ' + esc(FORMAS[g.forma] || '') +
@@ -542,6 +544,28 @@
         '<button type="button" class="btn mini" data-desfazer="' + g.ids.join(',') + '">DESFAZER</button></div></div>').join('') : '<p class="vazio">Nenhum recebimento registrado.</p>') +
       '<p class="dim" style="font-size:12px;margin-top:10px">💛 ' + (NUVEM.fb ? 'Os recebimentos aparecem no Vigia Financeiro (Início → Receitas) para lançar com um toque.' :
         'Entre com o login do Vigia para os recebimentos aparecerem no Vigia Financeiro.') + '</p></div>';
+  }
+  function htmlAPagar() {
+    const h = hoje(), P = pagamentos(), ab = P.filter((x) => !x.pagoEm).sort((a, b) => a.pagarEm < b.pagarEm ? -1 : 1);
+    const pg = P.filter((x) => x.pagoEm && x.pagoEm >= somaDias(h, -45)).sort((a, b) => a.pagoEm > b.pagoEm ? -1 : 1);
+    if (!ab.length && !pg.length) return '';
+    const tag = (k) => { const d = diasEntre(h, k); return d < 0 ? '<span class="tag atraso">atrasado ' + (-d) + 'd</span>' : d === 0 ? '<span class="tag hoje">hoje</span>' : '<span class="tag">em ' + d + ' dia(s)</span>'; };
+    return '<div class="card"><h2>💸 A PAGAR A COLEGAS</h2>' + (ab.length ? '<div class="grande-v" style="color:var(--vermelho)">' + brl(ab.reduce((s, x) => s + x.valor, 0)) + '</div>' +
+      ab.map((x) => '<div class="grupo' + (x.pagarEm < h ? ' atraso' : '') + '"><div class="cab"><b>' + esc(x.t.com || 'Colega') + '</b>' + tag(x.pagarEm) + '</div>' +
+        '<div class="lista">Cobriu ' + DOW[dt(x.dia).getDay()] + ' ' + dataBr(x.dia) + ' · ' + nl(x.t.localId) + '<br>Pagar ' + dataBr(x.pagarEm, true) + ' · ' + esc(FORMAS[x.forma] || '') + '</div>' +
+        '<div class="tot"><span class="num">' + brl(x.valor) + '</span><button type="button" class="btn mini roxo" data-paguei="' + x.t.id + '">✓ PAGUEI</button></div></div>').join('') : '<p class="vazio">Nada a pagar.</p>') +
+      (pg.length ? '<h3>PAGOS (ÚLTIMOS 45 DIAS)</h3>' + pg.map((x) => '<div class="grupo"><div class="cab"><b>' + esc(x.t.com || 'Colega') + '</b><span class="tag ok">' + dataBr(x.pagoEm) + '</span></div>' +
+        '<div class="tot"><span><span class="num">' + brl(x.valor) + '</span> <small class="dim">cobriu ' + dataBr(x.dia) + '</small></span><button type="button" class="btn mini" data-despagar="' + x.t.id + '">DESFAZER</button></div></div>').join('') : '') +
+      '<p class="dim" style="font-size:12px;margin-top:10px">Depois de "Paguei", aparece no Vigia Financeiro para lançar como despesa.</p></div>';
+  }
+  async function pagarColega(id) {
+    const t = D.trocas.find((x) => x.id === id); if (!t) return;
+    const formas = Object.keys(FORMAS).map((f) => '<option value="' + f + '"' + (f === (t.forma || 'pix') ? ' selected' : '') + '>' + FORMAS[f] + '</option>').join('');
+    const ok = await confirmar('Pagou ' + brl(t.valor) + ' para ' + (t.com || 'colega') + '?', { sim: 'Paguei',
+      campos: '<div class="linha"><div><label for="pg-d">Data</label><input type="date" id="pg-d" value="' + hoje() + '"></div><div><label for="pg-f">Forma</label><select id="pg-f">' + formas + '</select></div></div>',
+      validar: () => !$('pg-d').value ? 'Informe a data' : '' });
+    if (!ok) return;
+    t.pagoEm = $('pg-d').value; t.forma = $('pg-f').value; toque(t); salvar(); redesenhar(); toast('PAGAMENTO REGISTRADO ✓');
   }
   async function receberGrupo(k) {
     const g = gruposAReceber().find((x) => x.k === k); if (!g) return;
@@ -962,7 +986,29 @@
     if (e.target.id === 'ff-data') { lerFolhaCampos(); if (!F.pagarManual) F.pagarEm = calcPagamento(F.data, (local(F.localId) || {}).regra); desenharFolha(); }
     if (e.target.id === 'ff-valor' || e.target.id === 'ff-forma' || e.target.id === 'ff-pag') atualizarPagbox();
   });
+  /* Pagar plantão (v1.13.0): colega cobre um dia seu (CLT) e você paga em dinheiro — troca 'pago' ou dia especial 'pagoCash'.
+   * Fica em Receber → A pagar até "Paguei" (t.pagoEm); entra no resumo do mês do dia coberto como "pago a colegas"
+   * (o BRUTO não muda, decisão do dono) e vai ao Financeiro como despesa depois de pago. */
+  function pagamentos() {
+    return D.trocas.filter((t) => (t.tipo === 'pago' || (t.tipo === 'especial' && t.modo === 'pagoCash')) && t.valor > 0).map((t) => {
+      const dia = t.tipo === 'pago' ? (t.sai || [])[0] : t.esp;
+      return { t: t, dia: dia, valor: t.valor, pagarEm: t.pagarEm || dia, pagoEm: t.pagoEm || null, forma: t.forma };
+    }).filter((x) => x.dia);
+  }
+  const pagosNoMes = (ini, fim) => pagamentos().filter((x) => x.dia >= ini && x.dia <= fim).reduce((s, x) => s + x.valor, 0);
+  function linhasPagos(M, ini, fim) {
+    const pg = pagosNoMes(ini, fim); if (!(pg > 0)) return '';
+    return '<div class="total" style="margin-top:8px"><span>💸 Pago a colegas</span><span class="num" style="color:var(--vermelho)">− ' + brl(pg) + '</span></div>' +
+      '<div class="total"><span>Líquido (bruto − pago a colegas)</span><span class="num">' + brl(somaV(M) - pg) + '</span></div>';
+  }
+
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('folha').hidden && $('modal').hidden) fecharFolha(); });
+  // "Colega cobre, eu pago": enquanto a pessoa não mexe em "Quando você paga", acompanha o dia coberto
+  $('folha').addEventListener('change', (e) => {
+    const g = $('tr-pag'); if (!g || !e.target) return;
+    if (e.target.id === 'tr-pag') delete g.dataset.auto;
+    else if (e.target.id === 'tr-sai' && g.dataset.auto && e.target.value) g.value = e.target.value;
+  });
 
   function htmlConflitosDia(k) {
     const c = conflitosNoDia(k), nm = (x) => nl((x.localId)) + ' (' + hhmm(x) + ')';
@@ -995,7 +1041,12 @@
     if (v('tr-local')) T.localId = v('tr-local');
     if (v('tr-obs') !== undefined) T.obs = v('tr-obs');
     if (T.tipo === 'simples') { if ($('tr-sai')) T.sai = [v('tr-sai')].filter(Boolean); if ($('tr-entra')) T.entra = [v('tr-entra')].filter(Boolean); }
-    else {
+    else if (T.tipo === 'pago') {
+      if ($('tr-sai')) T.sai = [v('tr-sai')].filter(Boolean);
+      if ($('tr-valor')) T.valor = numero(v('tr-valor'));
+      if ($('tr-pag')) T.pagarEm = v('tr-pag');
+      if ($('tr-forma')) T.forma = v('tr-forma');
+    } else {
       if ($('tr-esp')) T.esp = v('tr-esp');
       if ($('tr-qtd')) T.qtd = +v('tr-qtd') || 2;
       if ($('tr-d0')) { T.datas = []; for (let i = 0; $('tr-d' + i); i++) T.datas[i] = v('tr-d' + i); }
@@ -1014,6 +1065,11 @@
       corpo = dataIn('tr-sai', 'Dia que você deixa de fazer (a pessoa faz por você)', (T.sai || [])[0]) +
         dataIn('tr-entra', 'Dia que você faz no lugar dela', (T.entra || [])[0]) +
         '<p class="dim" style="font-size:12px;margin-top:4px">Deixe um dos dois em branco se ainda vai combinar a data.</p>';
+    } else if (T.tipo === 'pago') {
+      corpo = dataIn('tr-sai', 'Dia que o(a) colega faz por você', (T.sai || [])[0]) +
+        '<label for="tr-valor">Você paga (R$)</label><input id="tr-valor" class="num" inputmode="decimal" value="' + fmtNum(T.valor) + '" placeholder="0,00">' +
+        '<div class="linha"><div>' + dataIn('tr-pag', 'Quando você paga', T.pagarEm || (T.sai || [])[0]).replace('<input', '<input' + (T.pagarEm ? '' : ' data-auto="1"')) + '</div><div><label for="tr-forma">Forma</label><select id="tr-forma">' + formas + '</select></div></div>' +
+        '<p class="dim" style="font-size:12px;margin-top:4px">Nesse dia você fica de folga. O valor entra em Receber → <b>A pagar</b> até você tocar em "Paguei", aparece no resumo do mês como "pago a colegas" e vai para o Vigia Financeiro como despesa.</p>';
     } else {
       const pl = T.modo === 'pagoPlantoes' || T.modo === 'receboPlantoes', q = T.qtd || 2;
       corpo = dataIn('tr-esp', 'Data especial (Natal, Réveillon, aniversário…)', T.esp) +
@@ -1027,12 +1083,14 @@
         corpo += '<label for="tr-valor">' + (T.modo === 'pagoCash' ? 'Você paga (R$)' : 'Você recebe (R$)') + '</label><input id="tr-valor" class="num" inputmode="decimal" value="' + fmtNum(T.valor) + '">';
         if (T.modo === 'receboCash') corpo += '<div class="linha"><div>' + dataIn('tr-pag', 'Quando recebe', T.pagarEm || T.esp) + '</div><div><label for="tr-forma">Forma</label><select id="tr-forma">' + formas + '</select></div></div>' +
           '<p class="dim" style="font-size:12px;margin-top:4px">Entra em "A receber" (e no Vigia Financeiro quando você marcar "Recebi").</p>';
-        else corpo += '<p class="dim" style="font-size:12px;margin-top:4px">Fica anotado na troca para você lembrar de pagar.</p>';
+        else corpo += '<div class="linha"><div>' + dataIn('tr-pag', 'Quando você paga', T.pagarEm || T.esp) + '</div><div><label for="tr-forma">Forma</label><select id="tr-forma">' + formas + '</select></div></div>' +
+          '<p class="dim" style="font-size:12px;margin-top:4px">Entra em Receber → A pagar até você tocar em "Paguei" (e no Vigia Financeiro como despesa).</p>';
       }
     }
     $('folha-box').innerHTML = '<h2 id="folha-tit">⇄ ' + (edit ? 'TROCA' : 'TROCA DE PLANTÃO') + '<button type="button" class="fechar" data-f="fechar" aria-label="Fechar">✕</button></h2>' +
       '<div class="chips"><button type="button" class="chip' + (T.tipo === 'simples' ? ' on' : '') + '" data-tr-tipo="simples">⇄ Troca simples<small>um dia por outro</small></button>' +
-      '<button type="button" class="chip' + (T.tipo === 'especial' ? ' on' : '') + '" data-tr-tipo="especial">⭐ Data especial<small>vale 2 ou 3 plantões, ou dinheiro</small></button></div>' +
+      '<button type="button" class="chip' + (T.tipo === 'especial' ? ' on' : '') + '" data-tr-tipo="especial">⭐ Data especial<small>vale 2 ou 3 plantões, ou dinheiro</small></button>' +
+      '<button type="button" class="chip' + (T.tipo === 'pago' ? ' on' : '') + '" data-tr-tipo="pago">💸 Colega cobre, eu pago<small>você paga em dinheiro</small></button></div>' +
       '<label for="tr-com">Com quem?</label><input id="tr-com" list="tr-nomes" maxlength="40" value="' + esc(T.com) + '" placeholder="nome do(a) colega"><datalist id="tr-nomes">' + nomes.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
       (locs.length > 1 ? '<label for="tr-local">Local</label><select id="tr-local">' + locs.map((l) => '<option value="' + l.id + '"' + (l.id === T.localId ? ' selected' : '') + '>' + esc(l.nome) + '</option>').join('') + '</select>' : '') +
       '<h3>TURNO</h3><div class="turnos" style="grid-template-columns:repeat(3,1fr)">' + ['dia', 'noite', 'h24'].map((t) => '<button type="button" class="chip' + (T.turno === t ? ' on' : '') + '" data-tr-turno="' + t + '"><span class="e" aria-hidden="true">' + ic(t) + '</span>' + TURNOS[t].n + '</button>').join('') + '</div>' +
@@ -1059,7 +1117,10 @@
     if (!T.com) { toast('Informe com quem foi a troca', 'erro'); return $('tr-com').focus(); }
     let sai = [], entra = [];
     if (T.tipo === 'simples') { sai = (T.sai || []).filter(ok); entra = (T.entra || []).filter(ok); if (!sai.length && !entra.length) return toast('Informe pelo menos um dos dias', 'erro'); }
-    else {
+    else if (T.tipo === 'pago') {
+      sai = (T.sai || []).filter(ok); if (!sai.length) return toast('Informe o dia que o(a) colega faz por você', 'erro');
+      if (!(T.valor > 0 && T.valor < 100000)) { toast('Informe quanto você paga', 'erro'); return $('tr-valor') && $('tr-valor').focus(); }
+    } else {
       if (!ok(T.esp)) return toast('Informe a data especial', 'erro');
       const ds = (T.datas || []).slice(0, T.qtd || 2).filter(ok);
       if (T.modo === 'pagoPlantoes') { sai = [T.esp]; entra = ds; }
@@ -1074,7 +1135,11 @@
     Object.assign(t, { localId: T.localId, com: T.com, tipo: T.tipo, turno: T.turno, sai: sai, entra: entra, obs: T.obs || undefined,
       modo: T.tipo === 'especial' ? T.modo : undefined, esp: T.tipo === 'especial' ? T.esp : undefined,
       qtd: T.tipo === 'especial' && /Plantoes$/.test(T.modo) ? T.qtd || 2 : undefined,
-      valor: T.tipo === 'especial' && /Cash$/.test(T.modo) ? Math.round(T.valor * 100) / 100 : undefined });
+      valor: T.tipo === 'pago' || (T.tipo === 'especial' && /Cash$/.test(T.modo)) ? Math.round(T.valor * 100) / 100 : undefined });
+    const paga = t.tipo === 'pago' || (t.tipo === 'especial' && t.modo === 'pagoCash');
+    t.pagarEm = paga ? (ok(T.pagarEm) ? T.pagarEm : (t.tipo === 'pago' ? sai[0] : t.esp)) : t.tipo === 'especial' && t.modo === 'receboCash' ? t.pagarEm : undefined;
+    t.forma = paga ? T.forma || 'pix' : t.forma;
+    if (!paga) delete t.pagoEm;
     // recebo em dinheiro → vira um plantão com valor (A receber, Financeiro); senão, some o plantão ligado (se ainda não recebido)
     const pl = t.plantaoId && D.plantoes.find((x) => x.id === t.plantaoId);
     if (t.tipo === 'especial' && t.modo === 'receboCash') {
@@ -1084,6 +1149,7 @@
     } else if (pl && !pl.recebido) { D.plantoes = D.plantoes.filter((x) => x.id !== pl.id); D.apagados[pl.id] = Date.now(); delete t.plantaoId; }
     toque(t); salvar();
     const pd = pendTroca(t);
+    if (t.tipo === 'pago') { toast('ANOTADO ✓ ' + (t.com || '').toUpperCase() + ' COBRE ' + dataBr(t.sai[0]) + ' · VOCÊ PAGA ' + brl(t.valor) + ' ATÉ ' + dataBr(t.pagarEm)); fecharFolha(); redesenhar(); return; }
     toast('TROCA SALVA ✓' + (pd.euFaco ? ' · você ainda deve ' + pd.euFaco + ' plantão(ões)' : pd.meFazem ? ' · ' + t.com + ' ainda te deve ' + pd.meFazem : ''));
     fecharFolha(); redesenhar();
   }
@@ -1539,7 +1605,8 @@
           ['Plantões feitos', String(feitos.length)], ['Na escala (ainda não feitos)', String(escala.length)],
           ['Dia / noite / 24 h / diarista', (c.dia || 0) + ' / ' + (c.noite || 0) + ' / ' + (c.h24 || 0) + ' / ' + (c.diaria || 0)],
         ].concat(T_CLINICA.some((t) => c[t]) ? [['Abertura / intermed. / fechamento', (c.ab || 0) + ' / ' + (c.in || 0) + ' / ' + (c.fe || 0)]] : []).concat([
-          ['Bruto dos plantões do mês', brl(somaV(M)), true], ['Já recebido', brl(rec)], ['Falta receber', brl(falta), true]]) },
+          ['Bruto dos plantões do mês', brl(somaV(M)), true], ['Já recebido', brl(rec)], ['Falta receber', brl(falta), true]])
+          .concat(pagosNoMes(ini, fim) > 0 ? [['Pago a colegas (cobriram seus dias)', '− ' + brl(pagosNoMes(ini, fim))], ['Líquido (bruto − pago a colegas)', brl(somaV(M) - pagosNoMes(ini, fim)), true]] : []) },
         { titulo: 'Por local', tabela: { cols: ['Local', 'Tipo', 'Plantões', 'Bruto', 'Recebido'], larg: [62, 26, 22, 36, 36], alin: ['', '', 'd', 'd', 'd'],
           linhas: Object.keys(porLocal).sort((x, y) => porLocal[y].v - porLocal[x].v).map((id) => [nomeLocal(id), (TIPOS[(local(id) || {}).tipo] || {}).n || '', String(porLocal[id].n), brl(porLocal[id].v), brl(porLocal[id].r)]),
           vazio: 'Nenhum plantão neste mês.' } },
@@ -1608,7 +1675,7 @@
 
   // ═════════ cliques gerais ═════════
   $('app').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-local],[data-pdf],[data-fonte],[data-tour],[data-es-ini],[data-es-turno],[data-es-tipo],[data-es-dow],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
+    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-paguei],[data-despagar],[data-desfazer],[data-local],[data-pdf],[data-fonte],[data-tour],[data-es-ini],[data-es-turno],[data-es-tipo],[data-es-dow],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
     if (!b) return;
     const ds = b.dataset;
     if (ds.ir) return mostrar(ds.ir);
@@ -1620,6 +1687,11 @@
     if (ds.mes) return mostrar(tela === 'mes' ? 'mes' : 'inicio', { mes: ds.mes });
     if (ds.cal) return abrirFolha({ data: ds.cal });
     if (ds.recebi) return receberGrupo(ds.recebi);
+    if (ds.paguei) return pagarColega(ds.paguei);
+    if (ds.despagar) {
+      const t = D.trocas.find((x) => x.id === ds.despagar); if (!t || !(await confirmar('Desfazer este pagamento? Volta para "A pagar".', { sim: 'Desfazer' }))) return;
+      delete t.pagoEm; toque(t); salvar(); redesenhar(); return toast('PAGAMENTO DESFEITO');
+    }
     if (ds.desfazer) {
       const ids = ds.desfazer.split(','); if (!(await confirmar('Desfazer este recebimento? Os plantões voltam para "A receber".', { sim: 'Desfazer' }))) return;
       D.plantoes.forEach((p) => { if (ids.indexOf(p.id) >= 0) { p.recebido = null; toque(p); } }); salvar(); redesenhar(); return toast('RECEBIMENTO DESFEITO');

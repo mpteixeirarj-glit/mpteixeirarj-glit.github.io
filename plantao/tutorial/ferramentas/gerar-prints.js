@@ -51,7 +51,8 @@ function demo() {
     ],
     trocas: [
       { id: 't1', localId: 'hc', com: 'Carla', tipo: 'simples', turno: 'dia', sai: [dia(parHoje ? hojeN + 1 : hojeN)], entra: [dia(parHoje ? hojeN : hojeN + 1)].filter((k) => k.slice(0, 7) === MES), mod: 1 },
-      { id: 't2', localId: 'hc', com: 'Bruno', tipo: 'especial', modo: 'pagoPlantoes', esp: dia(25), qtd: 2, turno: 'dia', sai: [dia(25)], entra: [dia(16)], mod: 1 }
+      { id: 't2', localId: 'hc', com: 'Bruno', tipo: 'especial', modo: 'pagoPlantoes', esp: dia(25), qtd: 2, turno: 'dia', sai: [dia(25)], entra: [dia(16)], mod: 1 },
+      { id: 't3', localId: 'up', com: 'Diana', tipo: 'pago', turno: 'noite', sai: [dia(8)], entra: [], valor: 280, pagarEm: dia(28), forma: 'pix', mod: 1 }
     ],
     apagados: {}
   };
@@ -95,6 +96,9 @@ const TELAS = [
   { nome: 'troca-especial', ir: async (p) => { await p.click('#app .cal button.esc'); await espera(200); await p.click('#folha-box [data-f-trocar]'); await espera(200); await p.click('[data-tr-tipo="especial"]'); await p.fill('#tr-com', 'Bruno');
       await p.evaluate(() => { document.querySelector('#folha-box').scrollTop = 260; }); },
     m: { esp: '#tr-esp', modos: '#folha-box .perfis', qtd: '#tr-qtd' } },
+  { nome: 'troca-paga', ir: async (p) => { await p.click('#app .cal button.esc'); await espera(200); await p.click('#folha-box [data-f-trocar]'); await espera(200); await p.click('[data-tr-tipo="pago"]'); await espera(150); await p.fill('#tr-com', 'Diana'); await p.fill('#tr-valor', '280,00');
+      await p.evaluate(() => { document.querySelector('#tr-sai').scrollIntoView({ block: 'center' }); }); },
+    m: { tipo: '[data-tr-tipo="pago"]', sai: '#tr-sai', valor: '#tr-valor', pag: '#tr-pag' } },
   { nome: 'escala-form', ir: async (p, c) => { await c.ir('escala', { edit: 'hc|' + PROX }); await espera(200); },
     m: { tipo: '.escala-q .chips', inicio: '.escala-q [data-es-ini]', outro: '#es-ini', turno: '.escala-q .turnos', horario: '#es-hi', previa: '#es-prev', conf: '#es-conf', salvar: '[data-es-salvar]' } },
   { nome: 'escala-diarista', ir: async (p, c) => { await c.ir('escala', { edit: 'up|' + PROX }); await espera(200); await p.click('[data-es-tipo="diarista"]'); await espera(200); },

@@ -267,6 +267,7 @@ protege é o `esc()`.
   meses: {
     "2026-08": {
       receitas:  [{ id, nome, valor, dia, cat, tipo, plantaoIds? }],   // plantaoIds: veio do Vigia Plantão (v36.0)
+      // consumo[] pode ter plantaoTrocaIds: pagamento a colega vindo do Vigia Plantão (v37.0, lancarPagosPlantao)
       consumo:   [{ id, nome, valor, dia, cat, cartao, fonte }],
       reserva:   [{ id, nome, valor, dia }],
       vendas:    [{ id, desc, valor, custo, taxa, taxaPct, frete, embalagem, estoqueId, qtd, dia, canal, forma }],
@@ -290,7 +291,7 @@ protege é o `esc()`.
 | `assinaturas/{uid}` | **só** backend | `{ status, validoAte, origem, atualizadoEm }` |
 | `whatsapp_usuarios/{numero}` | **só** bot | `{ uid, numero, nome, vinculadoEm }` |
 | `vinculos_pendentes/{codigo}` | app cria, bot consome | `{ uid, nome, expiraEm }` |
-| `usuarios/{uid}/plantao/dados` | **só** o Vigia Plantão (o Financeiro só LÊ, v36.0) | `{ v, json }` — plantões; os com `recebido` viram receita com um toque (`lancarPlantao`), um por data + local, com `plantaoIds` para não duplicar |
+| `usuarios/{uid}/plantao/dados` | **só** o Vigia Plantão (o Financeiro só LÊ, v36.0) | `{ v, json }` — plantões; os com `recebido` viram receita com um toque (`lancarPlantao`), um por data + local, com `plantaoIds` para não duplicar; trocas pagas a colegas (`pagoEm`) viram despesa (`lancarPagosPlantao`, v37.0) com `plantaoTrocaIds` |
 
 `status` da assinatura: `ativa` e `teste` liberam; `expirada` e `cancelada` não. `validoAte` no passado invalida qualquer um.
 

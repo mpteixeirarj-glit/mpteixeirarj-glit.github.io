@@ -3998,6 +3998,30 @@ function plantaoPendentes(d){
   });
   return Object.keys(G).map(function(k){ var g=G[k]; g.valor=Math.round(g.valor*100)/100; return g; }).sort(function(a,b){ return a.data<b.data?-1:1; });
 }
+/* Pagos a colegas no Plantão (v37.0): troca "colega cobre, eu pago" (tipo 'pago') ou dia especial pago em dinheiro
+   ('pagoCash') com "Paguei" (pagoEm). Viram despesa (consumo, categoria Outros) no mês do pagamento. Cada despesa guarda
+   `plantaoTrocaIds` (campo opcional, sem migração): é o que impede lançar duas vezes. */
+function plantaoPagamentos(){
+  var P=PLANTAO.dados; if(!P||!Array.isArray(P.trocas)) return [];
+  return P.trocas.filter(function(t){ return t&&(t.tipo==='pago'||(t.tipo==='especial'&&t.modo==='pagoCash'))&&Number(t.valor)>0; });
+}
+function plantaoTrocasLancadas(d){
+  var m={};
+  Object.keys(d.meses||{}).forEach(function(k){ (d.meses[k].consumo||[]).forEach(function(c){ (c.plantaoTrocaIds||[]).forEach(function(id){ m[id]={mes:k,c:c}; }); }); });
+  return m;
+}
+function plantaoPagosPendentes(d){
+  var ja=plantaoTrocasLancadas(d);
+  return plantaoPagamentos().filter(function(t){ return /^\d{4}-\d{2}-\d{2}$/.test(t.pagoEm||'')&&!ja[t.id]; })
+    .map(function(t){ return {id:t.id,com:t.com||'colega',data:t.pagoEm,dia:t.tipo==='pago'?(t.sai||[])[0]:t.esp,valor:Math.round(Number(t.valor)*100)/100}; })
+    .sort(function(a,b){ return a.data<b.data?-1:1; });
+}
+function plantaoPagosDesfeitos(d){
+  var pagos={}, out=[], ja=plantaoTrocasLancadas(d);
+  plantaoPagamentos().forEach(function(t){ if(t.pagoEm) pagos[t.id]=1; });
+  Object.keys(ja).forEach(function(id){ if(!pagos[id]) out.push(ja[id]); });
+  return out;
+}
 /* Lançados aqui mas desfeitos (ou apagados) no Plantão: avisa, não apaga sozinho. */
 function plantaoDesfeitos(d){
   var P=PLANTAO.dados; if(!P||!Array.isArray(P.plantoes)) return [];
@@ -4010,13 +4034,14 @@ function plantaoDesfeitos(d){
 }
 function renderPontePlantao(d){
   var P=PLANTAO.dados; if(!P||!Array.isArray(P.plantoes)||!P.plantoes.length) return '';
-  var pend=plantaoPendentes(d), desf=plantaoDesfeitos(d), hoje=hojeISOFin(), loc={};
+  var pend=plantaoPendentes(d), desf=plantaoDesfeitos(d).concat(plantaoPagosDesfeitos(d).map(function(x){ return {mes:x.mes,r:x.c}; })), hoje=hojeISOFin(), loc={};
+  var pagos=plantaoPagosPendentes(d), aPagar=plantaoPagamentos().filter(function(t){ return !t.pagoEm; }).reduce(function(s,t){ return s+Number(t.valor); },0);
   (P.locais||[]).forEach(function(l){ loc[l.id]=l.nome; });
   var abertos=P.plantoes.filter(function(p){ return p&&p.status!=='cancelado'&&!p.recebido&&Number(p.valor)>0&&p.data<=hoje; });
   var aRec=abertos.reduce(function(s,p){ return s+Number(p.valor); },0);
   var prox=abertos.filter(function(p){ return p.pagarEm; }).sort(function(a,b){ return a.pagarEm<b.pagarEm?-1:1; })[0];
   var atras=abertos.filter(function(p){ return p.pagarEm&&p.pagarEm<hoje; }).reduce(function(s,p){ return s+Number(p.valor); },0);
-  if(!pend.length&&!desf.length&&!aRec) return '';
+  if(!pend.length&&!desf.length&&!aRec&&!pagos.length&&!aPagar) return '';
   var totPend=pend.reduce(function(s,g){ return s+g.valor; },0);
   var h='<div class="it bl" style="border-left-color:#b388ff"><div class="it-t"><div class="it-n">🩺 Vigia Plantão</div>'+
     (pend.length?'<div class="it-v gr">'+fmt(totPend)+'</div>':'')+'</div>';
@@ -4024,9 +4049,13 @@ function renderPontePlantao(d){
     pend.slice(0,4).map(function(g){ return esc(g.local)+' · '+dataBrFin(g.data).slice(0,5)+' · '+fmt(g.valor); }).join('<br>')+(pend.length>4?'<br>…':'')+'</div>';
   if(aRec) h+='<div class="it-m">A receber no Plantão: <b>'+fmt(aRec)+'</b>'+(atras?' · <b style="color:var(--red)">'+fmt(atras)+' atrasado</b>':'')+
     (prox?'<br>Próximo: '+esc(loc[prox.localId]||'')+' em '+dataBrFin(prox.pagarEm).slice(0,5):'')+'<br><span style="opacity:.75">Só entra no saldo quando você marcar "Recebi" no Plantão e lançar aqui.</span></div>';
+  if(pagos.length) h+='<div class="it-m">Pago a colegas no Plantão e ainda não lançado aqui: <b style="color:var(--red)">'+fmt(pagos.reduce(function(s,x){ return s+x.valor; },0))+'</b><br>'+
+    pagos.slice(0,4).map(function(x){ return esc(x.com)+' · '+dataBrFin(x.data).slice(0,5)+' · '+fmt(x.valor); }).join('<br>')+(pagos.length>4?'<br>…':'')+'</div>';
+  if(aPagar) h+='<div class="it-m">A pagar a colegas no Plantão: <b>'+fmt(aPagar)+'</b><br><span style="opacity:.75">Só entra como despesa quando você marcar "Paguei" no Plantão e lançar aqui.</span></div>';
   if(desf.length) h+='<div class="it-m" style="color:var(--yellow)">⚠ '+desf.length+' lançamento(s) vindo(s) do Plantão foram desfeitos ou apagados lá: '+
     desf.slice(0,3).map(function(x){ return esc(x.r.nome)+' ('+x.mes.slice(5)+'/'+x.mes.slice(0,4)+')'; }).join(', ')+'. Confira e remova aqui se for o caso.</div>';
   h+='<div class="it-a">'+(pend.length?'<button class="ba" style="color:var(--green);border-color:var(--green)" onclick="lancarPlantao()">✓ Lançar no Financeiro</button>':'')+
+    (pagos.length?'<button class="ba" style="color:var(--red);border-color:var(--red)" onclick="lancarPagosPlantao()">Lançar despesa'+(pagos.length>1?'s':'')+'</button>':'')+
     '<a class="ba" href="/plantao/" style="text-decoration:none">Abrir o Plantão</a></div></div>';
   return h;
 }
@@ -4045,6 +4074,22 @@ async function lancarPlantao(){
   });
   salvar(d); renderInicio();
   mostrarToast('✓ '+pend.length+' receita(s) do Plantão lançada(s)');
+}
+
+async function lancarPagosPlantao(){
+  var d=getD(), pg=plantaoPagosPendentes(d); if(!pg.length) return;
+  var tot=pg.reduce(function(s,x){ return s+x.valor; },0);
+  var ok=await vConfirm('Lançar '+pg.length+' pagamento(s) a colegas do Vigia Plantão como despesa ('+fmt(tot)+')?\n\n'+
+    pg.map(function(x){ return '• '+dataBrFin(x.data)+' · '+x.com+(x.dia?' (cobriu '+dataBrFin(x.dia).slice(0,5)+')':'')+' · '+fmt(x.valor); }).join('\n')+
+    '\n\nCada um entra no mês em que foi pago, na categoria Outros.','Despesas do Plantão','var(--red)','Lançar');
+  if(!ok) return;
+  d=getD(); pg=plantaoPagosPendentes(d);   // relê: outro aparelho pode ter lançado enquanto a caixa estava aberta
+  pg.forEach(function(x){
+    var p=x.data.split('-'), mm=getMes(d,+p[1]-1,+p[0]);
+    mm.consumo.push({id:idNovo('c'),nome:'Plantão pago · '+x.com+(x.dia?' ('+dataBrFin(x.dia).slice(0,5)+')':''),valor:x.valor,dia:+p[2],cat:'Outros',plantaoTrocaIds:[x.id]});
+  });
+  salvar(d); renderInicio();
+  mostrarToast('✓ '+pg.length+' despesa(s) do Plantão lançada(s)');
 }
 
 function renderSecaoReceitas(c,d,mm,conf){
@@ -6541,13 +6586,18 @@ function atualizarDataAtual(){
    os dois iguais é de propósito: eram dois números para lembrar e o do sw já
    ficou para trás uma vez, o que deixa o usuário preso na versão velha.
    Subiu a versão aqui, sobe em sw.js — os dois na mesma linha de raciocínio. */
-var VERSAO='36.0';
+var VERSAO='37.0';
 /* Histórico de versões, mostrado em Configurações → Aplicativo → Novidades e versões.
    A CADA mudança: suba VERSAO (e o CACHE do sw.js) e acrescente uma entrada NO TOPO,
    em linguagem simples, um item por mudança que quem usa consegue perceber.
    Até a v27 o número existia só no cache do app (vigia-v2 … vigia-v27); as entradas
    antigas foram reconstruídas do histórico do git em 27/11/2026. */
 var NOVIDADES=[
+  {v:'37.0', data:'31/12/2026', itens:[
+    'Ligação com o Vigia Plantão, agora também nas despesas: o que você pagou a colegas que cobriram seus plantões aparece em Receitas, no quadro do Plantão; um toque em "Lançar despesa" cria a despesa (categoria Outros) no mês em que você pagou',
+    'O que ainda falta pagar a colegas aparece só como informação: não mexe no saldo até você marcar "Paguei" no Plantão',
+    'Aviso se um pagamento lançado aqui for desfeito ou apagado no Plantão'
+  ]},
   {v:'36.0', data:'31/12/2026', itens:[
     'Ligação com o Vigia Plantão: em Receitas aparece o que você já recebeu dos plantões e ainda não lançou aqui; um toque em "Lançar no Financeiro" cria as receitas no mês em que cada uma foi recebida',
     'O que ainda falta receber dos plantões aparece só como informação (com o atrasado em destaque): não mexe no saldo até você receber',

@@ -1,8 +1,15 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.12.0';
+self.VP_VERSAO = '1.13.0';
 self.VP_NOVIDADES = [
+  { v: '1.13.0', data: '31/12/2026', itens: [
+    'Pagar plantão: na troca há a opção nova "💸 Colega cobre, eu pago" — um(a) colega faz o seu dia de escala (CLT) e você paga em dinheiro, com valor, data e forma de pagamento',
+    'Em Receber aparece o quadro "A pagar a colegas", com o atrasado em destaque e o botão ✓ PAGUEI (dá para desfazer)',
+    'O dia especial pago em dinheiro também passa a entrar em "A pagar" (antes só ficava anotado)',
+    'No resumo do mês e no PDF: o bruto continua igual e aparecem "Pago a colegas" e "Líquido" logo abaixo',
+    'Depois do "Paguei", o pagamento aparece no Vigia Financeiro para lançar como despesa (Financeiro v37.0)'
+  ] },
   { v: '1.12.0', data: '31/12/2026', itens: [
     'Plantão fixo (CLT) que se repete: ao lançar, escolha "Só este dia", "Até o fim do mês" ou "Por 1 ano" e marque os dias da semana (um ou vários, ex.: 24 h toda terça e sexta)',
     'Outro turno fixo em outro dia (ex.: 12 h de dia toda quarta): use "SALVAR E LANÇAR OUTRO" e repita com o outro turno',

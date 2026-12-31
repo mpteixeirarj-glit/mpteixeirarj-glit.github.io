@@ -19,7 +19,12 @@ Vale para TODA alteração entregue, por menor que seja:
 - Homecare × CLT é por LOCAL e obrigatório em cada local novo (v1.5.1). Não existe mais tela de perfil (v1.5.2).
 - Ponte com o Financeiro (v1.1.0): o Financeiro LÊ `usuarios/{uid}/plantao/dados`; o Plantão NUNCA escreve em
   `usuarios/{uid}/dados/principal`. Campos usados pelo Financeiro (contrato, ver README): `locais[].{id,nome}` e
-  `plantoes[].{id,localId,data,valor,status,pagarEm,recebido}` — mudou algum → ajustar o Financeiro junto.
+  `plantoes[].{id,localId,data,valor,status,pagarEm,recebido}` e, desde a v1.13.0,
+  `trocas[].{id,tipo,modo,com,sai,esp,valor,pagoEm}` — mudou algum → ajustar o Financeiro junto.
+- Pagar plantão (v1.13.0): troca `tipo:'pago'` (colega faz o dia `sai[0]`, você paga `valor`) e dia especial `pagoCash`
+  têm `pagarEm`, `forma` e, depois do "Paguei", `pagoEm`. Ficam em Receber → A pagar. O BRUTO não muda (valores
+  brutos, decisão do dono): o resumo do mês/PDF mostra "Pago a colegas" e "Líquido" à parte, pelo mês do dia coberto.
+  O Financeiro lança como despesa (consumo, cat. Outros) no mês do `pagoEm`, com `plantaoTrocaIds`.
 - PDF: `relatorioMes()` no formato de `/pdf/relatorio.js`; `window.vigiaRelatorio` é usado pelo HUB.
 - Tutorial (v1.7.0): tour em `app.js` (`PASSOS_TOUR`) e guia em `tutorial/` com prints gerados por
   `tutorial/ferramentas/gerar-prints.js`. Mudou tela, texto de botão ou seletor citado → atualizar o tour/guia e rodar
