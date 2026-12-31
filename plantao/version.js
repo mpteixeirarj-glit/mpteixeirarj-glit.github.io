@@ -1,8 +1,15 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.5.2';
+self.VP_VERSAO = '1.6.0';
 self.VP_NOVIDADES = [
+  { v: '1.6.0', data: '31/12/2026', itens: [
+    'Início mostra logo no topo ONDE você tem que estar hoje (local, turno, horário e se é agora) ou, se estiver de folga, qual é o próximo plantão',
+    'O calendário, o resumo, os plantões do mês e o PDF passaram para o Início; a aba Mês ficou com os atalhos, os números do mês e os próximos recebimentos',
+    'Local CLT não tem mais valor de plantão (o salário é fixo): o valor só é pedido ao lançar um plantão extra',
+    'Botão +: quando há emprego CLT, abre um menu com Plantão homecare, Plantão extra (CLT), Troca de plantão e Escala do mês',
+    'Visual padronizado: caixas de confirmação, listas de opção, calendário e relógio de escolha, "mudar pagamento" e o botão de arquivo seguem as cores e fontes do app'
+  ] },
   { v: '1.5.2', data: '31/12/2026', itens: [
     'Saiu a tela "Como eu trabalho" do menu Mais: o tipo (Homecare ou CLT) é escolhido em cada local',
     'Correção: em aparelho novo, ao entrar na conta, o app agora sai do cadastro inicial e mostra o calendário com os locais que vieram da nuvem',

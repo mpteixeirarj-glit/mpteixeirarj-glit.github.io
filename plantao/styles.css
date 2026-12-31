@@ -376,3 +376,45 @@ h2, h3, .btn, nav button, .atalho, .mais-item, .status, .saudacao, .eco .t, summ
 /* v1.5.1 — tipo obrigatório no local novo */
 #lf-tipo.pede .chip { border-color: var(--vermelho); animation: pisca 0.4s 2; }
 @keyframes pisca { 50% { border-color: var(--borda); } }
+
+/* ═════ v1.6.0 — padrão visual único (quadros, opções nativas, detalhes) ═════ */
+:root { color-scheme: dark; accent-color: var(--roxo); }
+select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--roxo) 50%), linear-gradient(135deg, var(--roxo) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+option, optgroup { background: var(--card); color: var(--txt); }
+input[type=date], input[type=time], input[type=month] { min-height: 44px; }
+input::-webkit-calendar-picker-indicator { filter: invert(72%) sepia(41%) saturate(1500%) hue-rotate(215deg); cursor: pointer; opacity: .9; }
+input[type=checkbox], input[type=radio] { accent-color: var(--roxo); width: 18px; height: 18px; }
+input[type=file]::file-selector-button { font-family: var(--pixel); font-size: 8px; text-transform: uppercase; background: var(--bg); color: var(--roxo);
+  border: 2px solid var(--roxo); padding: 8px 10px; margin-right: 10px; cursor: pointer; }
+::placeholder { color: #5b6272; }
+details > summary { list-style: none; cursor: pointer; color: var(--roxo); font-size: 13px; padding: 10px 0 4px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: '▸ '; font-family: var(--mono); }
+details[open] > summary::before { content: '▾ '; }
+.modal-box { border-color: var(--roxo); }
+.modal-box p { color: var(--txt); }
+.modal-campos label { margin-top: 8px; }
+.folha-box h3 { color: var(--amarelo); }
+#toast { border-color: var(--roxo); }
+.btn.roxo.cheio:hover, .btn.roxo.cheio:focus-visible { background: #c9a8ff; border-color: #c9a8ff; }
+/* Início: onde estar */
+.card.onde { border-color: var(--roxo); }
+.card.onde h2 { color: var(--roxo); }
+.onde-l { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 2px dashed var(--borda); }
+.onde-l:first-of-type { border-top: 0; }
+.onde-l .e { font-size: 26px; width: 34px; text-align: center; flex: none; }
+.onde-l b { display: block; font-size: 16px; }
+.onde-l small { color: var(--dim); font-size: 13px; }
+.onde-l .agora { color: var(--verde); font-weight: bold; }
+/* CLT: nota de salário fixo / plantão extra */
+.nota-clt { border-left: 3px solid var(--lua); padding: 8px 10px; margin: 10px 0; font-size: 13px; line-height: 1.5; background: #0f1a26; }
+/* menu do botão + */
+.menu-mais { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: var(--bg); color: var(--txt);
+  border: 2px solid var(--borda); padding: 12px; margin-top: 8px; cursor: pointer; font-family: inherit; font-size: 15px; }
+.menu-mais .e { font-size: 26px; width: 34px; text-align: center; flex: none; }
+.menu-mais b { display: block; font-family: var(--pixel); font-weight: 400; font-size: 10px; text-transform: uppercase; color: var(--roxo); margin-bottom: 4px; }
+.menu-mais small { color: var(--dim); font-size: 12px; }
+.menu-mais:hover, .menu-mais:focus-visible { border-color: var(--roxo); }
+.menu-mais:active { transform: translate(2px, 2px); }

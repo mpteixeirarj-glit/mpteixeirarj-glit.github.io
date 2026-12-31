@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.5.2** (Mais → Sobre e versões).
+Versão atual: **1.6.0** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -38,6 +38,11 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
   turno, plantaoId, obs}`. `sai` = dias que a pessoa deixa de fazer; `entra` = dias que faz no lugar. Data especial:
   `pagoPlantoes`/`receboPlantoes` (N plantões; datas podem ficar a combinar → pendência), `pagoCash` (anotação) e
   `receboCash` (gera um plantão com valor e `trocaId` → A receber e Financeiro). Tela Mais → Escala e trocas.
+- **v1.6.0:** Início = cartão "onde você tem que estar" (`cardOndeIr`, a partir de `itensDoDia`) + calendário e mês
+  (`conteudoMes`); aba Mês = saudação, atalhos, números do mês e próximos recebimentos. Local CLT sem `valores`
+  (salário fixo): todo lançamento num local CLT é plantão EXTRA com valor obrigatório, sugerido pelo último extra
+  (`ultimoExtra`); plantões antigos com `extra: false` continuam como "escala (no salário)". Botão + com menu
+  (homecare / extra CLT / troca / escala) quando há local CLT (`F.soTipo` filtra os locais).
 - **Tipo por local:** desde a v1.5.1 o local novo NÃO vem com tipo marcado: a pessoa escolhe Homecare ou CLT em cada um
   (exceção: "+ outro emprego (CLT)" já abre como CLT). Os padrões de pagamento mudam com o tipo. A tela de perfil saiu na
   v1.5.2; `cfg.perfil` ficou nos dados antigos só por compatibilidade (não é lido).
