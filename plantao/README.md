@@ -1,6 +1,6 @@
 # Vigia Plantão
 
-Versão atual: **1.5.1** (Mais → Sobre e versões).
+Versão atual: **1.5.2** (Mais → Sobre e versões).
 
 **Cada plantão no lugar, cada real no dia certo.**
 
@@ -38,8 +38,9 @@ manifest.json   Ícones e nome (o app instalado da família é o "Vigia", que ab
   turno, plantaoId, obs}`. `sai` = dias que a pessoa deixa de fazer; `entra` = dias que faz no lugar. Data especial:
   `pagoPlantoes`/`receboPlantoes` (N plantões; datas podem ficar a combinar → pendência), `pagoCash` (anotação) e
   `receboCash` (gera um plantão com valor e `trocaId` → A receber e Financeiro). Tela Mais → Escala e trocas.
-- **Perfil** (Mais): Homecare, CLT ou os dois. Desde a v1.5.1 o local novo NÃO vem com tipo marcado: a pessoa escolhe
-  Homecare ou CLT em cada um (exceção: "+ outro emprego (CLT)" já abre como CLT). Os padrões de pagamento mudam com o tipo.
+- **Tipo por local:** desde a v1.5.1 o local novo NÃO vem com tipo marcado: a pessoa escolhe Homecare ou CLT em cada um
+  (exceção: "+ outro emprego (CLT)" já abre como CLT). Os padrões de pagamento mudam com o tipo. A tela de perfil saiu na
+  v1.5.2; `cfg.perfil` ficou nos dados antigos só por compatibilidade (não é lido).
 - **Local:** nome, tipo (Homecare / CLT), valor do plantão de dia, noite, 24 h e da diária, regra de
   pagamento (escolhida pela pessoa) e forma (Pix, transferência, depósito, dinheiro, contracheque, outro).
 - **Regras de pagamento:** no dia; N dias depois; toda semana num dia fixo; dia fixo do mês seguinte;

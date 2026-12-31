@@ -16,7 +16,7 @@ Vale para TODA alteração entregue, por menor que seja:
 - Nuvem no projeto único `familia-vigia` (`nuvem.js` → `../firebase/nuvem-base.js`); login sempre pelo HUB
   (`/hub/?volta=/plantao/`). Regra do Firestore `match /plantao/{doc}` precisa estar publicada no Console.
 - Valores brutos (decisão do dono). Regra de pagamento: a pessoa escolhe e define (não inventar padrão para Homecare).
-- Homecare × CLT é por LOCAL (o perfil só define os padrões dos locais novos).
+- Homecare × CLT é por LOCAL e obrigatório em cada local novo (v1.5.1). Não existe mais tela de perfil (v1.5.2).
 - Ponte com o Financeiro (v1.1.0): o Financeiro LÊ `usuarios/{uid}/plantao/dados`; o Plantão NUNCA escreve em
   `usuarios/{uid}/dados/principal`. Campos usados pelo Financeiro (contrato, ver README): `locais[].{id,nome}` e
   `plantoes[].{id,localId,data,valor,status,pagarEm,recebido}` — mudou algum → ajustar o Financeiro junto.

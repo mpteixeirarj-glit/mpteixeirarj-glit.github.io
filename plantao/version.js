@@ -1,8 +1,13 @@
 /* Versão do Vigia Plantão — fonte única exibida no app (topo e Mais → Sobre e versões).
  * A CADA atualização: suba VP_VERSAO aqui, acrescente uma entrada (com data) NO TOPO de VP_NOVIDADES
  * e suba VERSAO em sw.js para 'vp-' + o mesmo número (senão o celular não baixa a versão nova). */
-self.VP_VERSAO = '1.5.1';
+self.VP_VERSAO = '1.5.2';
 self.VP_NOVIDADES = [
+  { v: '1.5.2', data: '31/12/2026', itens: [
+    'Saiu a tela "Como eu trabalho" do menu Mais: o tipo (Homecare ou CLT) é escolhido em cada local',
+    'Correção: em aparelho novo, ao entrar na conta, o app agora sai do cadastro inicial e mostra o calendário com os locais que vieram da nuvem',
+    'O resumo do PDF conta Diarista e, quando houver, Abertura, Intermediário e Fechamento'
+  ] },
   { v: '1.5.1', data: '31/12/2026', itens: [
     'Local novo vem sem tipo marcado: é preciso escolher Homecare ou CLT antes de salvar (evita cadastrar homecare como CLT sem perceber)'
   ] },

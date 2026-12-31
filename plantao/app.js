@@ -1,7 +1,7 @@
 /* Vigia Plantão — app (v1.0.0). JavaScript puro, sem build.
  *
  * Modelo de dados (localStorage 'vp_dados'; nuvem usuarios/{uid}/plantao/dados):
- *   cfg      { perfil: 'homecare'|'clt'|'ambos', mod }
+ *   cfg      { perfil (legado, sem uso desde a v1.5.2), mod }
  *   locais   [{ id, nome, tipo: 'homecare'|'clt', valores: { dia, noite, h24, diaria },
  *               regra: { tipo, n, dia, dow, fecha }, forma, arquivado, mod }]
  *   plantoes [{ id, localId, data 'AAAA-MM-DD' (dia em que COMEÇOU), turno, valor, extra (CLT),
@@ -332,11 +332,11 @@
     if (novato && t !== 'local') { t = 'local'; arg = { id: 'novo', primeiro: true }; }
     tela = t; telaArg = arg === undefined ? null : arg;
     document.querySelectorAll('#bottom-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tela === t ||
-      (b.dataset.tela === 'mais' && ['locais', 'local', 'perfil', 'conta', 'backup', 'sobre', 'pdf', 'escala'].indexOf(t) >= 0 && !novato)));
+      (b.dataset.tela === 'mais' && ['locais', 'local', 'conta', 'backup', 'sobre', 'pdf', 'escala'].indexOf(t) >= 0 && !novato)));
     $('fab').hidden = TELAS_FAB.indexOf(t) < 0;
     $('bottom-nav').hidden = novato;
     const fn = { inicio: telaInicio, semana: telaSemana, mes: telaMes, receber: telaReceber, mais: telaMais, locais: telaLocais,
-      local: telaLocal, perfil: telaPerfil, conta: telaConta, pdf: telaPdf, escala: telaEscala, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
+      local: telaLocal, conta: telaConta, pdf: telaPdf, escala: telaEscala, backup: telaBackup, sobre: telaSobre }[t] || telaInicio;
     $('app').innerHTML = fn(telaArg) || '';
     previaEscala();
     if (t === 'local') ligarFormLocal();
@@ -521,18 +521,9 @@
   // ═════════ MAIS ═════════
   function telaMais() {
     const it = (e, t, ir) => '<button type="button" class="mais-item" data-ir="' + ir + '"><span class="e" aria-hidden="true">' + e + '</span>' + t + '<span class="seta">›</span></button>';
-    return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + (locaisCLT().length || D.trocas.length ? it('📋', 'Escala e trocas (CLT)', 'escala') : '') + it(TIPOS[D.cfg.perfil] ? TIPOS[D.cfg.perfil].e : '👤', 'Como eu trabalho (Homecare / CLT)', 'perfil') +
+    return '<div class="card">' + it('📍', 'Locais e valores', 'locais') + (locaisCLT().length || D.trocas.length ? it('📋', 'Escala e trocas (CLT)', 'escala') : '') +
       it('📄', 'Relatório em PDF', 'pdf') + it('☁️', 'Conta e nuvem', 'conta') + it('💾', 'Backup', 'backup') + it('ℹ️', 'Sobre e versões', 'sobre') +
       '<a class="mais-item" href="/hub/"><span class="e" aria-hidden="true">👁️</span>Outros Vigias (HUB)<span class="seta">›</span></a></div>';
-  }
-  function telaPerfil(arg) {
-    const p = D.cfg.perfil, op = (k, e, n, d) => '<button type="button" class="chip' + (p === k ? ' on' : '') + '" data-perfil="' + k + '"><span class="e" aria-hidden="true">' + e + '</span>' + n + '<small>' + d + '</small></button>';
-    return '<div class="card"><h2>' + (arg && arg.primeira ? '👋 BEM-VINDO AO VIGIA PLANTÃO' : '👤 COMO EU TRABALHO') + '</h2>' +
-      '<p style="margin-bottom:12px">Como você dá plantão? Isso define os padrões de cada local novo (dá para mudar depois e misturar locais dos dois tipos).</p>' +
-      '<div class="perfis">' + op('homecare', TIPOS.homecare.e, 'Homecare', TIPOS.homecare.d) + op('clt', TIPOS.clt.e, 'CLT', TIPOS.clt.d) +
-      op('ambos', '🔀', 'Os dois', 'Tenho locais Homecare e emprego CLT') + '</div>' +
-      '<p class="dim" style="font-size:12px;margin-top:12px">Os valores são lançados como você recebe (bruto).</p></div>' +
-      (arg && arg.primeira ? '' : '<button type="button" class="btn full" data-ir="mais">‹ VOLTAR</button>');
   }
 
   // ═════════ LOCAIS ═════════
@@ -654,7 +645,6 @@
       // regra nova vale para os plantões AINDA NÃO RECEBIDOS deste local (a data prevista é recalculada)
       let n = 0;
       if (regraMudou) D.plantoes.forEach((p) => { if (p.localId === l.id && !p.recebido && !p.pagarManual && p.valor > 0) { p.pagarEm = calcPagamento(p.data, regra); toque(p); n++; } });
-      if (!D.cfg.perfil) { D.cfg.perfil = tipo; D.cfg.mod = Date.now(); }
       salvar();
       const primeiro = telaArg && telaArg.primeiro;
       toast(primeiro ? 'PRONTO ✓ TOQUE NUM DIA DO CALENDÁRIO PARA LANÇAR' : 'LOCAL SALVO ✓' + (n ? ' · ' + n + ' pagamento(s) recalculado(s)' : ''));
@@ -1110,8 +1100,9 @@
       secoes: [
         { titulo: 'Resumo do mês', itens: [
           ['Plantões feitos', String(feitos.length)], ['Na escala (ainda não feitos)', String(escala.length)],
-          ['Dia / noite / 24 h / diária', c.dia + ' / ' + c.noite + ' / ' + c.h24 + ' / ' + c.diaria],
-          ['Bruto dos plantões do mês', brl(somaV(M)), true], ['Já recebido', brl(rec)], ['Falta receber', brl(falta), true]] },
+          ['Dia / noite / 24 h / diarista', (c.dia || 0) + ' / ' + (c.noite || 0) + ' / ' + (c.h24 || 0) + ' / ' + (c.diaria || 0)],
+        ].concat(T_CLINICA.some((t) => c[t]) ? [['Abertura / intermed. / fechamento', (c.ab || 0) + ' / ' + (c.in || 0) + ' / ' + (c.fe || 0)]] : []).concat([
+          ['Bruto dos plantões do mês', brl(somaV(M)), true], ['Já recebido', brl(rec)], ['Falta receber', brl(falta), true]]) },
         { titulo: 'Por local', tabela: { cols: ['Local', 'Tipo', 'Plantões', 'Bruto', 'Recebido'], larg: [62, 26, 22, 36, 36], alin: ['', '', 'd', 'd', 'd'],
           linhas: Object.keys(porLocal).sort((x, y) => porLocal[y].v - porLocal[x].v).map((id) => [nomeLocal(id), (TIPOS[(local(id) || {}).tipo] || {}).n || '', String(porLocal[id].n), brl(porLocal[id].v), brl(porLocal[id].r)]),
           vazio: 'Nenhum plantão neste mês.' } },
@@ -1180,7 +1171,7 @@
 
   // ═════════ cliques gerais ═════════
   $('app').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-perfil],[data-local],[data-pdf],[data-es-ini],[data-es-turno],[data-es-tipo],[data-es-dow],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
+    const b = e.target.closest('[data-ir],[data-novo],[data-edit],[data-atalho],[data-dia],[data-sem],[data-mes],[data-cal],[data-recebi],[data-desfazer],[data-local],[data-pdf],[data-es-ini],[data-es-turno],[data-es-tipo],[data-es-dow],[data-es-salvar],[data-es-sem],[data-es-edit],[data-troca],#b-entrar,#b-sair,#b-exp,#b-pdf');
     if (!b) return;
     const ds = b.dataset;
     if (ds.ir) return mostrar(ds.ir);
@@ -1195,11 +1186,6 @@
     if (ds.desfazer) {
       const ids = ds.desfazer.split(','); if (!(await confirmar('Desfazer este recebimento? Os plantões voltam para "A receber".', { sim: 'Desfazer' }))) return;
       D.plantoes.forEach((p) => { if (ids.indexOf(p.id) >= 0) { p.recebido = null; toque(p); } }); salvar(); redesenhar(); return toast('RECEBIMENTO DESFEITO');
-    }
-    if (ds.perfil) {
-      const primeira = !D.cfg.perfil; D.cfg.perfil = ds.perfil; D.cfg.mod = Date.now(); salvar();
-      if (primeira && !D.locais.length) return mostrar('local', { id: 'novo', primeiro: true });
-      toast('PERFIL SALVO ✓'); return mostrar(primeira ? 'inicio' : 'mais');
     }
     if (ds.local) return mostrar('local', { id: ds.local, tipo: ds.localTipo });
     if (ds.pdf) return gerarPdf(ds.pdf);
@@ -1335,7 +1321,9 @@
         const M = mesclar(D, R);
         if (canonico(M) !== canonico(D)) {
           D = M; persistir();
-          if (!F && ['inicio', 'semana', 'mes', 'receber', 'locais', 'perfil'].indexOf(tela) >= 0) redesenhar(); else if (tela !== 'local') toast('Dados atualizados pela nuvem.');
+          // aparelho novo: a nuvem trouxe locais enquanto o cadastro inicial estava aberto → vai para o calendário
+          if (tela === 'local' && telaArg && telaArg.primeiro && D.locais.length) mostrar('inicio');
+          else if (!F && ['inicio', 'semana', 'mes', 'receber', 'locais', 'escala'].indexOf(tela) >= 0) redesenhar(); else if (tela !== 'local') toast('Dados atualizados pela nuvem.');
         }
       } else SYNC.hash = null;
       gravarSync();
