@@ -338,7 +338,9 @@
   .btn-ordem{background:transparent; border:2px solid var(--borda); color:var(--dim); font-family:var(--pixel); font-size:7px; padding:6px 8px; cursor:pointer; white-space:nowrap; flex:none; min-height:30px}
   .btn-ordem:hover{border-color:var(--ciano); color:var(--ciano)}
   .chips.periodo{margin:12px 0; flex-wrap:wrap}
-  .chips.periodo .chip{flex:1 1 auto}
+  .chips.periodo .chip{flex:1 1 0; min-width:0; padding-left:4px; padding-right:4px; line-height:1.5}
+  .chips.periodo .chip small{display:block; font-family:var(--mono); font-size:10px; margin-top:5px; opacity:.85; letter-spacing:0}
+  .rp-ini{margin-top:10px; font-size:13px} .rp-ini summary{cursor:pointer; color:var(--ciano); padding:6px 0}
   .rp-linha{display:flex; justify-content:space-between; gap:8px; padding:5px 0; font-size:13px}
   .rp-linha span:last-child{font-family:var(--mono); text-align:right}
   .rp-linha.destaque span:last-child{color:var(--ciano); font-size:16px}
@@ -645,11 +647,10 @@
         <div><label for="resumo-data-fim">Até</label><input type="date" id="resumo-data-fim"></div>
       </div>
       <div id="rp-campo-med" hidden><label for="rp-med">Medidor</label><select id="rp-med"></select></div>
-      <div class="chips periodo" role="radiogroup" aria-label="Atalhos de período">
-        <button type="button" class="chip" role="radio" data-periodo="7">7 DIAS</button>
-        <button type="button" class="chip" role="radio" data-periodo="15">15 DIAS</button>
-        <button type="button" class="chip" role="radio" data-periodo="30">30 DIAS</button>
-        <button type="button" class="chip" role="radio" data-periodo="mes">MÊS ATUAL</button>
+      <div class="chips periodo" role="radiogroup" aria-label="Ciclo da conta">
+        <button type="button" class="chip" role="radio" data-periodo="atual">CICLO ATUAL<small></small></button>
+        <button type="button" class="chip" role="radio" data-periodo="c30">CICLO 30 DIAS<small></small></button>
+        <button type="button" class="chip" role="radio" data-periodo="c60">CICLO 60 DIAS<small></small></button>
       </div>
       <div id="resumo-periodo-resultado"></div>
     </div>

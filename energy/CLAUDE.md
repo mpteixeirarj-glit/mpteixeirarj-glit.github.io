@@ -47,5 +47,9 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
   obrigatória depois do dia da leitura; sem número → a própria leitura vira início de ciclo. A data "vence" sozinha
   quando há marca de ciclo a partir de 10 dias antes dela (`proxFechada`). Ciclo recém-aberto (< meio dia de dados):
   projeção no ritmo dos últimos 30 dias (`TAR.base = '30d'`), nunca no histórico inteiro com ciclo marcado.
+  Resumo do Período (v2.27, pedido do dono): só 3 atalhos — Ciclo atual (sempre o ativo ao abrir a aba), Ciclo 30 dias
+  (anterior) e Ciclo 60 dias (retrasado) — por CICLO (`ciclosDe`/`infoCiclo`, os mesmos números da lista de Ciclos),
+  nunca por mês ou dias do calendário. Excluir leitura com marca de ciclo: passa a marca (`herdeiraDoCiclo`) ou avisa.
+  Medidor sem marca acompanha o ciclo dos outros (`cicloDe`); só sem marca nenhuma vale o histórico inteiro.
   Campo novo dentro de `tarifaCfg` que seja dado da pessoa (contas, bandeiraMes, proxLeitura): preservar no
   "Restaurar valores Light" (`t-restaurar`).

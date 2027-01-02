@@ -1,8 +1,17 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.26.0';
+self.VE_VERSAO = '2.27.0';
 self.VE_NOVIDADES = [
+  { v: '2.27.0', itens: [
+    'Correção: o Resumo do Período (aba Medidor) contava os últimos 30 dias do calendário e somava o ciclo passado na conta nova; agora segue os ciclos da conta de luz',
+    'Resumo do Período com 3 opções: Ciclo atual, Ciclo 30 dias (o anterior) e Ciclo 60 dias (o retrasado), cada uma com as datas embaixo; abre sempre no Ciclo atual. Saíram 7 dias, 15 dias e Mês atual',
+    'Correção: excluir a leitura que marcava o início do ciclo apagava a marca sem avisar, e a conta voltava a somar desde o ciclo antigo; agora a marca passa para a outra leitura do mesmo dia ou o app avisa antes',
+    'Novo: "O início do ciclo está errado?" no Resumo do Período — escolha a leitura em que a conta atual começou e o app acerta o ciclo na hora',
+    'Novo: aviso quando o ciclo está aberto há mais de 33 dias, sinal de que falta marcar o início do novo',
+    'Correção: duas marcas de ciclo quase no mesmo dia contam como uma só (antes criavam um ciclo de 0 dias)',
+    'Correção: medidor sem marca de ciclo, ou já removido, não soma mais o histórico inteiro no ciclo atual'
+  ] },
   { v: '2.26.0', itens: [
     'Novo: data da próxima leitura da Light (fim do ciclo atual) — em Medidor → Ciclos, no "Chegou a conta de luz" ou pelo lembrete do Início ("faltam N dias")',
     'Leitura registrada nesse dia ou depois é do novo ciclo: o app pergunta se a Light já leu e qual a leitura que consta na conta, fecha o ciclo atual com ela, começa o novo e pede a data seguinte',
