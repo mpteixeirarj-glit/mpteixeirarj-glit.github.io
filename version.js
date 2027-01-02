@@ -2,8 +2,11 @@
  * A CADA mudança: suba HUB_VERSAO, acrescente uma entrada NO TOPO de HUB_NOVIDADES
  * (com data, um item por mudança visível, linguagem simples) e suba VERSAO no sw.js
  * para 'hub-' + o mesmo número. Aparece no HUB → "Novidades e versões". */
-self.HUB_VERSAO = '1.10.0';
+self.HUB_VERSAO = '1.11.0';
 self.HUB_NOVIDADES = [
+  { v: '1.11.0', data: '02/01/2027', itens: [
+    'Relatório em PDF: a parte do Vigia Energy agora segue o ciclo da conta de luz (conta atual e anterior), e não mais o mês do calendário; os outros apps continuam pelo mês'
+  ] },
   { v: '1.10.0', data: '31/12/2026', itens: [
     'Relatório do mês em PDF: agora com o Vigia Plantão (plantões, por local, recebido e a receber)'
   ] },

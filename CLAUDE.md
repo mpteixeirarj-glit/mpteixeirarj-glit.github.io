@@ -51,7 +51,7 @@ Pedido do dono do projeto (27/11/2026). Vale para TODA alteração entregue:
 - Cada app expõe `window.vigiaRelatorio()` com a PRÓPRIA lógica (números iguais aos da tela). O HUB abre o
   app num iframe escondido (`?relatorio=1`), espera ficar pronto (Financeiro: `vigiaFinPronto`) e pede.
   Mudou o formato de dados de um app → ajuste o `vigiaRelatorio` dele, não o HUB.
-- HUB = só o mês atual; outros meses, dentro de cada app. Financeiro só entra se marcado (aviso de privacidade).
+- HUB = só o mês atual, menos o Energy, que sai pelo CICLO da conta de luz (Energy 2.28); a capa usa o mês (`opts.periodo`); outros meses, dentro de cada app. Financeiro só entra se marcado (aviso de privacidade).
 
 ## Plano (combinado com o dono em 27/11/2026)
 - Fase 1 (feita, v1.0.0): apresentação + HUB + app único.

@@ -1732,36 +1732,61 @@
     toque = null;
   }, { passive: true });
 
-  /* Relatório do MÊS CORRENTE para o PDF do HUB (/pdf/relatorio.js). Mesmos cálculos da tela:
-   * consumo rateado entre leituras, custo pela tarifa configurada, ranking dos aparelhos. */
+  /* Relatório da CONTA ATUAL (ciclo) para o PDF do HUB (/pdf/relatorio.js) — v2.28, pedido do dono: por ciclo, não por
+   * mês do calendário. Mesmos números da tela (ciclosDe/infoCiclo). Sem marca de ciclo: cai no mês, com aviso. */
   window.vigiaRelatorio = function () {
-    var hoje = new Date(), iniK = diaKey(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), fimK = diaKey(hoje);
-    var r = consumoPeriodo(iniK, fimK, ''), itens = [];
-    if (r.valido) {
-      itens.push(['Consumo medido no mês (até hoje)', kwh(r.kwh), true], ['Média diária', kwh(r.media) + '/dia'],
-        ['Custo estimado até hoje', brl(custo(r.kwh)), true], ['Conta de 30 dias neste ritmo (estimativa)', brl(calcularCusto(r.media * 30))]);
-    } else itens.push(['Consumo do mês', 'leituras insuficientes neste mês']);
-    itens.push(['Bandeira tarifária', obterNomeBandeira().replace(/^Bandeira /, '')], ['Distribuidora', D.tarifaCfg.distribuidora || '—']);
-    var R = calcular({ ini: iniK });
-    var dias = [];
-    for (var d0 = new Date(hoje.getFullYear(), hoje.getMonth(), 1); diaKey(d0) <= fimK; d0.setDate(d0.getDate() + 1)) {
-      var kd = diaKey(d0), cd = consumoPeriodo(kd, kd, '');
+    var hoje = new Date(), fimK = diaKey(hoje), porCiclo = temCiclo(), multi = D.medidores.length > 1, secoes = [], iniK = null;
+    var d8 = function (ts) { return dt(ts).slice(0, 8); }, lt = function (l) { return nf(l.kwh, 1) + ' kWh em ' + dt(l.ts); };
+    if (porCiclo) {
+      D.medidores.forEach(function (m) {
+        var cs = ciclosDe(m), nome = multi ? ' · ' + m.nome : '', k = cicloDe(m.id);
+        if (k && (!iniK || diaKey(k) < iniK)) iniK = diaKey(k);
+        if (!cs.length) { secoes.push({ titulo: 'Conta atual' + nome, texto: 'Este medidor não tem leitura marcada como início de ciclo.' }); return; }
+        cs.slice(0, 2).forEach(function (c, n) {
+          var ic = infoCiclo(m, c), itens = [['Período', d8(c.a.ts) + ' a ' + (c.fechado ? d8(c.fim.ts) : 'hoje') + ' (' + nf(c.dias, c.dias < 10 ? 1 : 0) + ' dias)'],
+            ['Leitura inicial', lt(c.a)], [c.fechado ? 'Leitura final' : 'Última leitura', lt(c.fim)]];
+          if (c.kwh < 0) itens.push(['Consumo', 'negativo: troca de medidor ou leitura errada']);
+          else {
+            itens.push(['Consumo', kwh(c.kwh), true]);
+            if (c.dias >= 0.5) itens.push(['Média diária', kwh(c.kwh / c.dias) + '/dia']);
+            itens.push([c.fechado ? 'Custo estimado' : 'Conta até agora (com impostos e iluminação pública)', brl(calcularCusto(c.kwh, null, ic.bc)), true]);
+            if (ic.proj !== null) itens.push(['Projeção da conta (' + (ic.px ? 'até ' + dataBr(ic.px) : '30 dias') + ')', kwh(ic.proj) + ' · ' + brl(calcularCusto(ic.proj, null, ic.bc))]);
+          }
+          if (ic.px) itens.push(['Próxima leitura d' + aDist(m.id), dataBr(ic.px)]);
+          var real = c.fechado && contas().find(function (x) { return x.medidorId === m.id && x.ini === diaKey(c.a.ts) && x.fim === diaKey(c.fim.ts) && x.total; });
+          if (real) itens.push(['Conta recebida', nf(real.kwh, 0) + ' kWh · ' + brl(real.total), true]);
+          itens.push(['Bandeira tarifária', ic.bc.label]);
+          secoes.push({ titulo: (n ? 'Conta anterior' : 'Conta atual') + nome, itens: itens });
+        });
+      });
+    } else {
+      iniK = diaKey(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+      var r = consumoPeriodo(iniK, fimK, '');
+      secoes.push({ titulo: 'Resumo do mês', itens: (r.valido ? [['Consumo medido no mês (até hoje)', kwh(r.kwh), true], ['Média diária', kwh(r.media) + '/dia'],
+        ['Custo estimado até hoje', brl(custo(r.kwh)), true], ['Conta de 30 dias neste ritmo (estimativa)', brl(calcularCusto(r.media * 30))]]
+        : [['Consumo do mês', 'leituras insuficientes neste mês']]).concat([['Bandeira tarifária', obterNomeBandeira().replace(/^Bandeira /, '')]]) });
+    }
+    var rot = porCiclo ? 'nesta conta' : 'neste mês', R = calcular(porCiclo ? { ciclo: true } : { ini: iniK }), dias = [];
+    for (var d0 = new Date(iniK + 'T12:00:00'); diaKey(d0) <= fimK; d0.setDate(d0.getDate() + 1)) {
+      var kd = diaKey(d0), cd = consumoPeriodo(kd, kd, '', porCiclo);
       if (cd.valido) dias.push([DIAS[d0.getDay()] + ' ' + dataBr(kd).slice(0, 5), nf(cd.kwh, 2), brl(custo(cd.kwh)), cd.cobertoDias < 0.99 ? 'parcial' : '']);
     }
-    var L = ord(D.leituras.filter(function (l) { return diaKey(l.ts) >= iniK; }));
+    var L = ord(D.leituras.filter(function (l) { return porCiclo ? medidor(l.medidorId) && noCiclo(l.medidorId, l.ts) : diaKey(l.ts) >= iniK; }));
     return {
-      app: 'Vigia Energy', cor: '#00e5ff', periodo: MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear(),
-      secoes: [
-        { titulo: 'Resumo do mês', itens: itens },
+      app: 'Vigia Energy', cor: '#00e5ff', titulo: porCiclo ? 'Relatório da conta de luz' : 'Relatório do mês',
+      periodo: porCiclo ? 'Conta atual: ' + dataBr(iniK) + ' a ' + dataBr(fimK) : MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear(),
+      aviso: porCiclo ? '' : 'Nenhuma leitura está marcada como início de ciclo: esta parte saiu pelo mês do calendário, e não pela conta de luz.',
+      secoes: secoes.concat([
         { titulo: 'Consumo por dia', tabela: { cols: ['Dia', 'kWh', 'Custo', ''], larg: [48, 40, 48, 46], alin: ['', 'd', 'd', ''],
           linhas: dias, vazio: 'Leituras insuficientes para calcular o consumo de cada dia.' } },
         { titulo: 'Aparelhos que mais gastaram', tabela: { cols: ['Aparelho', 'kWh', 'Custo', '% dos usos'], larg: [88, 28, 38, 28], alin: ['', 'd', 'd', 'd'],
           linhas: R.ranking.slice(0, 10).map(function (x) { return [x.nome, nf(x.kwh, 2), brl(custo(x.kwh)), nf(R.usosTotalKwh ? x.kwh / R.usosTotalKwh * 100 : 0, 0) + '%']; }),
-          vazio: 'Nenhum uso de aparelho registrado neste mês.' } },
-        { titulo: 'Leituras do mês', tabela: { cols: ['Data', 'Medidor', 'Leitura'], larg: [48, 86, 48], alin: ['', '', 'd'],
-          linhas: L.map(function (l) { return [dt(l.ts), nomeMed(l.medidorId), nf(l.kwh, 1) + ' kWh']; }), vazio: 'Nenhuma leitura neste mês.' } },
-        { titulo: 'Sobre os valores', texto: 'Estimativas pela tarifa configurada no Vigia Energy (' + (D.tarifaCfg.distribuidora || '') + '), com o consumo rateado entre as leituras. Não substituem a conta da distribuidora.' }
-      ]
+          vazio: 'Nenhum uso de aparelho registrado ' + rot + '.' } },
+        { titulo: porCiclo ? 'Leituras da conta atual' : 'Leituras do mês', tabela: { cols: ['Data', 'Medidor', 'Leitura'], larg: [48, 86, 48], alin: ['', '', 'd'],
+          linhas: L.map(function (l) { return [dt(l.ts), nomeMed(l.medidorId), nf(l.kwh, 1) + ' kWh']; }), vazio: 'Nenhuma leitura ' + rot + '.' } },
+        { titulo: 'Sobre os valores', texto: 'Estimativas pela tarifa configurada no Vigia Energy (' + (D.tarifaCfg.distribuidora || '') + '), com o consumo rateado entre as leituras. ' +
+          'O custo por dia e por aparelho não inclui a iluminação pública, que é fixa e entra só no total da conta. Não substituem a conta da distribuidora.' }
+      ])
     };
   };
 

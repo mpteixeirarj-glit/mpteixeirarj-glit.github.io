@@ -1,8 +1,13 @@
 /* Versão do Vigia Energy — fonte única exibida no app.
  * A CADA atualização: suba VE_VERSAO aqui E a constante VERSAO em sw.js
  * (o navegador só detecta service worker novo se o sw.js mudar). */
-self.VE_VERSAO = '2.27.0';
+self.VE_VERSAO = '2.28.0';
 self.VE_NOVIDADES = [
+  { v: '2.28.0', itens: [
+    'PDF do HUB: a parte do Energy agora segue a conta de luz (do início do ciclo até hoje), e não mais o mês do calendário',
+    'O PDF traz a conta atual e a conta anterior (com o valor da conta recebida, se você informou), além do consumo por dia, aparelhos e leituras do ciclo',
+    'Sem nenhuma leitura marcada como início de ciclo, o PDF continua pelo mês e avisa isso'
+  ] },
   { v: '2.27.0', itens: [
     'Correção: o Resumo do Período (aba Medidor) contava os últimos 30 dias do calendário e somava o ciclo passado na conta nova; agora segue os ciclos da conta de luz',
     'Resumo do Período com 3 opções: Ciclo atual, Ciclo 30 dias (o anterior) e Ciclo 60 dias (o retrasado), cada uma com as datas embaixo; abre sempre no Ciclo atual. Saíram 7 dias, 15 dias e Mês atual',

@@ -133,7 +133,7 @@
       fora da proteção do login. Guarde como um extrato do banco.</p>
     <button class="btn amarelo full" type="button" id="exp-gerar">GERAR PDF</button>
     <div class="status" id="exp-status" role="status"></div>
-    <p class="nota-exp">Aqui sai só o mês atual. Para outros meses, exporte dentro de cada app
+    <p class="nota-exp">Aqui sai só o mês atual; a parte do Energy segue o ciclo da conta de luz. Para outros meses, exporte dentro de cada app
       (Energy: Config → Exportar PDF · Financeiro: Config → PDF do mês · Auto: Histórico → Exportar PDF).</p>
   </section>
   </div>
@@ -226,7 +226,8 @@
       }
       if (!rels.length) throw new Error(falhas.join(' '));
       var ym = hojeR.getFullYear() + '-' + String(hojeR.getMonth() + 1).padStart(2, '0');
-      window.VigiaPDF.gerar(rels, { titulo: rels.length > 1 ? 'Relatório do mês' : 'Relatório do mês · ' + rels[0].app,
+      window.VigiaPDF.gerar(rels, { titulo: rels.length > 1 ? 'Relatório do mês' : (rels[0].titulo || 'Relatório do mês') + ' · ' + rels[0].app,
+        periodo: rels.length > 1 ? MESES[hojeR.getMonth()] + ' de ' + hojeR.getFullYear() : rels[0].periodo,
         nomeArquivo: (rels.length > 1 ? 'vigia-relatorio-' : 'vigia-' + rels[0].app.split(' ')[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + '-') + ym + '.pdf' });
       st.style.color = falhas.length ? 'var(--amarelo)' : 'var(--verde)';
       st.textContent = 'PDF gerado ✓' + (falhas.length ? ' — ficou de fora: ' + falhas.join(' ') : '');

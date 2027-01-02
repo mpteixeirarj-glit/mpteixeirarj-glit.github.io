@@ -6,7 +6,8 @@
  *     secoes: [ { titulo, itens: [[rótulo, valor, destaque?], …] },
  *               { titulo, tabela: { cols: ['Data', 'Item', 'Valor'], larg: [25, 105, 50], alin: ['', '', 'd'], linhas: [[…], …] } },
  *               { titulo, texto: '…' } ] }
- * VigiaPDF.gerar([relatorio, …], { titulo, nomeArquivo }) monta capa + uma parte por app e baixa o arquivo. */
+ * (`titulo` opcional no relatório: nome usado na capa quando ele sai sozinho; `periodo` nas opções manda na capa.)
+ * VigiaPDF.gerar([relatorio, …], { titulo, periodo, nomeArquivo }) monta capa + uma parte por app e baixa o arquivo. */
 (function (g) {
   'use strict';
   function rgb(hex) { const h = String(hex || '#00e5ff').replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
@@ -46,7 +47,7 @@
     doc.setFont('helvetica', 'bold'); doc.setFontSize(34); doc.setTextColor(0, 229, 255); doc.text('VIGIA', 105, 130, { align: 'center' });
     doc.setFontSize(14); doc.setTextColor(255, 215, 0); doc.text(opts.titulo || 'Relatório do mês', 105, 142, { align: 'center' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(200, 200, 200);
-    doc.text((relatorios[0] && relatorios[0].periodo) || '', 105, 152, { align: 'center' });
+    doc.text(limpo(opts.periodo || (relatorios[0] && relatorios[0].periodo) || ''), 105, 152, { align: 'center' });
     let yc = 175;
     relatorios.forEach(r => { const c = rgb(r.cor); doc.setFillColor(...c); doc.rect(70, yc - 4, 4, 4, 'F'); doc.setTextColor(230, 230, 230); doc.text(limpo(r.app), 78, yc); yc += 9; });
     doc.setFontSize(8); doc.setTextColor(140, 140, 140);

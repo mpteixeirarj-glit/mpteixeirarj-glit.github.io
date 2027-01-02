@@ -50,6 +50,7 @@ Não entregar commit que mude o app sem a entrada correspondente no Sobre.
   Resumo do Período (v2.27, pedido do dono): só 3 atalhos — Ciclo atual (sempre o ativo ao abrir a aba), Ciclo 30 dias
   (anterior) e Ciclo 60 dias (retrasado) — por CICLO (`ciclosDe`/`infoCiclo`, os mesmos números da lista de Ciclos),
   nunca por mês ou dias do calendário. Excluir leitura com marca de ciclo: passa a marca (`herdeiraDoCiclo`) ou avisa.
+  PDF do HUB (v2.28): `vigiaRelatorio` também é por ciclo (conta atual + anterior); só sem marca cai no mês, com aviso.
   Medidor sem marca acompanha o ciclo dos outros (`cicloDe`); só sem marca nenhuma vale o histórico inteiro.
   Campo novo dentro de `tarifaCfg` que seja dado da pessoa (contas, bandeiraMes, proxLeitura): preservar no
   "Restaurar valores Light" (`t-restaurar`).
